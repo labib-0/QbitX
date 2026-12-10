@@ -1,6 +1,28 @@
 # QbitX Changelog & Implementation Log
 
-Complete engineering changelog from Baseline (RC-1) through **Pre-Launch Verification & Polish (v1.6.1)**.
+Complete engineering changelog from Baseline (RC-1) through **Connected Student-to-Industry Career Engine (v1.7.0)**.
+
+---
+
+## v1.7.0 — December 2026 (Connected Student-to-Industry Career Engine)
+
+### Schema & Migration `0008_connected_career_journey.sql` (69 Tables)
+- Added `careerRoleBlueprints`, `studentMilestoneProgress`, `capstoneTeamMembers`, `capstoneTeamTasks`, and `peerReviews`.
+- Extended `studentProfiles` (`targetRoleSlug`, `academicSubjects`, `diagnosticScore`, `diagnosticAnswers`) and `skillAssessments` (`verificationStatus`, `evidenceSummary`, `lastVerifiedAt`).
+
+### Personalized Diagnostic, Skill-Gap Engine & Readiness Loop
+- Upgraded `/onboarding` and `/api/student/onboarding` with university CS subject mapping, role blueprint selection, and role-tailored diagnostic MCQs driving `src/server/career/roadmap-engine.ts`.
+- Implemented `src/server/career/readiness-sync.ts` wired into `/api/content/progress`, `/api/content/assessments/[id]/submit`, and `/api/projects/[id]/review` so course completions, passing quizzes, and mentor capstone approvals automatically verify skills (`quiz_verified`, `project_verified`, `mentor_endorsed`), advance milestones, and promote capstones to `portfolioItems`.
+- Launched `GET /api/student/journey`, `JourneyHeroCard.tsx`, real DB-backed `AcademicEngine.tsx` (eliminating static cohort placeholders), and verification badges across `SkillEngine.tsx` & `SkillMatrixWidget.tsx`.
+
+### Context-Aware AI Tutor, Guided Project Milestones & Collaborative Squads
+- Added `explain_concept`, `socratic_debug`, `code_review`, and `career_coach` modes across `/api/ai/chat`, `DemoAIProvider`, `FutureLLMProviders`, `CodingPlayground`, and `AIWorkspaceAssistant` with live code & test failure attachment.
+- Implemented `GET / POST / PATCH /api/projects/[id]/milestones` wired into `ProjectsWidget.tsx` (and eliminated static fallback project items).
+- Built `/api/teams`, `/api/teams/[id]/members`, `/api/teams/[id]/tasks`, `/api/teams/[id]/reviews`, `TeamWorkspaceWidget.tsx`, and live squad task/peer-review counts in mentor `TeamSupervisionWidget.tsx`.
+
+### Intelligent Mentor Matching & Verified Portfolio / LaTeX CV Sync
+- Built deterministic matching engine (`src/server/mentorship/matcher.ts`) and `GET /api/mentors/recommended`, surfacing match percentages and transparent reasons on Student Dashboard (`RecommendedMentorsCard.tsx`) and SSR `/mentors`.
+- Upgraded `/portfolio/[username]`, `/api/career/resume`, `ResumeBuilder.tsx`, and `/api/portfolio/cv/latex` with target career track badges, skill verification tiers, verified milestone counters, and squad contribution summaries.
 
 ---
 

@@ -102,26 +102,25 @@ test.describe("Student End-to-End Browser Journey", () => {
   test("4. Student Onboarding Workflow", async ({ page }) => {
     await ensureStudentLoggedIn(page);
 
-    // Navigate to onboarding
+    // Navigate to upgraded Career Diagnostic & Roadmap onboarding
     await page.goto("/onboarding");
     await page.waitForLoadState("domcontentloaded");
 
-    await expect(page.locator("text=Welcome to QbitX!")).toBeVisible();
+    await expect(page.locator("text=Academic Foundation & CS Courses")).toBeVisible({ timeout: 10000 });
 
     // Step 1 -> Step 2
-    await page.click("button:has-text('Next Step')");
-    await expect(page.locator("text=Select Your Learning Goals")).toBeVisible();
+    await page.getByRole("button", { name: /^Continue$/i }).click();
+    await expect(page.locator("text=Choose Your Target Industry Role")).toBeVisible({ timeout: 10000 });
 
     // Step 2 -> Step 3
-    await page.click("button:has-text('Next Step')");
-    await expect(page.locator("text=Weekly Commitment")).toBeVisible();
+    await page.getByRole("button", { name: /^Continue$/i }).click();
+    await expect(page.locator("text=Quick Role Skill Diagnostic")).toBeVisible({ timeout: 10000 });
 
-    // Step 3 -> Step 4
-    await page.click("button:has-text('Next Step')");
-    await expect(page.locator("text=Select Your Dream Career Target")).toBeVisible();
+    // Step 3 -> Step 4 (Roadmap Generated)
+    await page.getByRole("button", { name: /Generate My Career Roadmap/i }).click();
+    await expect(page.locator("text=Roadmap Personalized").first()).toBeVisible({ timeout: 15000 });
 
-    // Complete Onboarding
-    await page.click("button:has-text('Save & Continue to Dashboard')");
+    await page.getByRole("button", { name: /Enter Student Dashboard/i }).click();
     await page.waitForURL("**/student/dashboard**", { timeout: 10000 });
   });
 
@@ -402,5 +401,58 @@ test.describe("Student End-to-End Browser Journey", () => {
     expect(ogRes.headers()["content-type"]).toContain("image/png");
 
     expect(consoleErrors.filter((e) => e.includes("Content Security Policy"))).toEqual([]);
+  });
+
+  test("13. Connected Career Journey, Socratic AI Tutor, Team Squad & Verified Portfolio", async ({
+    page,
+  }) => {
+    await ensureStudentLoggedIn(page);
+
+    // 1. Dashboard Journey Readiness, Skill Gaps, Mentor Matching & Academic Bridge
+    await page.goto("/student/dashboard");
+    await page.waitForLoadState("domcontentloaded");
+    const skipTour = page.getByRole("button", { name: /Skip Tour/i });
+    if (await skipTour.waitFor({ state: "visible", timeout: 2500 }).then(() => true).catch(() => false)) {
+      await skipTour.click();
+    }
+
+    await expect(page.locator("text=Your Continuous Journey").first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("journey-readiness-score")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("text=Top Skill Gaps to Close").first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("text=Recommended Mentors for Your Journey").first()).toBeVisible({
+      timeout: 10000,
+    });
+    await expect(page.locator("text=Academic-to-Industry Bridge").first()).toBeVisible({ timeout: 10000 });
+
+    // 2. Context-Aware Socratic AI Tutor inside Coding Lab Workspace
+    await page.goto("/student/workspace?courseId=crs-ai-web-eng&lessonId=les-c1-5");
+    await page.waitForLoadState("domcontentloaded");
+    const socraticBtn = page.getByRole("button", { name: /Socratic Debug/i }).first();
+    await expect(socraticBtn).toBeVisible({ timeout: 10000 });
+    await socraticBtn.click();
+
+    await expect(page.locator("text=Context-Aware AI Tutor").first()).toBeVisible({ timeout: 10000 });
+    await page.getByRole("button", { name: /Socratic Debug Hint/i }).click();
+    await expect(page.locator("text=Socratic Debugging Guide").first()).toBeVisible({ timeout: 15000 });
+
+    // 3. Collaborative Engineering Squads (Sprint Tasks & Peer Review)
+    await page.goto("/student/dashboard?tab=Learning%20Families");
+    await page.waitForLoadState("domcontentloaded");
+    await expect(page.locator("text=Collaborative Engineering Squads").first()).toBeVisible({ timeout: 15000 });
+
+    const reviewBox = page.getByPlaceholder(/Write constructive feedback/i);
+    if (await reviewBox.isVisible({ timeout: 5000 }).catch(() => false)) {
+      await reviewBox.fill("E2E Peer Review: Verified index coverage and clean API error handling.");
+      await page.getByRole("button", { name: /Submit Peer Review/i }).click();
+      await expect(
+        page.locator("text=E2E Peer Review: Verified index coverage").first()
+      ).toBeVisible({ timeout: 10000 });
+    }
+
+    // 4. Verified Portfolio Skill Badges (Jeifer Gomes)
+    await page.goto("/portfolio/jeifer-gomes");
+    await page.waitForLoadState("domcontentloaded");
+    await expect(page.locator("text=Jeifer Gomes").first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("text=Mentor-Endorsed").first()).toBeVisible({ timeout: 10000 });
   });
 });

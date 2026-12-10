@@ -303,6 +303,17 @@ export const roadmapQuarters: RoadmapQuarter[] = [
 
 export const changelogEntries: ChangelogItem[] = [
   {
+    version: "v1.7.0",
+    date: "December 2026",
+    title: "Connected Student-to-Industry Career Engine",
+    changes: [
+      "Added Drizzle migration 0008 bringing schema to 69 tables (careerRoleBlueprints, studentMilestoneProgress, capstoneTeamMembers, capstoneTeamTasks, peerReviews).",
+      "Upgraded /onboarding diagnostic + roadmap engine and launched /api/student/journey with CS-to-industry bridge, live readiness score, skill-gap links, and automatic skill/portfolio verification on completions.",
+      "Added Context-Aware AI Tutor modes (explain_concept, socratic_debug, code_review, career_coach), guided project milestones (/api/projects/[id]/milestones), and Collaborative Engineering Squads (/api/teams/*) with Kanban tasks and peer reviews.",
+      "Shipped deterministic Mentor Matcher (/api/mentors/recommended) surfaced on Student Dashboard and /mentors alongside verification-badged /portfolio/[username] and LaTeX CV exports.",
+    ],
+  },
+  {
     version: "v1.6.0",
     date: "December 2026",
     title: "Public Catalog, Scheduled Cron Worker, Account Privacy & CI Parity",
@@ -724,6 +735,39 @@ export const API_DIRECTORY_DATA: ApiEndpointItem[] = [
     auth: "Session Cookie (Rate Limited)",
     authRequired: "Student",
     responseExample: { platform: "QbitX", formatVersion: "1.0" },
+  },
+  {
+    id: "api-student-journey",
+    category: "Career",
+    method: "GET",
+    path: "/api/student/journey",
+    title: "Continuous Career Readiness & Skill-Gap Snapshot",
+    description: "Computes live Industry Readiness %, top missing skills with curriculum action links, CS coursework bridge, and recommended Next Best Step.",
+    auth: "Session Cookie",
+    authRequired: "Student",
+    responseExample: { success: true, data: { readinessScore: 84, targetRole: { slug: "fullstack-engineer" } } },
+  },
+  {
+    id: "api-teams",
+    category: "Community",
+    method: "GET / POST",
+    path: "/api/teams",
+    title: "Collaborative Engineering Squads & Sprint Workspaces",
+    description: "Creates and lists capstone engineering teams with relational membership, Kanban sprint task tracking, and peer code reviews.",
+    auth: "Session Cookie",
+    authRequired: "Student",
+    responseExample: { success: true, data: [{ id: "team-padma-mesh", progressPercent: 86 }] },
+  },
+  {
+    id: "api-mentors-recommended",
+    category: "Mentorship",
+    method: "GET",
+    path: "/api/mentors/recommended",
+    title: "Intelligent Student-Mentor Fit Ranking",
+    description: "Ranks approved mentors by overlap with target role, student skill gaps, active project technologies, and open office-hour slots.",
+    auth: "Session Cookie",
+    authRequired: "Student",
+    responseExample: { success: true, data: { targetRoleTitle: "Full-Stack Software Engineer", recommendations: [] } },
   },
 ];
 

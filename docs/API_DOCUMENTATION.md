@@ -1,6 +1,6 @@
 # QbitX API Endpoint Catalog
 
-Complete catalog of all **87 Next.js App Router API routes** under `src/app/api/`, verified against live RBAC guards (`src/server/auth/session.ts` and `src/server/auth/course-ownership.ts`), Zod schemas, billing entitlement checks (`src/server/billing/index.ts`), and sliding-window rate limits (`src/server/http/rate-limit.ts`).
+Complete catalog of all **94 Next.js App Router API routes** under `src/app/api/`, verified against live RBAC guards (`src/server/auth/session.ts` and `src/server/auth/course-ownership.ts`), Zod schemas, billing entitlement checks (`src/server/billing/index.ts`), and sliding-window rate limits (`src/server/http/rate-limit.ts`).
 
 ---
 
@@ -11,6 +11,7 @@ Complete catalog of all **87 Next.js App Router API routes** under `src/app/api/
 | `/api/auth/[...all]` | GET, POST | Public / Better-Auth | Email/password signup/login, session issue/refresh, verification & password reset flows. |
 | `/api/auth/demo-login` | GET, POST | Public (Rate Limited) | 1-click evaluator login for Student, Mentor, and Super Admin accounts. |
 | `/api/mentors` | GET, POST | Public / Logged-in | Search public approved mentor directory; submit mentor application (sets pending approval). |
+| `/api/mentors/recommended` | GET | `requireUser` | Rank approved mentors against student target role, open skill gaps, active projects, and upcoming office hours with match reasons. |
 | `/api/mentors/me` | GET | `requireUser` | Fetch current mentor application and approval status. |
 | `/api/mentorship/request` | GET, POST | `requireUser` | Create or list 1:1 mentorship requests. |
 | `/api/mentorship/request/[id]` | PATCH | `requireMentor` / Owner | Accept, decline, or update mentorship request status. |
@@ -25,7 +26,8 @@ Complete catalog of all **87 Next.js App Router API routes** under `src/app/api/
 | `/api/student/profile` | GET, PATCH | `requireUser` | Read and update student academic/social profile. |
 | `/api/student/notifications` | GET, POST | `requireUser` | Fetch notifications; mark individual or all notifications read. |
 | `/api/student/certificates` | GET | `requireUser` | Retrieve student certificates and verification codes. |
-| `/api/student/onboarding` | GET, POST | `requireUser` | Read/persist onboarding tour and profile setup progress. |
+| `/api/student/onboarding` | GET, POST | `requireUser` | Read blueprints/diagnostic MCQs; persist CS coursework + target role + diagnostic answers and generate personalized career roadmap & readiness baseline. |
+| `/api/student/journey` | GET | `requireUser` | Unified continuous-journey telemetry: target role, readiness score, top skill gaps with 1-click links, CS-to-industry bridge, and next best step. |
 | `/api/student/settings/theme` | POST | `requireUser` | Persist theme preference. |
 | `/api/student/sessions` | GET, DELETE | `requireUser` (Rate Limited) | List active signed-in devices (`isCurrent`, IP, user-agent, expiry) and revoke single or other sessions. |
 | `/api/student/account/password` | POST | `requireUser` (Rate Limited) | Verify current password via Better-Auth crypto, update hash, and optionally revoke other sessions. |
@@ -55,7 +57,12 @@ Complete catalog of all **87 Next.js App Router API routes** under `src/app/api/
 | `/api/projects/[id]` | GET, PATCH, DELETE | `requireUser` / Mentor | Inspect project details, milestones, and submissions; edit/delete project. |
 | `/api/projects/[id]/enroll` | POST | `requireUser` | Enroll current student in a capstone project. |
 | `/api/projects/[id]/submit` | GET, POST | `requireUser` | Submit GitHub repo + live demo URL for review or fetch submissions. |
-| `/api/projects/[id]/review` | POST | `requireMentor` | Grade student project submission and issue score + feedback. |
+| `/api/projects/[id]/milestones` | GET, POST, PATCH | `requireUser` / `requireMentor` | Track checklist completion & GitHub PR deliverables per milestone; mentor rubric approval/revision loop advancing project progress. |
+| `/api/projects/[id]/review` | POST | `requireMentor` | Grade student project submission, promote approved capstones to verified portfolio, and verify skills automatically. |
+| `/api/teams` | GET, POST | `requireUser` | Browse open capstone engineering squads or create a new student project team. |
+| `/api/teams/[id]/members` | POST, DELETE | `requireUser` | Join or leave a collaborative engineering squad (capped at 5 members) with relational + cache sync. |
+| `/api/teams/[id]/tasks` | GET, POST, PATCH | `requireUser` | Shared sprint Kanban board (`todo`, `in_progress`, `in_review`, `done`) automatically computing squad progress percentage. |
+| `/api/teams/[id]/reviews` | GET, POST | `requireUser` | Constructive peer code and PR reviews inside collaborative project squads. |
 
 ---
 

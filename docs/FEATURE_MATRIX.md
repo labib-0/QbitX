@@ -13,7 +13,10 @@ Synchronized against server-side route guards in `src/server/auth/session.ts`, `
 | **Real-Time Notifications, DMs, Announcements & Q&A (SSE)** | ❌ | ✅ | ✅ | ✅ |
 | **Browse & Search Published Courses (`Ctrl+K`)** | Partial | ✅ | ✅ | ✅ |
 | **Interactive Video Resume & Live Session RSVP/Q&A** | ❌ | ✅ | ✅ | ✅ |
-| **Sandboxed JS/TS & Python Coding Playground + AI Code Review** | ❌ | ✅ (Tier Quota) | ✅ | ✅ (Unlimited) |
+| **Career Diagnostic, CS-to-Industry Bridge & Readiness Loop** | ❌ | ✅ (`/onboarding`, `/api/student/journey`) | Read Student Progress | ✅ |
+| **Context-Aware AI Tutor (Explain / Socratic Debug / Review / Career)** | ❌ | ✅ (Tier Quota) | ✅ | ✅ (Unlimited) |
+| **Guided Project Milestones & Collaborative Engineering Squads** | ❌ | ✅ (`Projects`, `My Team`) | Supervise & Grade | ✅ |
+| **Intelligent Mentor Matching & Match Transparency** | Directory Preview | ✅ (`/api/mentors/recommended`) | Ranked by Fit & Availability | ✅ |
 | **24/7 Multi-Provider Socratic AI Mentor & Mock Interviews** | ❌ | ✅ (Tier Quota) | ✅ | ✅ (Unlimited) |
 | **Join Guilds, Publish Posts & Cohort Check-Ins** | ❌ | ✅ | ✅ | ✅ |
 | **Flag Content to Moderation Queue** | ❌ | ✅ | ✅ | ✅ |

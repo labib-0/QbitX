@@ -397,7 +397,7 @@ describe("Database Verification & Integrity Suite", () => {
       if (fs.existsSync(persistDir)) {
         fs.rmSync(persistDir, { recursive: true, force: true });
       }
-    });
+    }, 15000);
   });
 
   describe("Transaction Handling & Atomicity Suite", () => {

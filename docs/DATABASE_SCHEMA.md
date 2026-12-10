@@ -1,6 +1,6 @@
 # QbitX Database Schema & Data Models
 
-Relational PostgreSQL schema declared with Drizzle ORM in `src/server/db/schema.ts` across migrations `0000` through `0007` (**64 tables total**), supporting Neon Serverless PostgreSQL, Docker PostgreSQL 16, and local PGlite.
+Relational PostgreSQL schema declared with Drizzle ORM in `src/server/db/schema.ts` across migrations `0000` through `0008` (**69 tables total**), supporting Neon Serverless PostgreSQL, Docker PostgreSQL 16, and local PGlite.
 
 ---
 
@@ -36,7 +36,7 @@ erDiagram
 
 ---
 
-## 2. Complete Inventory of All 63 Drizzle PostgreSQL Tables
+## 2. Complete Inventory of All 69 Drizzle PostgreSQL Tables
 
 ### A. Authentication & Profiles (6 Tables)
 1. `users` — Primary user records, roles (`student`, `mentor`, `admin`, `super_admin`), status, image, timestamps.
@@ -117,3 +117,10 @@ erDiagram
 62. `userSubscriptions` — Active Stripe or Demo subscriptions, billing periods, and cancel-at-period-end state.
 63. `billingInvoices` — Issued/paid invoice ledger with unique `QBIX` invoice numbers and downloadable receipt links.
 64. `billingEvents` — Idempotent Stripe/demo billing event log deduplicated by unique `externalEventId`.
+
+### I. Connected Career Journey, Project Milestones & Collaborative Squads (5 Tables — `0008`)
+65. `careerRoleBlueprints` — Structured target engineering roles (`requiredSkills`, `academicPrerequisites`, recommended courses and projects).
+66. `studentMilestoneProgress` — Per-student guided project milestone checklist state, GitHub PR URLs, and mentor rubric feedback.
+67. `capstoneTeamMembers` — Relational team memberships (`teamId`, `userId`, role) synced with `capstoneTeams`.
+68. `capstoneTeamTasks` — Collaborative sprint Kanban task board (`todo`, `in_progress`, `in_review`, `done`, assignee, PR link).
+69. `peerReviews` — Teammate code/submission reviews, star ratings, and constructive engineering feedback.

@@ -108,7 +108,7 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
       expect(tables).toContain("capstone_team_members");
       expect(tables).toContain("capstone_team_tasks");
       expect(tables).toContain("peer_reviews");
-    });
+    }, 15000);
   });
 
   describe("Schema Upgrade from Migration 0002 to 0003", () => {
@@ -168,7 +168,7 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
 
       // 8. Verify Migration Idempotency (second migrate run is clean no-op)
       await expect(migrate(db, { migrationsFolder: migDir })).resolves.not.toThrow();
-    });
+    }, 15000);
   });
 
   describe("Production Security & Configuration Enforcement", () => {

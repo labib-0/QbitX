@@ -4,9 +4,9 @@ Operational guide for managing PostgreSQL schemas, Drizzle migrations, backups, 
 
 ---
 
-## 1. Drizzle Migration Workflow (`0000`–`0006`)
+## 1. Drizzle Migration Workflow (`0000`–`0008`)
 
-All **63 PostgreSQL tables** are declared in [src/server/db/schema.ts](../src/server/db/schema.ts) and tracked under `src/server/db/migrations/`:
+All **69 PostgreSQL tables** are declared in [src/server/db/schema.ts](../src/server/db/schema.ts) and tracked under `src/server/db/migrations/`:
 
 1. `0000_unique_solo.sql` — Auth users, sessions, core profiles, tracks, courses, modules, lessons
 2. `0001_sour_tenebrous.sql` — Projects, milestones, submissions, AI chats, mentorship requests
@@ -49,6 +49,8 @@ In Vercel production builds, `scripts/vercel-build.js` verifies `BETTER_AUTH_SEC
 - **Docker VPS**: Mount PostgreSQL data on persistent volume `qbitx_pgdata` (`/var/lib/postgresql/data`) and snapshot nightly via cron.
 
 ### Manual `pg_dump` & `pg_restore`
+
+> Tip: Automated gzipped backup and safe restore scripts are provided in [`deploy/backup-postgres.sh`](../deploy/backup-postgres.sh) and [`deploy/restore-postgres.sh`](../deploy/restore-postgres.sh).
 ```bash
 # Export compressed backup archive
 pg_dump "$DATABASE_URL_UNPOOLED" -F c -b -v -f qbitx_backup_$(date +%Y%m%d).dump

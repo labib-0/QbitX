@@ -769,6 +769,28 @@ export const API_DIRECTORY_DATA: ApiEndpointItem[] = [
     authRequired: "Student",
     responseExample: { success: true, data: { targetRoleTitle: "Full-Stack Software Engineer", recommendations: [] } },
   },
+  {
+    id: "api-mentor-milestones",
+    category: "Mentorship",
+    method: "GET",
+    path: "/api/mentor/milestones",
+    title: "Mentor Project Milestone Review Queue",
+    description: "Lists submitted and reviewed guided project milestones awaiting mentor rubric feedback, approval, and automatic skill endorsement.",
+    auth: "Session Cookie",
+    authRequired: "Mentor",
+    responseExample: { success: true, data: { milestones: [], counts: { submitted: 2, approved: 4 } } },
+  },
+  {
+    id: "api-health-live",
+    category: "System",
+    method: "GET",
+    path: "/api/health/live",
+    title: "Zero-DB Container & Load Balancer Liveness Probe",
+    description: "Returns immediate HTTP 200 status and process uptimeSeconds without querying PostgreSQL (paired with /api/health/db readiness).",
+    auth: "Public",
+    authRequired: "Public",
+    responseExample: { status: "ok", timestamp: "2026-12-10T12:00:00.000Z", uptimeSeconds: 42 },
+  },
 ];
 
 export const apiEndpointsDirectory = API_DIRECTORY_DATA;

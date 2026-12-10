@@ -15,7 +15,7 @@ Synchronized against server-side route guards in `src/server/auth/session.ts`, `
 | **Interactive Video Resume & Live Session RSVP/Q&A** | ❌ | ✅ | ✅ | ✅ |
 | **Career Diagnostic, CS-to-Industry Bridge & Readiness Loop** | ❌ | ✅ (`/onboarding`, `/api/student/journey`) | Read Student Progress | ✅ |
 | **Context-Aware AI Tutor (Explain / Socratic Debug / Review / Career)** | ❌ | ✅ (Tier Quota) | ✅ | ✅ (Unlimited) |
-| **Guided Project Milestones & Collaborative Engineering Squads** | ❌ | ✅ (`Projects`, `My Team`) | Supervise & Grade | ✅ |
+| **Guided Project Milestones & Collaborative Engineering Squads** | ❌ | ✅ (`Projects`, `My Team`) | Supervise, Review Milestones & Endorse Skills | ✅ |
 | **Intelligent Mentor Matching & Match Transparency** | Directory Preview | ✅ (`/api/mentors/recommended`) | Ranked by Fit & Availability | ✅ |
 | **24/7 Multi-Provider Socratic AI Mentor & Mock Interviews** | ❌ | ✅ (Tier Quota) | ✅ | ✅ (Unlimited) |
 | **Join Guilds, Publish Posts & Cohort Check-Ins** | ❌ | ✅ | ✅ | ✅ |
@@ -25,7 +25,7 @@ Synchronized against server-side route guards in `src/server/auth/session.ts`, `
 | **Upload Profile Pictures & Course Media (`S3` or `Local`)** | ❌ | ✅ | ✅ | ✅ |
 | **Author Courses, Modules, Lessons, Quizzes & Rubrics (Owned Only)** | ❌ | ❌ | ✅ (`requireCourseOwnership`) | ✅ (Global) |
 | **Validate & Publish/Unpublish Courses (Audit-Logged)** | ❌ | ❌ | ✅ (`requireCourseOwnership`) | ✅ (Global) |
-| **Grade Capstone Submissions & Issue Verified Certificates** | ❌ | ❌ | ✅ | ✅ |
+| **Grade Capstone & Milestone Submissions + Issue Verified Certificates** | ❌ | ❌ | ✅ (`/mentor/assignments?tab=milestones`) | ✅ |
 | **Office Hours Calendar, Direct Messages & PASS Early Interventions** | ❌ | Book / Reply Only | ✅ Full Schedule | ✅ |
 | **Approve Mentors & Manage Partner Organizations** | ❌ | ❌ | ❌ | ✅ |
 | **Manage All User Accounts, Courses & Moderation Queue** | ❌ | ❌ | ❌ | ✅ |

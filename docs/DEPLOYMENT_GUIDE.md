@@ -43,7 +43,7 @@ docker compose up -d --build
 `docker-compose.yml` orchestrates three services:
 1. **`postgres`**: PostgreSQL 16 Alpine with `qbitx_pgdata` persistent volume and `pg_isready` healthcheck.
 2. **`migrate`**: Standalone `runner` stage executing `node scripts/migrate-standalone.mjs` (zero `devDependencies` required) once `postgres` is healthy.
-3. **`app`**: Multi-stage Next.js standalone production server (`node server.js`, `NEXT_OUTPUT_STANDALONE=true`, defaulting to `QBITX_DEMO_MODE=false`) listening on port `3000` with container `HEALTHCHECK` against `/api/health/db` and persistent `qbitx_uploads` volume.
+3. **`app`**: Multi-stage Next.js standalone production server (`node server.js`, `NEXT_OUTPUT_STANDALONE=true`, defaulting to `QBITX_DEMO_MODE=false`) listening on port `3000` with container `HEALTHCHECK` against `/api/health/live` (paired with `/api/health/db` readiness) and persistent `qbitx_uploads` volume. Production reverse-proxy templates (`deploy/Caddyfile`, `deploy/nginx.conf`), PostgreSQL backup/restore scripts (`deploy/backup-postgres.sh`, `deploy/restore-postgres.sh`), and `deploy/qbitx-cron.example` live under `deploy/`.
 
 ### 3. Production Operator Bootstrap & Reverse Proxy
 ```bash

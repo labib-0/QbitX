@@ -1,6 +1,6 @@
 # QbitX API Endpoint Catalog
 
-Complete catalog of all **94 Next.js App Router API routes** under `src/app/api/`, verified against live RBAC guards (`src/server/auth/session.ts` and `src/server/auth/course-ownership.ts`), Zod schemas, billing entitlement checks (`src/server/billing/index.ts`), and sliding-window rate limits (`src/server/http/rate-limit.ts`).
+Complete catalog of all **96 Next.js App Router API routes** under `src/app/api/`, verified against live RBAC guards (`src/server/auth/session.ts` and `src/server/auth/course-ownership.ts`), Zod schemas, billing entitlement checks (`src/server/billing/index.ts`), and sliding-window rate limits (`src/server/http/rate-limit.ts`).
 
 ---
 
@@ -95,6 +95,7 @@ Complete catalog of all **94 Next.js App Router API routes** under `src/app/api/
 | `/api/mentor/stats` | GET | `requireMentor` | Cohort aggregate stats, pending reviews, and active metrics. |
 | `/api/mentor/students` | GET | `requireMentor` | Student roster with progress, quiz averages, and risk status. |
 | `/api/mentor/submissions` | GET | `requireMentor` | Pending and graded project submissions queue. |
+| `/api/mentor/milestones` | GET | `requireMentor` | Submitted and reviewed guided project milestones queue with student/project details and status filter. |
 | `/api/mentor/teams` | GET, PATCH | `requireMentor` | Supervise capstone squads, sprint stage, risk status, and mentor feedback. |
 | `/api/mentor/messages` | GET, POST | `requireMentor` / `requireUser` | Persistent direct messaging threads between mentors and students. |
 | `/api/mentor/calendar` | GET, POST, PATCH, DELETE | `requireUser` / `requireMentor` | Office hours creation, student booking/RSVP, status completion, and cancellation. |
@@ -136,6 +137,7 @@ Complete catalog of all **94 Next.js App Router API routes** under `src/app/api/
 | `/api/admin/docs/settings` | GET, PATCH | Public GET / `requireAdmin` PATCH | Retrieve/modify `/docs` visibility window schedule (`June 10–14` default) and showcase team roster. |
 | `/api/docs/status` | GET | Public / Session-Aware | Evaluate current `/docs` visibility and return countdown / admin preview flags. |
 | `/api/docs/stats` | GET | Public | Live PostgreSQL metrics for students, mentors, courses, submissions, and DB latency. |
+| `/api/health/live` | GET | Public | Zero-DB liveness probe returning `{ status: "ok", timestamp, uptimeSeconds }` for containers and load balancers. |
 | `/api/health/db` | GET | Public | Database connectivity and migration readiness probe. |
 
 ---

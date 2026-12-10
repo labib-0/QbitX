@@ -1,0 +1,21 @@
+# Production Caddyfile for QbitX on a Linux VPS
+# Replace {$QBITX_DOMAIN} (or qbitx.example.com) with your domain pointing to this server.
+
+{$QBITX_DOMAIN:qbitx.example.com} {
+  encode zstd gzip
+
+  # Real-time Server-Sent Events stream must flush immediately without buffering
+  handle /api/realtime/stream {
+    reverse_proxy 127.0.0.1:3000 {
+      flush_interval -1
+    }
+  }
+
+  # Main Next.js application & API routes
+  handle {
+    reverse_proxy 127.0.0.1:3000 {
+      health_uri /api/health/live
+      health_interval 15s
+    }
+  }
+}

@@ -1,0 +1,14 @@
+# Example VPS crontab entries for QbitX production operations
+# Install via: crontab -e (replace placeholders cleanly)
+
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+QBITX_ORIGIN=https://qbitx.example.com
+CRON_SECRET=replace-with-your-cryptographic-cron-secret
+
+# 1. Run QbitX scheduled maintenance hourly (automation jobs, PASS interventions, 24h reminders, token hygiene)
+0 * * * * curl -fsS -X POST "${QBITX_ORIGIN}/api/cron/run" -H "Authorization: Bearer ${CRON_SECRET}" >/dev/null
+
+# 2. Daily encrypted-volume compressed PostgreSQL backup at 03:15 UTC with 14-day retention
+15 3 * * * cd /opt/qbitx && /bin/bash deploy/backup-postgres.sh >> /var/log/qbitx-backup.log 2>&1

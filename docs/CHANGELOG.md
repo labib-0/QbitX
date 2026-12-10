@@ -1,6 +1,24 @@
 # QbitX Changelog & Implementation Log
 
-Complete engineering changelog from Baseline (RC-1) through **Connected Student-to-Industry Career Engine (v1.7.0)**.
+Complete engineering changelog from Baseline (RC-1) through **Loop Closure, Cold-Start UX, Vision Alignment & VPS Launch Kit (v1.8.0)**.
+
+---
+
+## v1.8.0 — December 2026 (Loop Closure, Cold-Start UX, Vision Alignment & VPS Launch Kit)
+
+### Mentor Milestone Queue & Recruiter Portfolio Loop
+- Added `GET /api/mentor/milestones` (`requireMentor`) and extended `PATCH /api/projects/[id]/milestones` with optional `endorseSkills`, readiness synchronization (`syncProjectApprovalReadiness`), and real-time `notification:new` SSE pushes.
+- Upgraded `AssignmentReviewWidget.tsx` with a live **Project Milestones Queue** (`?tab=milestones`), rubric feedback form, **Approve Milestone** / **Request Revision** actions, and surfaced live milestone review counts in `MentorOverviewWidget.tsx` & `AssessmentReviewCenter.tsx`.
+- Enhanced `/portfolio/[username]` and `/verify-certificate` (`?code=` / `?id=`) with `PortfolioInteractiveControls.tsx` (**Copy Portfolio Link**, Print/PDF export, SSR-safe collapsible milestone proofs, and clickable verification codes).
+
+### Cold-Start UX Hardening & Playable Curriculum Depth
+- Added a cold-start baseline guard in `src/server/career/roadmap-engine.ts` (`readinessScore = 0` for fresh users with no diagnostic/skills/enrollments) and removed static fallback mocks from `RunningCourseCard.tsx`, `AllCoursesGrid.tsx`, `RightSidebar.tsx`, `MentorOverviewWidget.tsx`, and `AssignmentReviewWidget.tsx`.
+- Added 1-click diagnostic/enrollment/squad empty-state CTAs across `AcademicEngine.tsx`, `SkillEngine.tsx`, `TeamWorkspaceWidget.tsx`, and fixed broken `/student/courses` links to `/courses`.
+- Added **Reset Starter** and contextual **Request Socratic Hint** controls inside `CodingPlayground.tsx`, plus deeper DSA & Cloud coding labs and project milestones in `src/db/seed/index.ts`.
+
+### Vision-Aligned Landing Page & VPS Operations Kit
+- Updated landing page sections (`hero.tsx`, `how-it-works.tsx`, `features.tsx`, `ai-mentor.tsx`, `projects.tsx`, `statistics.tsx`, `faq.tsx`) to reflect the exact v1.7.0+ CS-to-industry continuous career loop and real platform links.
+- Added zero-DB `GET /api/health/live` liveness probe (wired into `Dockerfile`, `docker-compose.yml`, and `scripts/smoke-test.ts`) alongside `deploy/` templates (`Caddyfile`, `nginx.conf`, `backup-postgres.sh`, `restore-postgres.sh`, `qbitx-cron.example`).
 
 ---
 

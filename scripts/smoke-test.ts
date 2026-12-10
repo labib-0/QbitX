@@ -95,7 +95,22 @@ async function runSmokeTests() {
     })
   );
 
-  // 2. Public JSON health & billing endpoints (200 OK)
+  // 2. Public JSON liveness, DB readiness & billing endpoints (200 OK)
+  results.push(
+    await checkEndpoint("GET /api/health/live", "/api/health/live", {
+      validate: (_res, body) => {
+        try {
+          const json = JSON.parse(body) as { status?: string; uptimeSeconds?: number };
+          return json.status === "ok" && typeof json.uptimeSeconds === "number"
+            ? null
+            : `Live probe returned unexpected payload: ${body}`;
+        } catch {
+          return "Invalid JSON response";
+        }
+      },
+    })
+  );
+
   results.push(
     await checkEndpoint("GET /api/health/db", "/api/health/db", {
       validate: (_res, body) => {

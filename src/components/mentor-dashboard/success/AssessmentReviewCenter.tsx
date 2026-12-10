@@ -21,6 +21,7 @@ interface CohortStudentQuizSummary {
 
 export function AssessmentReviewCenter() {
   const [submissions, setSubmissions] = useState<AssessmentSubmissionItem[]>([]);
+  const [pendingMilestonesCount, setPendingMilestonesCount] = useState(0);
   const [students, setStudents] = useState<CohortStudentQuizSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,15 +30,20 @@ export function AssessmentReviewCenter() {
     setLoading(true);
     setError(null);
     try {
-      const [subRes, stuRes] = await Promise.all([
+      const [subRes, stuRes, msRes] = await Promise.all([
         fetch("/api/mentor/submissions"),
         fetch("/api/mentor/students"),
+        fetch("/api/mentor/milestones?status=submitted"),
       ]);
       const subJson = await subRes.json();
       const stuJson = await stuRes.json();
+      const msJson = await msRes.json().catch(() => ({ success: false }));
       if (!subRes.ok || !subJson.success) throw new Error(subJson.error || "Failed to load submissions");
       setSubmissions(subJson.data || []);
       setStudents(stuJson.data || []);
+      if (msJson.success && Array.isArray(msJson.data)) {
+        setPendingMilestonesCount(msJson.data.length);
+      }
     } catch (err: unknown) {
       setError((err instanceof Error ? err.message : "") || "Failed to load assessment center");
     } finally {
@@ -121,11 +127,21 @@ export function AssessmentReviewCenter() {
           </div>
 
           <div className="p-5 rounded-3xl bg-card border border-border space-y-3 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold">Recent Project Submissions ({submissions.length})</h3>
-              <Link href="/mentor/assignments" className="text-xs font-bold text-sky-500 hover:underline">
-                Open Grader →
-              </Link>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold">
+                Recent Project Submissions ({submissions.length})
+              </h3>
+              <div className="flex items-center gap-3">
+                <Link
+                  href="/mentor/assignments?tab=milestones"
+                  className="text-xs font-bold text-purple-500 hover:underline"
+                >
+                  Milestones ({pendingMilestonesCount}) →
+                </Link>
+                <Link href="/mentor/assignments" className="text-xs font-bold text-sky-500 hover:underline">
+                  Open Grader →
+                </Link>
+              </div>
             </div>
             {submissions.length === 0 ? (
               <p className="text-xs text-muted-foreground">No project submissions queued right now.</p>

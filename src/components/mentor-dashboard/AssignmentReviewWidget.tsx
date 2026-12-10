@@ -2,7 +2,16 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
-import { FileCheck, ExternalLink, CheckCircle2, X, Loader2 } from "lucide-react";
+import {
+  FileCheck,
+  ExternalLink,
+  CheckCircle2,
+  X,
+  Loader2,
+  GitBranch,
+  GitPullRequest,
+  AlertTriangle,
+} from "lucide-react";
 
 interface SubmissionItem {
   id: string;
@@ -21,59 +30,30 @@ interface SubmissionItem {
   submittedAt: string;
 }
 
-const FALLBACK_SUBMISSIONS: SubmissionItem[] = [
-  {
-    id: "sub-1",
-    projectId: "prj-bkash-ledger",
-    studentId: "usr-student-jeifer",
-    studentName: "Jeifer Gomes",
-    studentEmail: "student@qbitx.com",
-    studentAvatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=200",
-    assignmentTitle: "bKash/Nagad Payment Ledger Capstone",
-    courseTitle: "Full-Stack Web & AI Engineering",
-    repoUrl: "https://github.com/labib-0/bkash-ledger-capstone",
-    liveDemoUrl: "https://bkash-ledger.demo.qbitx.com",
-    status: "pending_review",
-    provisionalScore: null,
-    mentorComment: null,
-    submittedAt: new Date(Date.now() - 1500000).toISOString(),
-  },
-  {
-    id: "sub-2",
-    projectId: "prj-bangla-ocr",
-    studentId: "usr-student-nusrat",
-    studentName: "Nusrat Jahan",
-    studentEmail: "nusrat.jahan@buet.ac.bd",
-    studentAvatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=200",
-    assignmentTitle: "Bangla OCR Inference Microservice",
-    courseTitle: "Bengali NLP & LLM Systems",
-    repoUrl: "https://github.com/labib-0/bangla-ocr-service",
-    liveDemoUrl: "https://bangla-ocr.demo.qbitx.com",
-    status: "pending_review",
-    provisionalScore: null,
-    mentorComment: null,
-    submittedAt: new Date(Date.now() - 7200000).toISOString(),
-  },
-  {
-    id: "sub-3",
-    projectId: "prj-traffic-optimizer",
-    studentId: "usr-student-tanvir",
-    studentName: "Tanvir Ahmed",
-    studentEmail: "tanvir.ahmed@du.ac.bd",
-    studentAvatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200",
-    assignmentTitle: "Dhaka Smart Traffic Optimization Graph",
-    courseTitle: "Advanced DSA & Systems",
-    repoUrl: "https://github.com/labib-0/dhaka-traffic-optimizer",
-    liveDemoUrl: "https://dhaka-traffic.demo.qbitx.com",
-    status: "pending_review",
-    provisionalScore: null,
-    mentorComment: null,
-    submittedAt: new Date(Date.now() - 18000000).toISOString(),
-  },
-];
+interface MentorMilestoneQueueItem {
+  id: string;
+  projectId: string;
+  projectTitle: string;
+  milestoneId: string;
+  milestoneTitle: string;
+  orderIndex: number;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  studentImage: string | null;
+  status: "submitted" | "approved" | "changes_requested" | "in_progress";
+  checklistCompleted: string[];
+  prUrl: string | null;
+  submissionNotes: string | null;
+  mentorFeedback: string | null;
+  reviewedBy: string | null;
+  updatedAt: string;
+}
 
 export function AssignmentReviewWidget() {
-  const [submissions, setSubmissions] = useState<SubmissionItem[]>(FALLBACK_SUBMISSIONS);
+  const [activeTab, setActiveTab] = useState<"submissions" | "milestones">("submissions");
+  const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
+  const [milestones, setMilestones] = useState<MentorMilestoneQueueItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedSub, setSelectedSub] = useState<SubmissionItem | null>(null);
   const [givenScore, setGivenScore] = useState<number>(95);
@@ -82,20 +62,46 @@ export function AssignmentReviewWidget() {
   const [gradedSuccess, setGradedSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchSubmissions = useCallback(async () => {
+  // Milestone Review Drafts
+  const [msFeedbackDrafts, setMsFeedbackDrafts] = useState<Record<string, string>>({});
+  const [msEndorseDrafts, setMsEndorseDrafts] = useState<Record<string, boolean>>({});
+  const [busyMilestoneId, setBusyMilestoneId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (typeof window !== "undefined") {
+        const tabParam = new URLSearchParams(window.location.search).get("tab");
+        if (tabParam === "milestones") setActiveTab("milestones");
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  const fetchQueues = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/mentor/submissions");
-      if (!res.ok) throw new Error("Failed to load submissions");
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-        setSubmissions(json.data);
-      } else {
-        setSubmissions(FALLBACK_SUBMISSIONS);
+      const [subRes, msRes] = await Promise.all([
+        fetch("/api/mentor/submissions"),
+        fetch("/api/mentor/milestones"),
+      ]);
+      const subJson = await subRes.json();
+      const msJson = await msRes.json().catch(() => ({ success: false }));
+
+      if (!subRes.ok || !subJson.success) {
+        throw new Error(subJson.error || "Failed to load submissions");
       }
-    } catch {
-      setSubmissions(FALLBACK_SUBMISSIONS);
+      setSubmissions(Array.isArray(subJson.data) ? subJson.data : []);
+      if (msRes.ok && msJson.success && Array.isArray(msJson.data)) {
+        setMilestones(msJson.data);
+        const drafts: Record<string, string> = {};
+        for (const item of msJson.data as MentorMilestoneQueueItem[]) {
+          drafts[item.id] = item.mentorFeedback || "";
+        }
+        setMsFeedbackDrafts(drafts);
+      }
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || "Failed to fetch review queues.");
     } finally {
       setIsLoading(false);
     }
@@ -104,12 +110,12 @@ export function AssignmentReviewWidget() {
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => {
-      if (active) void fetchSubmissions();
+      if (active) void fetchQueues();
     });
     return () => {
       active = false;
     };
-  }, [fetchSubmissions]);
+  }, [fetchQueues]);
 
   const handleGradeSubmission = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,7 +153,7 @@ export function AssignmentReviewWidget() {
       setTimeout(() => {
         setGradedSuccess(false);
         setSelectedSub(null);
-      }, 1500);
+      }, 1200);
     } catch (err: unknown) {
       setError((err instanceof Error ? err.message : "") || "Failed to submit evaluation.");
     } finally {
@@ -155,24 +161,94 @@ export function AssignmentReviewWidget() {
     }
   };
 
-  const pendingCount = submissions.filter((s) => s.status === "pending_review").length;
+  const handleMilestoneDecision = async (
+    item: MentorMilestoneQueueItem,
+    decision: "approved" | "changes_requested"
+  ) => {
+    const feedback = (msFeedbackDrafts[item.id] || "").trim();
+    if (feedback.length < 3) {
+      setError("Please enter rubric feedback (at least 3 characters) before submitting your decision.");
+      return;
+    }
+
+    setBusyMilestoneId(item.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${encodeURIComponent(item.projectId)}/milestones`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          milestoneId: item.milestoneId,
+          studentId: item.studentId,
+          status: decision,
+          mentorFeedback: feedback,
+          endorseSkills: decision === "approved" && Boolean(msEndorseDrafts[item.id]),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Could not save milestone evaluation");
+      }
+      await fetchQueues();
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || "Milestone evaluation failed.");
+    } finally {
+      setBusyMilestoneId(null);
+    }
+  };
+
+  const pendingSubCount = submissions.filter((s) => s.status === "pending_review").length;
+  const pendingMsCount = milestones.filter((m) => m.status === "submitted").length;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-foreground font-heading flex items-center gap-2">
             <FileCheck className="h-6 w-6 text-purple-500" />
-            <span>Assignment Review Workspace</span>
+            <span>Assignment &amp; Milestone Review Workspace</span>
           </h2>
           <p className="text-xs text-muted-foreground">
-            Review student GitHub repository submissions, assign provisional scores, and leave feedback.
+            Evaluate capstone submissions, inspect milestone PR deliverables, and endorse verified skills.
           </p>
         </div>
 
-        <span className="text-xs font-extrabold bg-purple-500/10 text-purple-600 dark:text-purple-300 px-3.5 py-1.5 rounded-full border border-purple-500/20">
-          {pendingCount} Awaiting Review
-        </span>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <span className="text-xs font-extrabold bg-purple-500/10 text-purple-600 dark:text-purple-300 px-3 py-1.5 rounded-full border border-purple-500/20">
+            {pendingSubCount} Final Reviews
+          </span>
+          <span className="text-xs font-extrabold bg-sky-500/10 text-sky-600 dark:text-sky-300 px-3 py-1.5 rounded-full border border-sky-500/20">
+            {pendingMsCount} Milestones Awaiting
+          </span>
+        </div>
+      </div>
+
+      {/* Mode Tabs */}
+      <div className="flex items-center gap-2 border-b border-border pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab("submissions")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all ${
+            activeTab === "submissions"
+              ? "bg-purple-600 text-white shadow-sm"
+              : "bg-muted/60 text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <FileCheck className="h-3.5 w-3.5" />
+          <span>Final Project Submissions ({submissions.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("milestones")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all ${
+            activeTab === "milestones"
+              ? "bg-sky-600 text-white shadow-sm"
+              : "bg-muted/60 text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <GitBranch className="h-3.5 w-3.5" />
+          <span>Project Milestones Queue ({pendingMsCount} pending)</span>
+        </button>
       </div>
 
       {error && (
@@ -181,71 +257,212 @@ export function AssignmentReviewWidget() {
         </div>
       )}
 
-      {/* Submissions List */}
       {isLoading ? (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
-          <p className="text-xs font-medium">Loading project submissions...</p>
+          <p className="text-xs font-medium">Loading mentor review queues from database...</p>
         </div>
-      ) : submissions.length === 0 ? (
+      ) : activeTab === "submissions" ? (
+        submissions.length === 0 ? (
+          <div className="text-center py-16 rounded-3xl border border-dashed border-border p-8 space-y-2">
+            <FileCheck className="h-10 w-10 text-muted-foreground mx-auto opacity-50" />
+            <h3 className="font-bold text-sm text-foreground">No Final Project Submissions</h3>
+            <p className="text-xs text-muted-foreground">
+              Students have not submitted any final capstones yet.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {submissions.map((sub) => (
+              <div
+                key={sub.id}
+                className="rounded-3xl border border-border bg-card p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm hover:border-purple-500/40 transition-all"
+              >
+                <div className="flex items-center gap-3">
+                  <Image
+                    src={
+                      sub.studentAvatar ||
+                      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150"
+                    }
+                    alt={sub.studentName}
+                    width={44}
+                    height={44}
+                    className="rounded-2xl object-cover shrink-0"
+                  />
+                  <div className="space-y-0.5">
+                    <h3 className="font-extrabold text-base text-foreground font-heading">
+                      {sub.assignmentTitle}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Student: <strong className="text-foreground">{sub.studentName}</strong> • {sub.courseTitle}
+                    </p>
+                    <span className="text-[10px] font-mono text-muted-foreground block">
+                      Submitted: {new Date(sub.submittedAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <span
+                    className={`text-xs font-extrabold px-3 py-1 rounded-full border ${
+                      sub.status === "graded"
+                        ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                        : "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                    }`}
+                  >
+                    {sub.status === "graded" ? `Graded: ${sub.provisionalScore}/100` : "Pending Evaluation"}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedSub(sub);
+                      setGivenScore(sub.provisionalScore || 92);
+                      setCommentText(sub.mentorComment || "");
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold shadow-md shadow-purple-500/20 transition-all"
+                  >
+                    {sub.status === "graded" ? "View Evaluation" : "Open Review Workspace"}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      ) : milestones.length === 0 ? (
         <div className="text-center py-16 rounded-3xl border border-dashed border-border p-8 space-y-2">
-          <FileCheck className="h-10 w-10 text-muted-foreground mx-auto opacity-50" />
-          <h3 className="font-bold text-sm text-foreground">No Submissions Found</h3>
-          <p className="text-xs text-muted-foreground">Students have not submitted any capstone projects yet.</p>
+          <GitBranch className="h-10 w-10 text-muted-foreground mx-auto opacity-50" />
+          <h3 className="font-bold text-sm text-foreground">No Submitted Milestones Queued</h3>
+          <p className="text-xs text-muted-foreground">
+            When students check off milestone deliverables and submit a PR link, they appear here for review.
+          </p>
         </div>
       ) : (
         <div className="space-y-4">
-          {submissions.map((sub) => (
-            <div
-              key={sub.id}
-              className="rounded-3xl border border-border bg-card p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm hover:border-purple-500/40 transition-all"
-            >
-              <div className="flex items-center gap-3">
-                <Image
-                  src={
-                    sub.studentAvatar ||
-                    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150"
-                  }
-                  alt={sub.studentName}
-                  width={44}
-                  height={44}
-                  className="rounded-2xl object-cover shrink-0"
-                />
-                <div className="space-y-0.5">
-                  <h3 className="font-extrabold text-base text-foreground font-heading">{sub.assignmentTitle}</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Student: <strong className="text-foreground">{sub.studentName}</strong> • {sub.courseTitle}
+          {milestones.map((ms) => {
+            const isBusy = busyMilestoneId === ms.id;
+            return (
+              <div
+                key={ms.id}
+                className="rounded-3xl border border-border bg-card p-6 space-y-4 shadow-sm"
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-sky-500/10 text-sky-500">
+                        Phase {ms.orderIndex}
+                      </span>
+                      <span
+                        className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${
+                          ms.status === "approved"
+                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                            : ms.status === "submitted"
+                            ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                            : ms.status === "changes_requested"
+                            ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {ms.status.replace("_", " ")}
+                      </span>
+                    </div>
+                    <h3 className="font-extrabold text-base text-foreground font-heading">
+                      {ms.projectTitle} — {ms.milestoneTitle}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Student: <strong className="text-foreground">{ms.studentName}</strong> ({ms.studentEmail})
+                    </p>
+                  </div>
+
+                  {ms.prUrl && (
+                    <a
+                      href={ms.prUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-muted hover:bg-muted/80 border border-border text-xs font-bold text-sky-500 shrink-0"
+                    >
+                      <GitPullRequest className="h-3.5 w-3.5" />
+                      <span>Inspect PR</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+
+                {ms.checklistCompleted && ms.checklistCompleted.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {ms.checklistCompleted.map((itemText, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      >
+                        <CheckCircle2 className="h-3 w-3 shrink-0" />
+                        <span>{itemText}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {ms.submissionNotes && (
+                  <p className="text-xs text-muted-foreground bg-muted/40 rounded-xl p-3 border border-border">
+                    <strong className="text-foreground">Student Notes:</strong> {ms.submissionNotes}
                   </p>
-                  <span className="text-[10px] font-mono text-muted-foreground block">
-                    Submitted: {new Date(sub.submittedAt).toLocaleDateString()}
-                  </span>
+                )}
+
+                <div className="space-y-3 pt-2 border-t border-border/60">
+                  <textarea
+                    rows={2}
+                    placeholder="Enter rubric feedback for this milestone deliverable..."
+                    value={msFeedbackDrafts[ms.id] ?? ""}
+                    disabled={isBusy}
+                    onChange={(e) =>
+                      setMsFeedbackDrafts((prev) => ({ ...prev, [ms.id]: e.target.value }))
+                    }
+                    className="w-full rounded-xl bg-background border border-border px-3.5 py-2.5 text-xs resize-none"
+                  />
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(msEndorseDrafts[ms.id])}
+                        onChange={(e) =>
+                          setMsEndorseDrafts((prev) => ({ ...prev, [ms.id]: e.target.checked }))
+                        }
+                        className="rounded border-border text-emerald-600"
+                      />
+                      <span>Endorse related student project skills upon approval</span>
+                    </label>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleMilestoneDecision(ms, "changes_requested")}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-extrabold disabled:opacity-50"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        <span>Request Revision</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleMilestoneDecision(ms, "approved")}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold disabled:opacity-50"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        )}
+                        <span>Approve Milestone</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              <div className="flex items-center gap-3 shrink-0">
-                <span
-                  className={`text-xs font-extrabold px-3 py-1 rounded-full border ${
-                    sub.status === "graded"
-                      ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
-                      : "bg-amber-500/10 text-amber-500 border-amber-500/20"
-                  }`}
-                >
-                  {sub.status === "graded" ? `Graded: ${sub.provisionalScore}/100` : "Pending Evaluation"}
-                </span>
-
-                <button
-                  onClick={() => {
-                    setSelectedSub(sub);
-                    setGivenScore(sub.provisionalScore || 92);
-                    setCommentText(sub.mentorComment || "");
-                  }}
-                  className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold shadow-md shadow-purple-500/20 transition-all"
-                >
-                  {sub.status === "graded" ? "View Evaluation" : "Open Review Workspace"}
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -268,6 +485,7 @@ export function AssignmentReviewWidget() {
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedSub(null)}
                 disabled={isSubmitting}
                 className="p-1 rounded-xl bg-muted text-muted-foreground hover:text-foreground"

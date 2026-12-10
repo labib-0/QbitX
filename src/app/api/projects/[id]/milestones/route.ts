@@ -5,6 +5,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { handleApiError } from "@/server/http/api-error";
 import { syncProjectApprovalReadiness } from "@/server/career/readiness-sync";
+import { publishRealtimeEvent } from "@/server/realtime/broker";
 
 const postMilestoneSchema = z.object({
   milestoneId: z.string().min(1),
@@ -19,6 +20,7 @@ const patchMilestoneSchema = z.object({
   studentId: z.string().min(1),
   status: z.enum(["approved", "changes_requested"]),
   mentorFeedback: z.string().min(3).max(1000),
+  endorseSkills: z.boolean().optional().default(false),
 });
 
 export async function GET(
@@ -285,7 +287,7 @@ export async function PATCH(
           )
         );
 
-      if (allDone) {
+      if (allDone || validated.endorseSkills) {
         await syncProjectApprovalReadiness({
           userId: validated.studentId,
           projectId,
@@ -295,16 +297,31 @@ export async function PATCH(
       }
     }
 
+    const notifId = `notif-ms-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const notifTitle =
+      validated.status === "approved"
+        ? "Project Milestone Approved"
+        : "Milestone Revisions Requested";
+
     await db.insert(schema.notifications).values({
-      id: `notif-ms-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: notifId,
       userId: validated.studentId,
-      title:
-        validated.status === "approved"
-          ? "Project Milestone Approved"
-          : "Milestone Revisions Requested",
+      title: notifTitle,
       message: validated.mentorFeedback,
       type: "assessment",
       link: `/student/dashboard?tab=Projects`,
+    });
+
+    publishRealtimeEvent({
+      type: "notification:new",
+      targetUserId: validated.studentId,
+      payload: {
+        id: notifId,
+        title: notifTitle,
+        message: validated.mentorFeedback,
+        type: "assessment",
+        link: "/student/dashboard?tab=Projects",
+      },
     });
 
     return NextResponse.json({ success: true, data: updatedRecord });

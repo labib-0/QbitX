@@ -9,11 +9,12 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string }>;
+  searchParams: Promise<{ id?: string; code?: string }>;
 }): Promise<Metadata> {
-  const { id } = await searchParams;
-  const title = id?.trim()
-    ? `Verify Certificate ${id.trim()}`
+  const { id, code } = await searchParams;
+  const resolvedCode = (id || code)?.trim();
+  const title = resolvedCode
+    ? `Verify Certificate ${resolvedCode}`
     : "Certificate Verification Registry";
   const description =
     "Verify authentic QbitX course and capstone completion credentials directly against the PostgreSQL registry.";
@@ -32,10 +33,10 @@ export async function generateMetadata({
 export default async function VerifyCertificatePage({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string }>;
+  searchParams: Promise<{ id?: string; code?: string }>;
 }) {
-  const { id } = await searchParams;
-  const queryId = id?.trim() || "";
+  const { id, code } = await searchParams;
+  const queryId = (id || code)?.trim() || "";
 
   let certRecord: typeof schema.certificates.$inferSelect | null = null;
   if (queryId) {

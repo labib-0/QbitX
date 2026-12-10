@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/authContext";
-import { Users, BookOpen, UserCheck, FileCheck, Award, Sparkles, ChevronRight, Loader2 } from "lucide-react";
+import { Users, BookOpen, UserCheck, FileCheck, Award, Sparkles, ChevronRight, Loader2, GitBranch } from "lucide-react";
 import Link from "next/link";
 
 interface MentorStatsData {
@@ -21,76 +21,47 @@ interface MentorStatsData {
   }>;
 }
 
-const FALLBACK_MENTOR_STATS: MentorStatsData = {
-  totalStudents: 248,
-  activeCourses: 4,
-  activeTeams: 8,
-  pendingAssignmentsCount: 3,
-  gradedCount: 142,
-  recentSubmissions: [
-    {
-      id: "sub-1",
-      title: "bKash/Nagad Payment Ledger Capstone",
-      student: "Jeifer Gomes (NDUB CSE)",
-      course: "Full-Stack Web & AI Engineering",
-      time: "25 mins ago",
-      status: "Pending Evaluation",
-    },
-    {
-      id: "sub-2",
-      title: "Bangla OCR Inference Microservice",
-      student: "Nusrat Jahan (BUET CSE)",
-      course: "Bengali NLP & LLM Systems",
-      time: "2 hours ago",
-      status: "Pending Evaluation",
-    },
-    {
-      id: "sub-3",
-      title: "Dhaka Smart Traffic Optimization Graph",
-      student: "Tanvir Ahmed (DU CSE)",
-      course: "Advanced DSA & Systems",
-      time: "5 hours ago",
-      status: "Pending Evaluation",
-    },
-  ],
-};
-
 export function MentorOverviewWidget() {
   const { user } = useAuth();
-  const name = user?.name || "Dr. Kamal Hossain";
+  const name = user?.name || "Senior Mentor";
 
   const [stats, setStats] = useState<MentorStatsData | null>(null);
+  const [pendingMilestonesCount, setPendingMilestonesCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     async function loadStats() {
       try {
-        const res = await fetch("/api/mentor/stats");
+        const [res, msRes] = await Promise.all([
+          fetch("/api/mentor/stats"),
+          fetch("/api/mentor/milestones?status=submitted"),
+        ]);
         if (res.ok) {
           const json = await res.json();
-          if (json.success && json.data && (json.data.totalStudents > 0 || json.data.recentSubmissions?.length > 0)) {
+          if (json.success && json.data) {
             setStats(json.data);
-          } else {
-            setStats(FALLBACK_MENTOR_STATS);
           }
-        } else {
-          setStats(FALLBACK_MENTOR_STATS);
+        }
+        if (msRes.ok) {
+          const msJson = await msRes.json();
+          if (msJson.success && Array.isArray(msJson.data)) {
+            setPendingMilestonesCount(msJson.data.length);
+          }
         }
       } catch (err) {
         console.error("Failed to load mentor stats:", err);
-        setStats(FALLBACK_MENTOR_STATS);
       } finally {
         setIsLoading(false);
       }
     }
-    loadStats();
+    void loadStats();
   }, []);
 
-  const totalStudents = stats?.totalStudents ?? FALLBACK_MENTOR_STATS.totalStudents;
-  const activeCourses = stats?.activeCourses ?? FALLBACK_MENTOR_STATS.activeCourses;
-  const activeTeams = stats?.activeTeams ?? FALLBACK_MENTOR_STATS.activeTeams;
-  const pendingCount = stats?.pendingAssignmentsCount ?? FALLBACK_MENTOR_STATS.pendingAssignmentsCount;
-  const recentSubs = stats?.recentSubmissions?.length ? stats.recentSubmissions : FALLBACK_MENTOR_STATS.recentSubmissions;
+  const totalStudents = stats?.totalStudents ?? 0;
+  const activeCourses = stats?.activeCourses ?? 0;
+  const activeTeams = stats?.activeTeams ?? 0;
+  const pendingCount = stats?.pendingAssignmentsCount ?? 0;
+  const recentSubs = stats?.recentSubmissions ?? [];
 
   return (
     <div className="space-y-6">
@@ -142,6 +113,10 @@ export function MentorOverviewWidget() {
               <FileCheck className="h-5 w-5 text-purple-500" />
               <span>Pending Assignment Submissions</span>
             </h3>
+            <Link href="/mentor/assignments?tab=milestones" className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1">
+              <GitBranch className="h-3.5 w-3.5" />
+              <span>Milestones ({pendingMilestonesCount})</span>
+            </Link>
             <Link href="/mentor/assignments" className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1">
               <span>View All ({pendingCount})</span>
               <ChevronRight className="h-3.5 w-3.5" />

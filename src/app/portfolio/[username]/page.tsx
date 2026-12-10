@@ -2,6 +2,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isDemoModeEnabled } from "@/server/config/demo-mode";
+import {
+  CopyPortfolioLinkButton,
+  ProjectMilestonesDrawer,
+  type VerifiedMilestoneProofItem,
+} from "@/components/public/PortfolioInteractiveControls";
 import { db, schema } from "@/server/db";
 import { eq, or, ilike, and } from "drizzle-orm";
 import {
@@ -186,8 +191,19 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
       .innerJoin(schema.capstoneTeams, eq(schema.capstoneTeamMembers.teamId, schema.capstoneTeams.id))
       .where(eq(schema.capstoneTeamMembers.userId, user.id)),
     db
-      .select({ projectId: schema.studentMilestoneProgress.projectId })
+      .select({
+        id: schema.studentMilestoneProgress.id,
+        projectId: schema.studentMilestoneProgress.projectId,
+        title: schema.projectMilestones.title,
+        orderIndex: schema.projectMilestones.orderIndex,
+        prUrl: schema.studentMilestoneProgress.prUrl,
+        reviewedBy: schema.studentMilestoneProgress.reviewedBy,
+      })
       .from(schema.studentMilestoneProgress)
+      .innerJoin(
+        schema.projectMilestones,
+        eq(schema.studentMilestoneProgress.milestoneId, schema.projectMilestones.id)
+      )
       .where(
         and(
           eq(schema.studentMilestoneProgress.userId, user.id),
@@ -206,11 +222,19 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
   const targetRoleDisplay =
     blueprints[0]?.title || profile.track || "Full-Stack Software Engineer";
 
-  const milestoneCountByProject = new Map<string, number>();
+  const approvedMilestonesByProject = new Map<string, VerifiedMilestoneProofItem[]>();
   for (const row of approvedMilestoneRows) {
-    milestoneCountByProject.set(
+    const existingList = approvedMilestonesByProject.get(row.projectId) || [];
+    existingList.push({
+      id: row.id,
+      title: row.title,
+      orderIndex: row.orderIndex,
+      prUrl: row.prUrl,
+      reviewedBy: row.reviewedBy,
+    });
+    approvedMilestonesByProject.set(
       row.projectId,
-      (milestoneCountByProject.get(row.projectId) || 0) + 1
+      existingList.sort((a, b) => a.orderIndex - b.orderIndex)
     );
   }
 
@@ -253,11 +277,12 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
             </span>
           </Link>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <CopyPortfolioLinkButton />
             <a
               href={`/api/portfolio/cv/latex?userId=${user.id}`}
               download
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-muted hover:bg-sky-500 hover:text-white text-foreground text-xs font-bold border border-border transition-all shadow-sm"
+              className="print:hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-muted hover:bg-sky-500 hover:text-white text-foreground text-xs font-bold border border-border transition-all shadow-sm"
               title="Download verified LaTeX Resume source code"
             >
               <Download className="h-3.5 w-3.5" />
@@ -414,9 +439,9 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
                         {p.difficulty}
                       </span>
                       <div className="flex items-center gap-1.5">
-                        {(milestoneCountByProject.get(p.id) || 0) > 0 && (
+                        {(approvedMilestonesByProject.get(p.id)?.length || 0) > 0 && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400">
-                            {milestoneCountByProject.get(p.id)} Verified Milestones
+                            {approvedMilestonesByProject.get(p.id)?.length} Verified Milestones
                           </span>
                         )}
                         <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500">
@@ -442,6 +467,10 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
                         </span>
                       ))}
                     </div>
+
+                    <ProjectMilestonesDrawer
+                      milestones={approvedMilestonesByProject.get(p.id) || []}
+                    />
                   </div>
 
                   {p.githubRepoUrl && (
@@ -523,7 +552,7 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
               {issuedCerts.map((cert: typeof schema.certificates.$inferSelect) => (
                 <Link
                   key={cert.id}
-                  href={`/verify-certificate?id=${encodeURIComponent(cert.verificationCode)}`}
+                  href={`/verify-certificate?code=${encodeURIComponent(cert.verificationCode)}`}
                   className="p-4 rounded-2xl bg-muted/40 border border-border hover:border-emerald-500/40 transition-all space-y-1"
                 >
                   <div className="text-xs font-extrabold text-foreground">{cert.title}</div>

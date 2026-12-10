@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Upload, FileText, CheckCircle2, Award, Clock } from "lucide-react";
-import { LearningAnalytics } from "@/services/workspace/LearningAnalytics";
+import { Upload, FileText, CheckCircle2 } from "lucide-react";
 
 interface AssignmentSubmitterProps {
   title: string;
@@ -16,7 +15,6 @@ export function AssignmentSubmitter({
   title,
   lessonId,
   courseId,
-  userId,
   onCompleteLesson,
 }: AssignmentSubmitterProps) {
   const [repoUrl, setRepoUrl] = useState("");
@@ -26,13 +24,16 @@ export function AssignmentSubmitter({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    LearningAnalytics.logEvent({
-      userId,
-      courseId,
-      lessonId,
-      eventType: "quiz_submitted",
-      payload: { repoUrl, assignmentType: "github_submission" },
-    });
+    void fetch("/api/workspace/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        courseId,
+        lessonId,
+        eventType: "quiz_submitted",
+        metadata: { repoUrl, assignmentType: "github_submission" },
+      }),
+    }).catch(() => null);
     if (onCompleteLesson) onCompleteLesson();
   };
 

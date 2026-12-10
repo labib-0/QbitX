@@ -40,12 +40,12 @@ export function AIWorkspaceAssistant({ lessonTitle, onClose }: AIWorkspaceAssist
           text: response.text,
         },
       ]);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setMessages((prev) => [
         ...prev,
         {
           sender: "ai",
-          text: `⚠️ **Error communicating with AI mentor:** ${err.message || "Failed to reach AI service."}`,
+          text: `⚠️ **Error communicating with AI mentor:** ${(err instanceof Error ? err.message : "") || "Failed to reach AI service."}`,
         },
       ]);
     } finally {

@@ -55,8 +55,8 @@ export function SystemSettingsWidget() {
       );
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 2000);
-    } catch (err: any) {
-      setError(err.message || "Failed to update feature flag.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update feature flag.");
     } finally {
       setUpdatingId(null);
     }

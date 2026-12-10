@@ -101,12 +101,30 @@ export function LearningTracksSection() {
               <Button 
                 variant={track.popular ? 'default' : 'outline'} 
                 className={`w-full rounded-full ${track.popular ? 'shadow-lg hover:shadow-primary/25' : ''}`}
-                render={<Link href="/register/student" />}
+                render={
+                  <Link
+                    href={
+                      idx === 0
+                        ? "/courses?difficulty=beginner"
+                        : idx === 1
+                        ? "/courses?difficulty=intermediate"
+                        : "/courses?difficulty=advanced"
+                    }
+                  />
+                }
               >
                 Explore Track
               </Button>
             </motion.div>
           ))}
+        </div>
+        <div className="mt-10 text-center">
+          <Link
+            href="/courses"
+            className="text-sm font-semibold text-primary hover:underline"
+          >
+            Browse full public course catalog →
+          </Link>
         </div>
       </div>
     </section>

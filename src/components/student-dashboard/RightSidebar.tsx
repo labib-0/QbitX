@@ -3,12 +3,10 @@
 import { useState, useEffect } from "react";
 import { 
   Flame, 
-  Clock, 
   CheckCircle2, 
   Megaphone,
   BookOpen,
-  RefreshCw,
-  GitBranch
+  RefreshCw
 } from "lucide-react";
 import Link from "next/link";
 
@@ -52,16 +50,17 @@ export function RightSidebar() {
   ]);
 
   useEffect(() => {
-    try {
-      const savedTasks = localStorage.getItem("qbitx_student_checklist");
-      if (savedTasks) {
-        setTasks(JSON.parse(savedTasks));
-      }
-    } catch {}
+    void Promise.resolve().then(() => {
+      try {
+        const savedTasks = localStorage.getItem("qbitx_student_checklist");
+        if (savedTasks) {
+          setTasks(JSON.parse(savedTasks));
+        }
+      } catch {}
+    });
 
     async function fetchDashboardSummary() {
       try {
-        setLoading(true);
         const res = await fetch("/api/student/dashboard");
         const json = await res.json();
         if (res.ok && json.success && json.data) {

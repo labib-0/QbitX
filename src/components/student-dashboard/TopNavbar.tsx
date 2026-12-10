@@ -10,10 +10,6 @@ import {
   LogOut,
   Settings,
   Menu,
-  X,
-  CheckCircle2,
-  BookOpen,
-  Award,
   Check,
   CheckCheck,
   Trophy,
@@ -24,24 +20,26 @@ import { useRouter } from "next/navigation";
 import { HelpDeskModal } from "./HelpDeskModal";
 import { GuidedOnboardingTour } from "@/components/onboarding/GuidedOnboardingTour";
 import { GlobalOmniboxSearch } from "@/components/search/GlobalOmniboxSearch";
-import type { Notification, SearchResult } from "@/lib/dashboardData";
+import { useRealtimeEvents } from "@/hooks/useRealtimeEvents";
+
+interface Notification {
+  id: string;
+  title: string;
+  description: string;
+  time: string;
+  read: boolean;
+  type: "assignment" | "feedback" | "streak" | "announcement" | "grade";
+  link?: string;
+}
 
 interface TopNavbarProps {
   onToggleMobileSidebar: () => void;
-  onOpenAIAssistant: () => void;
+  onOpenAIAssistant?: () => void;
   onSelectTab: (tab: string) => void;
 }
 
-const TYPE_ICONS: Record<string, React.ElementType> = {
-  course: BookOpen,
-  assignment: CheckCircle2,
-  certificate: Award,
-  announcement: Bell,
-};
-
 export function TopNavbar({
   onToggleMobileSidebar,
-  onOpenAIAssistant,
   onSelectTab,
 }: TopNavbarProps) {
   const { user, logout } = useAuth();
@@ -49,15 +47,12 @@ export function TopNavbar({
 
   // Search state
   const [showSearchModal, setShowSearchModal] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Notifications state
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
+  const [liveToast, setLiveToast] = useState<{ title: string; body: string } | null>(null);
 
   // Profile menu
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -82,8 +77,50 @@ export function TopNavbar({
   }, []);
 
   useEffect(() => {
-    fetchNotifications();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void fetchNotifications();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchNotifications]);
+
+  useRealtimeEvents({
+    enabled: Boolean(user?.id),
+    eventTypes: ["notification:new", "announcement:new"],
+    onPollFallback: () => void fetchNotifications(),
+    onEvent: (evt) => {
+      if (evt.type === "notification:new") {
+        const p = evt.payload as unknown as Partial<Notification>;
+        if (!p.id || !p.title) return;
+        const incoming: Notification = {
+          id: p.id,
+          title: p.title,
+          description: String(p.description || ""),
+          time: String(p.time || new Date().toISOString()),
+          read: Boolean(p.read),
+          type: (p.type as Notification["type"]) || "announcement",
+        };
+        setNotifications((prev) =>
+          prev.some((n) => n.id === incoming.id) ? prev : [incoming, ...prev]
+        );
+        setLiveToast({ title: incoming.title, body: incoming.description });
+      } else if (evt.type === "announcement:new") {
+        const a = evt.payload as { title?: string; message?: string };
+        if (a?.title) {
+          setLiveToast({ title: a.title, body: String(a.message || "") });
+        }
+        void fetchNotifications();
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (!liveToast) return;
+    const t = setTimeout(() => setLiveToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [liveToast]);
 
   // ─── Keyboard shortcut: Ctrl+K / Cmd+K ───────────────────────────
   useEffect(() => {
@@ -101,36 +138,6 @@ export function TopNavbar({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
-
-  useEffect(() => {
-    if (showSearchModal) {
-      setTimeout(() => searchInputRef.current?.focus(), 50);
-    } else {
-      setSearchQuery("");
-      setSearchResults([]);
-    }
-  }, [showSearchModal]);
-
-  // ─── Live Search ──────────────────────────────────────────────────
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      return;
-    }
-    const debounce = setTimeout(async () => {
-      setSearchLoading(true);
-      try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}`);
-        const json = await res.json();
-        if (json.success) setSearchResults(json.data);
-      } catch {
-        setSearchResults([]);
-      } finally {
-        setSearchLoading(false);
-      }
-    }, 250);
-    return () => clearTimeout(debounce);
-  }, [searchQuery]);
 
   // ─── Outside click handler ────────────────────────────────────────
   useEffect(() => {
@@ -216,6 +223,7 @@ export function TopNavbar({
             {/* Search trigger */}
             <button
               onClick={() => setShowSearchModal(true)}
+              aria-label="Search platform"
               className="flex items-center gap-2 px-3 py-2 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors text-xs font-medium"
               title="Search (Ctrl+K)"
             >
@@ -386,121 +394,35 @@ export function TopNavbar({
       {/* Help Desk Modal */}
       <HelpDeskModal isOpen={showHelpDeskModal} onClose={() => setShowHelpDeskModal(false)} />
 
-      {/* Global Search Modal */}
-      {showSearchModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-16 sm:pt-24 px-4 animate-in fade-in duration-150"
-          onClick={(e) => { if (e.target === e.currentTarget) setShowSearchModal(false); }}
-        >
-          <div className="w-full max-w-xl rounded-2xl border border-border bg-card shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
-            {/* Search Input */}
-            <div className="relative border-b border-border">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search courses, assignments, certificates..."
-                className="w-full bg-transparent pl-12 pr-12 py-4 text-sm text-foreground placeholder-muted-foreground focus:outline-none"
-              />
-              {searchQuery ? (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              ) : (
-                <button
-                  onClick={() => setShowSearchModal(false)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-
-            {/* Results */}
-            <div className="max-h-80 overflow-y-auto">
-              {searchLoading ? (
-                <div className="flex items-center justify-center py-10 gap-2">
-                  <div className="h-4 w-4 rounded-full border-2 border-sky-500 border-t-transparent animate-spin" />
-                  <span className="text-xs text-muted-foreground">Searching...</span>
-                </div>
-              ) : searchQuery && searchResults.length === 0 ? (
-                <div className="text-center py-10">
-                  <p className="text-sm font-semibold text-foreground">No results for &ldquo;{searchQuery}&rdquo;</p>
-                  <p className="text-xs text-muted-foreground mt-1">Try searching for a course or assignment name.</p>
-                </div>
-              ) : searchResults.length > 0 ? (
-                <div className="p-2 space-y-1">
-                  {searchResults.map((result) => {
-                    const IconComp = TYPE_ICONS[result.type] || BookOpen;
-                    return (
-                      <button
-                        key={result.id}
-                        onClick={() => {
-                          onSelectTab(result.tab);
-                          setShowSearchModal(false);
-                        }}
-                        className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-muted transition-colors text-left group"
-                      >
-                        <div className="p-2 rounded-lg bg-sky-500/10 text-sky-500 shrink-0 group-hover:bg-sky-500/20 transition-colors">
-                          <IconComp className="h-4 w-4" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-foreground truncate">{result.title}</p>
-                          <p className="text-[11px] text-muted-foreground">{result.subtitle}</p>
-                        </div>
-                        <span className="text-[10px] font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-md capitalize shrink-0">
-                          {result.type}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                // Default suggestions
-                <div className="p-4 space-y-3">
-                  <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-1">Quick Jump</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { label: "My Courses", tab: "My Learning", icon: BookOpen },
-                      { label: "Assignments", tab: "Assignments", icon: CheckCircle2 },
-                      { label: "Certificates", tab: "Certificates", icon: Award },
-                      { label: "Settings", tab: "Settings", icon: Settings },
-                    ].map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <button
-                          key={item.tab}
-                          onClick={() => { onSelectTab(item.tab); setShowSearchModal(false); }}
-                          className="flex items-center gap-2 p-3 rounded-xl bg-muted/40 hover:bg-muted border border-border/50 transition-colors text-left"
-                        >
-                          <Icon className="h-4 w-4 text-sky-500 shrink-0" />
-                          <span className="text-xs font-bold text-foreground">{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Footer hint */}
-            <div className="px-4 py-2.5 border-t border-border flex items-center justify-between">
-              <span className="text-[10px] text-muted-foreground">Press <kbd className="px-1 rounded bg-muted border border-border/60 font-mono">Esc</kbd> to close</span>
-              <span className="text-[10px] text-muted-foreground">Results powered by QbitX</span>
-            </div>
-          </div>
-        </div>
-      )}
       {/* Guided Onboarding Walkthrough */}
       <GuidedOnboardingTour role="student" />
 
       {/* Global Omnibox Search Modal */}
       <GlobalOmniboxSearch isOpen={showSearchModal} onClose={() => setShowSearchModal(false)} />
+
+      {/* Live SSE Toast Alert */}
+      {liveToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 right-6 z-50 max-w-sm rounded-2xl border border-sky-500/30 bg-card/95 backdrop-blur-md p-4 shadow-2xl space-y-1 animate-in fade-in slide-in-from-bottom-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-sky-500">{liveToast.title}</span>
+            <button
+              type="button"
+              onClick={() => setLiveToast(null)}
+              className="text-[11px] font-bold text-muted-foreground hover:text-foreground"
+              aria-label="Dismiss notification toast"
+            >
+              ×
+            </button>
+          </div>
+          {liveToast.body && (
+            <p className="text-[11px] text-muted-foreground line-clamp-2">{liveToast.body}</p>
+          )}
+        </div>
+      )}
     </>
   );
 }

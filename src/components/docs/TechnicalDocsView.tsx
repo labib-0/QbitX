@@ -5,16 +5,11 @@ import {
   Layers,
   Cpu,
   Database,
-  Shield,
   Workflow,
   Sparkles,
   GitBranch,
   Gauge,
   CheckCircle2,
-  Clock,
-  AlertCircle,
-  FileCode,
-  Terminal,
   Activity,
   Server,
   Lock,
@@ -74,24 +69,24 @@ export function TechnicalDocsView({ searchQuery = "" }: TechnicalDocsViewProps) 
           Technical Architecture & Whitepaper
         </h2>
         <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-          QbitX is engineered on a resilient serverless architecture utilizing Next.js 16 (App Router), React 19, Neon Serverless PostgreSQL with Drizzle ORM, Better-Auth cryptographic RBAC, and Google Gemini 2.5 generative reasoning pipelines.
+          QbitX is engineered on a resilient serverless architecture utilizing Next.js 16 (App Router), React 19, Neon Serverless PostgreSQL / PGlite with Drizzle ORM (59 tables across migrations 0000–0005), Better-Auth cryptographic RBAC, sliding-window rate limiting, and multi-provider generative reasoning pipelines.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
           <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 space-y-1">
             <span className="text-xs text-muted-foreground">Frontend Delivery</span>
             <div className="text-sm font-bold text-foreground">Next.js 16 + React 19</div>
-            <p className="text-[11px] text-muted-foreground">Server Components & Edge Bundles</p>
+            <p className="text-[11px] text-muted-foreground">Server Components &amp; Sandboxed Web Worker IDE</p>
           </div>
           <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 space-y-1">
             <span className="text-xs text-muted-foreground">Data Storage</span>
-            <div className="text-sm font-bold text-foreground">PostgreSQL + Drizzle</div>
-            <p className="text-[11px] text-muted-foreground">Connection-pooled relational schema</p>
+            <div className="text-sm font-bold text-foreground">59 PostgreSQL Tables</div>
+            <p className="text-[11px] text-muted-foreground">Drizzle ORM across Neon Serverless &amp; local PGlite</p>
           </div>
           <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 space-y-1">
             <span className="text-xs text-muted-foreground">Cognitive Intelligence</span>
-            <div className="text-sm font-bold text-foreground">Google Gemini 2.5</div>
-            <p className="text-[11px] text-muted-foreground">Socratic prompts with AST validation</p>
+            <div className="text-sm font-bold text-foreground">Multi-Provider LLM + DemoAI</div>
+            <p className="text-[11px] text-muted-foreground">Gemini / OpenAI / Anthropic with deterministic fallback</p>
           </div>
         </div>
       </section>
@@ -249,7 +244,7 @@ export function TechnicalDocsView({ searchQuery = "" }: TechnicalDocsViewProps) 
             <span>Data Layer & Schema Design</span>
           </h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Data models are strictly defined in TypeScript using Drizzle ORM schema declarations targeting Neon Serverless PostgreSQL with indexed foreign keys and JSONB telemetry payloads.
+            59 relational tables are strictly typed in Drizzle ORM (migrations 0000–0005) targeting Neon Serverless PostgreSQL and local PGlite, with indexed foreign keys and JSONB telemetry payloads.
           </p>
 
           <div className="space-y-2.5">
@@ -269,7 +264,7 @@ export function TechnicalDocsView({ searchQuery = "" }: TechnicalDocsViewProps) 
             <span>AI Layer & Socratic Framework</span>
           </h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Rather than spoon-feeding solutions, QbitX integrates a tiered multi-model LLM architecture optimized for Bloom's Taxonomy progression.
+            Rather than spoon-feeding solutions, QbitX routes requests through AIProviderFactory supporting Gemini, OpenAI, Anthropic, and DemoAI fallback across mentoring, code review, mock interviews, and course authoring.
           </p>
 
           <div className="space-y-2.5">

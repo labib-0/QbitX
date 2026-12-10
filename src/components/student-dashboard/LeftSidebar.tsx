@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { 
   LayoutDashboard, 
   BookOpen, 
@@ -14,7 +15,8 @@ import {
   Sparkles,
   Headphones,
   Trophy,
-  FolderGit2
+  FolderGit2,
+  Briefcase
 } from "lucide-react";
 import { useAuth } from "@/context/authContext";
 import { useRouter } from "next/navigation";
@@ -43,6 +45,15 @@ export function LeftSidebar({
   const { logout } = useAuth();
   const router = useRouter();
 
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseMobile();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [isMobileOpen, onCloseMobile]);
+
   const navItems = [
     { name: "Dashboard", label: "Dashboard", icon: LayoutDashboard },
     { name: "My Learning", label: "My Courses", icon: BookOpen },
@@ -51,6 +62,7 @@ export function LeftSidebar({
     { name: "Help Desk", label: "Help Desk", icon: Headphones, onClick: onOpenHelpDesk },
     { name: "Learning Families", label: "My Team", icon: Users },
     { name: "Assignments", label: "Assignments", icon: CheckCircle2 },
+    { name: "Career Center", label: "Career & Resume", icon: Briefcase },
     { name: "Certificates", label: "Certificates", icon: Award },
     { name: "Achievements", label: "Achievements", icon: Trophy },
     { name: "Settings", label: "Settings", icon: Settings },
@@ -74,6 +86,7 @@ export function LeftSidebar({
                 isCollapsed ? "mx-auto" : "w-full justify-between"
               }`}
               title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+              aria-label={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
             >
               <span className={`text-xs font-bold text-muted-foreground ${isCollapsed ? "hidden" : "block"}`}>
                 Menu
@@ -149,7 +162,12 @@ export function LeftSidebar({
 
       {/* Mobile Drawer (Overlay) */}
       {isMobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Student Navigation Sidebar"
+        >
           <div
             className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
             onClick={onCloseMobile}
@@ -158,7 +176,9 @@ export function LeftSidebar({
             <div className="flex items-center justify-between pb-4 border-b border-border">
               <span className="text-sm font-extrabold text-foreground font-heading">Menu</span>
               <button
+                type="button"
                 onClick={onCloseMobile}
+                aria-label="Close navigation menu"
                 className="p-2 rounded-xl text-muted-foreground hover:bg-muted"
               >
                 <X className="h-5 w-5" />

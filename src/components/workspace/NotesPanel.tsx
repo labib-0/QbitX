@@ -11,7 +11,7 @@ interface NotesPanelProps {
   onClose: () => void;
 }
 
-export function NotesPanel({ userId, courseId, lessonId, onClose }: NotesPanelProps) {
+export function NotesPanel({ courseId, lessonId, onClose }: NotesPanelProps) {
   const [notes, setNotes] = useState<StudentNote[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -31,7 +31,7 @@ export function NotesPanel({ userId, courseId, lessonId, onClose }: NotesPanelPr
       if (json.success && Array.isArray(json.data)) {
         setNotes(json.data);
       }
-    } catch (err: any) {
+    } catch {
       setError("Unable to load notes at this time.");
     } finally {
       setIsLoading(false);
@@ -39,7 +39,13 @@ export function NotesPanel({ userId, courseId, lessonId, onClose }: NotesPanelPr
   }, [lessonId]);
 
   useEffect(() => {
-    fetchNotes();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void fetchNotes();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchNotes]);
 
   const handleAddNote = async (e: React.FormEvent) => {
@@ -75,8 +81,8 @@ export function NotesPanel({ userId, courseId, lessonId, onClose }: NotesPanelPr
         setNewContent("");
         setShowAddForm(false);
       }
-    } catch (err: any) {
-      setError(err.message || "Could not save note.");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || "Could not save note.");
     } finally {
       setIsSaving(false);
     }

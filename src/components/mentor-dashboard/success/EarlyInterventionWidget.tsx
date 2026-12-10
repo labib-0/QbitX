@@ -1,103 +1,224 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
-import { InterventionService } from "@/services/mentor/InterventionService";
-import { AtRiskStudent } from "@/types/success";
-import { AlertTriangle, CheckCircle2, ShieldAlert, Send, Clock, BookOpen } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Send, CheckCircle2, RefreshCw, AlertCircle } from "lucide-react";
+
+interface FlaggedStudent {
+  studentId: string;
+  studentName: string;
+  email: string;
+  avgProgress: number;
+  riskLevel: "low" | "medium" | "high";
+  detectedReason: string;
+}
+
+interface InterventionItem {
+  id: string;
+  studentId: string;
+  studentName: string;
+  riskLevel: string;
+  reason: string;
+  actionTaken: string;
+  status: string;
+  createdAt: string;
+}
 
 export function EarlyInterventionWidget() {
-  const [students, setStudents] = useState<AtRiskStudent[]>(InterventionService.getAtRiskStudents());
-  const [dispatchedId, setDispatchedId] = useState<string | null>(null);
+  const [flagged, setFlagged] = useState<FlaggedStudent[]>([]);
+  const [interventions, setInterventions] = useState<InterventionItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const handleDispatch = (studentId: string) => {
-    InterventionService.dispatchIntervention(studentId, "Labib Senior Mentor");
-    setDispatchedId(studentId);
-    setStudents([...InterventionService.getAtRiskStudents()]);
-    setTimeout(() => setDispatchedId(null), 2000);
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/mentor/interventions");
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || "Failed to load interventions");
+      setFlagged(json.data?.flaggedStudents || []);
+      setInterventions(json.data?.interventions || []);
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || "Could not load intervention roster");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadData();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadData]);
+
+  const handleDispatchIntervention = async (student: FlaggedStudent) => {
+    setBusyId(student.studentId);
+    setError(null);
+    try {
+      const res = await fetch("/api/mentor/interventions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: student.studentId,
+          riskLevel: student.riskLevel,
+          reason: student.detectedReason,
+          actionTaken: "Dispatched 1:1 mentor office hour invitation & recovery checklist",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || "Failed to dispatch check-in");
+      setInterventions((prev) => [json.data, ...prev]);
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || "Failed to trigger intervention");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleResolve = async (id: string) => {
+    try {
+      const res = await fetch("/api/mentor/interventions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: "resolved" }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setInterventions((prev) => prev.map((iv) => (iv.id === id ? json.data : iv)));
+      }
+    } catch {
+      // ignore
+    }
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-foreground font-heading flex items-center gap-2">
-            <ShieldAlert className="h-6 w-6 text-red-500" />
-            <span>Early Intervention Center — At-Risk Students</span>
+          <h2 className="text-xl font-extrabold flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-amber-500" />
+            <span>Early Intervention &amp; Retention Signals</span>
           </h2>
-          <p className="text-xs text-muted-foreground">Automated risk flags identifying students experiencing learning gaps or missed deadlines.</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Automated inactivity &amp; progress-drop detection wired to notifications and automation jobs
+          </p>
         </div>
 
-        <span className="text-xs font-extrabold bg-red-500/10 text-red-500 px-3.5 py-1.5 rounded-full border border-red-500/20">
-          {students.filter((s) => s.interventionStatus === "pending").length} Action Required
-        </span>
+        <button
+          type="button"
+          onClick={loadData}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-muted/60 hover:bg-muted border border-border text-xs font-bold"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          <span>Scan Cohort</span>
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {students.map((student) => (
-          <div
-            key={student.studentId}
-            className="rounded-3xl border border-red-500/30 bg-card p-6 space-y-4 shadow-sm flex flex-col justify-between"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Image
-                    src={student.avatar}
-                    alt={student.studentName}
-                    width={44}
-                    height={44}
-                    className="rounded-2xl object-cover"
-                  />
-                  <div>
-                    <h3 className="font-extrabold text-base text-foreground font-heading">{student.studentName}</h3>
-                    <p className="text-xs text-muted-foreground">{student.email}</p>
-                  </div>
-                </div>
+      {error && (
+        <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-semibold flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
-                <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase ${
-                  student.riskLevel === "high" ? "bg-red-500/10 text-red-500 border border-red-500/20" : "bg-amber-500/10 text-amber-500 border border-amber-500/20"
-                }`}>
-                  {student.riskLevel} Risk
-                </span>
-              </div>
-
-              {/* Risk Factors */}
-              <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/80 space-y-1.5 text-xs">
-                <span className="font-bold text-muted-foreground block text-[10px] uppercase tracking-wider">Identified Risk Factors:</span>
-                <ul className="space-y-1 font-medium">
-                  {student.riskFactors.map((rf, i) => (
-                    <li key={i} className="flex items-center gap-1.5 text-red-500 font-medium text-[11px]">
-                      <AlertTriangle className="h-3 w-3 shrink-0" />
-                      <span>{rf}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/20 space-y-1 text-xs">
-                <span className="font-extrabold text-purple-600 dark:text-purple-300 block text-[10px] uppercase tracking-wider">Recommended Intervention:</span>
-                <p className="text-foreground font-semibold leading-relaxed">{student.recommendedIntervention}</p>
-              </div>
-            </div>
-
-            {student.interventionStatus === "dispatched" || dispatchedId === student.studentId ? (
-              <div className="w-full py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 text-xs font-extrabold flex items-center justify-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4" />
-                <span>Intervention Dispatched & Logged</span>
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2].map((i) => (
+            <div key={i} className="h-28 rounded-3xl bg-muted/40 animate-pulse border border-border" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Detected At-Risk Signals */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+              Flagged Learners ({flagged.length})
+            </h3>
+            {flagged.length === 0 ? (
+              <div className="p-6 rounded-3xl bg-card border border-border text-xs text-muted-foreground">
+                All students are currently progressing above target cohort benchmarks.
               </div>
             ) : (
-              <button
-                onClick={() => handleDispatch(student.studentId)}
-                className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-md shadow-red-500/20 transition-all flex items-center justify-center gap-1.5"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>Dispatch Recommended Intervention</span>
-              </button>
+              flagged.map((st) => (
+                <div key={st.studentId} className="p-4 rounded-3xl bg-card border border-border space-y-2.5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-extrabold">{st.studentName}</h4>
+                      <span className="text-[11px] text-muted-foreground">{st.email}</span>
+                    </div>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                        st.riskLevel === "high"
+                          ? "bg-rose-500/15 text-rose-600"
+                          : "bg-amber-500/15 text-amber-600"
+                      }`}
+                    >
+                      {st.avgProgress}% avg
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{st.detectedReason}</p>
+                  <button
+                    type="button"
+                    disabled={busyId === st.studentId}
+                    onClick={() => handleDispatchIntervention(st)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>Trigger Check-in Nudge</span>
+                  </button>
+                </div>
+              ))
             )}
           </div>
-        ))}
-      </div>
+
+          {/* Dispatched Log */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+              Intervention Action Log ({interventions.length})
+            </h3>
+            {interventions.length === 0 ? (
+              <div className="p-6 rounded-3xl bg-card border border-border text-xs text-muted-foreground">
+                No interventions triggered yet.
+              </div>
+            ) : (
+              interventions.map((iv) => (
+                <div key={iv.id} className="p-4 rounded-3xl bg-card border border-border space-y-2 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold">{iv.studentName}</span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                        iv.status === "resolved"
+                          ? "bg-emerald-500/15 text-emerald-600"
+                          : "bg-sky-500/15 text-sky-600"
+                      }`}
+                    >
+                      {iv.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{iv.actionTaken}</p>
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1">
+                    <span>{new Date(iv.createdAt).toLocaleDateString()}</span>
+                    {iv.status !== "resolved" && (
+                      <button
+                        type="button"
+                        onClick={() => handleResolve(iv.id)}
+                        className="inline-flex items-center gap-1 text-emerald-600 font-bold hover:underline"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Mark Resolved
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

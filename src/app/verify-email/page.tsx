@@ -41,7 +41,7 @@ function VerifyEmailContent() {
         } else {
           setIsVerified(true);
         }
-      } catch (err: any) {
+      } catch {
         if (isMounted) {
           setError("Email verification token is invalid or expired.");
         }
@@ -79,8 +79,8 @@ function VerifyEmailContent() {
       } else {
         setResendStatus("A new verification link has been dispatched to your email address.");
       }
-    } catch (err: any) {
-      setError(err.message || "Error requesting verification email.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Error requesting verification email.");
     } finally {
       setIsResending(false);
     }

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { PlayCircle, BookOpen, CheckCircle2, Award, Sparkles, ChevronDown, Star, Clock, AlertCircle, RefreshCw, PlusCircle } from "lucide-react";
+import { PlayCircle, BookOpen, CheckCircle2, Award, Sparkles, ChevronDown, AlertCircle, RefreshCw, PlusCircle } from "lucide-react";
 
 interface RunningCourseCardProps {
   onContinueCourse: () => void;
@@ -76,16 +76,22 @@ export function RunningCourseCard({ onContinueCourse, onViewOutline }: RunningCo
         // Fallback: navigation will proceed with courseId only
         setNextLessonId(null);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("RunningCourseCard load error:", err);
-      setError(err.message || "Failed to load active course enrollment");
+      setError((err instanceof Error ? err.message : "") || "Failed to load active course enrollment");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchActiveEnrollment();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void fetchActiveEnrollment();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchActiveEnrollment]);
 
   if (loading) {

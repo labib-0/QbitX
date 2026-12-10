@@ -1,38 +1,62 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, BookOpen, FileText, Users, UserCheck, FolderCheck, Download, Award, X, CornerDownLeft } from "lucide-react";
-import { ContentRetrievalService } from "@/services/content/ContentRetrievalService";
-import { MentorService } from "@/services/mentor/MentorService";
-
-interface SearchResultItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  category: "Course" | "Lesson" | "Assignment" | "Team" | "Student" | "Mentor" | "Resource" | "Certificate";
-  href: string;
-}
+import { Search, X, ArrowRight, BookOpen, FileText, FolderKanban, Users, Megaphone, Sparkles } from "lucide-react";
 
 interface GlobalOmniboxSearchProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+interface SearchHit {
+  id: string;
+  title: string;
+  subtitle: string;
+  type: string;
+  category?: string;
+  href: string;
+}
+
 export function GlobalOmniboxSearch({ isOpen, onClose }: GlobalOmniboxSearchProps) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResultItem[]>([]);
   const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchHit[]>([]);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    if (isOpen) {
+      const t = setTimeout(() => inputRef.current?.focus(), 40);
+      return () => clearTimeout(t);
+    }
+    const clearTimer = setTimeout(() => setQuery(""), 0);
+    return () => clearTimeout(clearTimer);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (e.key === "Escape") {
         e.preventDefault();
-        if (isOpen) onClose();
-        else setQuery("");
-      }
-      if (e.key === "Escape" && isOpen) {
         onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -40,146 +64,120 @@ export function GlobalOmniboxSearch({ isOpen, onClose }: GlobalOmniboxSearchProp
   }, [isOpen, onClose]);
 
   useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      return;
-    }
-
-    const q = query.toLowerCase();
-    const items: SearchResultItem[] = [];
-
-    // Search Courses
-    const courses = ContentRetrievalService.getCourses(undefined, "mentor");
-    courses.forEach((c) => {
-      if (c.metadata.title.toLowerCase().includes(q) || c.metadata.category.toLowerCase().includes(q)) {
-        items.push({
-          id: c.id,
-          title: c.metadata.title,
-          subtitle: `Course • ${c.metadata.category}`,
-          category: "Course",
-          href: `/student/workspace?courseId=${c.id}`,
-        });
+    if (!isOpen) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`);
+        const json = await res.json();
+        if (active && json.success) {
+          setResults(json.data || []);
+        }
+      } catch {
+        if (active) setResults([]);
+      } finally {
+        if (active) setLoading(false);
       }
-    });
+    }, 180);
 
-    // Search Lessons
-    const lessons = ContentRetrievalService.getLessonsForModule("mod-1", "mentor");
-    lessons.forEach((l) => {
-      if (l.metadata.title.toLowerCase().includes(q)) {
-        items.push({
-          id: l.id,
-          title: l.metadata.title,
-          subtitle: `Lesson • ${l.metadata.estimatedDurationMinutes} mins`,
-          category: "Lesson",
-          href: `/student/workspace?courseId=crs-1&lessonId=${l.id}`,
-        });
-      }
-    });
-
-    // Search Students & Mentors
-    const students = MentorService.getStudents(q);
-    students.forEach((s) => {
-      items.push({
-        id: s.id,
-        title: s.name,
-        subtitle: `Student • ${s.track}`,
-        category: "Student",
-        href: `/mentor/students`,
-      });
-    });
-
-    // Search Capstone Teams
-    const teams = MentorService.getTeams();
-    teams.forEach((t) => {
-      if (t.name.toLowerCase().includes(q) || t.projectName.toLowerCase().includes(q)) {
-        items.push({
-          id: t.id,
-          title: t.name,
-          subtitle: `Capstone Team • ${t.projectName}`,
-          category: "Team",
-          href: `/mentor/teams`,
-        });
-      }
-    });
-
-    setResults(items);
-  }, [query]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query, isOpen]);
 
   if (!isOpen) return null;
 
-  const handleSelectResult = (href: string) => {
-    onClose();
-    router.push(href);
-  };
-
-  const getBadgeColor = (cat: string) => {
-    switch (cat) {
-      case "Course": return "bg-purple-500/10 text-purple-500 border-purple-500/20";
-      case "Lesson": return "bg-sky-500/10 text-sky-500 border-sky-500/20";
-      case "Student": return "bg-emerald-500/10 text-emerald-500 border-emerald-500/20";
-      case "Team": return "bg-amber-500/10 text-amber-500 border-amber-500/20";
-      default: return "bg-muted text-muted-foreground border-border";
+  const iconForType = (type: string) => {
+    switch (type) {
+      case "course":
+      case "lesson":
+        return <BookOpen className="h-4 w-4 text-sky-500" />;
+      case "project":
+        return <FolderKanban className="h-4 w-4 text-emerald-500" />;
+      case "mentor":
+      case "student":
+      case "team":
+        return <Users className="h-4 w-4 text-purple-500" />;
+      case "announcement":
+        return <Megaphone className="h-4 w-4 text-amber-500" />;
+      case "documentation":
+        return <FileText className="h-4 w-4 text-rose-500" />;
+      default:
+        return <Sparkles className="h-4 w-4 text-sky-500" />;
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-start justify-center pt-20 p-4 animate-in fade-in duration-150"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 bg-black/60 backdrop-blur-sm p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-2xl rounded-3xl border border-border bg-card shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150">
-        
-        {/* Omnibox Search Input */}
-        <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-3">
-          <Search className="h-5 w-5 text-purple-500 shrink-0" />
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Platform Global Search"
+        className="w-full max-w-2xl rounded-3xl bg-card border border-border shadow-2xl overflow-hidden"
+      >
+        <div className="relative border-b border-border">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground" />
           <input
+            ref={inputRef}
             type="text"
-            autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search courses, lessons, students, teams, resources... (Press Esc to close)"
-            className="flex-1 bg-transparent text-sm text-foreground placeholder-muted-foreground focus:outline-none font-medium"
+            placeholder="Search courses, lessons, projects, mentors, teams, or /docs..."
+            className="w-full pl-11 pr-11 py-4 bg-transparent text-sm font-medium outline-none"
           />
-          <span className="text-[10px] font-mono font-bold bg-muted border border-border px-2 py-1 rounded-lg text-muted-foreground">
-            ESC
-          </span>
-          <button onClick={onClose} className="p-1 rounded-xl text-muted-foreground hover:bg-muted">
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1.5 rounded-xl hover:bg-muted text-muted-foreground"
+            aria-label="Close search"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Search Results List */}
-        <div className="max-h-96 overflow-y-auto p-3 space-y-1.5 custom-scrollbar">
-          {results.length > 0 ? (
-            results.map((res) => (
-              <div
-                key={res.id}
-                onClick={() => handleSelectResult(res.href)}
-                className="p-3 rounded-2xl border border-border/50 hover:border-purple-500/40 hover:bg-muted/60 transition-all cursor-pointer flex items-center justify-between group"
-              >
-                <div className="space-y-0.5 min-w-0 pr-2">
-                  <p className="font-extrabold text-sm text-foreground group-hover:text-purple-500 transition-colors truncate">
-                    {res.title}
-                  </p>
-                  <p className="text-xs text-muted-foreground truncate">{res.subtitle}</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border uppercase ${getBadgeColor(res.category)}`}>
-                    {res.category}
-                  </span>
-                  <CornerDownLeft className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
-              </div>
-            ))
-          ) : query.trim() ? (
-            <div className="p-8 text-center text-xs text-muted-foreground">
-              No platform items found matching &quot;{query}&quot;. Try searching for &quot;Python&quot;, &quot;Binary Search&quot;, or &quot;Alex&quot;.
+        <div className="max-h-96 overflow-y-auto p-3 space-y-1.5">
+          {loading ? (
+            <div className="p-6 text-center text-xs text-muted-foreground font-semibold">Searching QbitX index...</div>
+          ) : results.length === 0 ? (
+            <div className="p-6 text-center text-xs text-muted-foreground">
+              No matches found for &ldquo;{query}&rdquo;.
             </div>
           ) : (
-            <div className="p-6 text-center text-xs text-muted-foreground space-y-1">
-              <p className="font-bold text-foreground">Global QbitX Omnibox Search</p>
-              <p>Type any course title, student name, capstone project, or lesson to navigate instantly.</p>
-            </div>
+            results.map((item) => (
+              <button
+                key={`${item.type}-${item.id}`}
+                type="button"
+                onClick={() => {
+                  onClose();
+                  router.push(item.href);
+                }}
+                className="w-full flex items-center justify-between gap-3 p-3 rounded-2xl hover:bg-muted/60 text-left transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-xl bg-muted/60 border border-border shrink-0">
+                    {iconForType(item.type)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold truncate">{item.title}</div>
+                    <div className="text-[11px] text-muted-foreground truncate">{item.subtitle}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="px-2 py-0.5 rounded-full bg-muted text-[10px] font-bold uppercase text-muted-foreground">
+                    {item.type}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                </div>
+              </button>
+            ))
           )}
         </div>
       </div>

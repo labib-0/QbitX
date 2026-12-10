@@ -1,114 +1,131 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Megaphone, Calendar, ChevronRight, AlertCircle, Sparkles } from "lucide-react";
-import type { Announcement } from "@/lib/dashboardData";
-import { MOCK_ANNOUNCEMENTS } from "@/lib/dashboardData";
+import { useCallback, useEffect, useState } from "react";
+import { Megaphone, Pin, Bell } from "lucide-react";
+import { useRealtimeEvents } from "@/hooks/useRealtimeEvents";
 
-const CATEGORY_STYLES: Record<string, { label: string; style: string }> = {
-  academic: { label: "Academic", style: "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400" },
-  event: { label: "Event", style: "bg-purple-500/10 border-purple-500/20 text-purple-600 dark:text-purple-400" },
-  deadline: { label: "Deadline", style: "bg-red-500/10 border-red-500/20 text-red-500" },
-  general: { label: "General", style: "bg-sky-500/10 border-sky-500/20 text-sky-600 dark:text-sky-400" },
-};
+interface AnnouncementItem {
+  id: string;
+  title: string;
+  message: string;
+  authorName: string;
+  priority: string;
+  isPinned: boolean;
+  createdAt: string;
+}
 
 export function NoticePanel() {
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetch("/api/student/dashboard")
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.success && Array.isArray(json.data?.announcements) && json.data.announcements.length > 0) {
-          setAnnouncements(json.data.announcements);
-        } else {
-          setAnnouncements(MOCK_ANNOUNCEMENTS);
-        }
-      })
-      .catch(() => {
-        setAnnouncements(MOCK_ANNOUNCEMENTS);
-      })
-      .finally(() => setLoading(false));
+  const loadAnnouncements = useCallback(async () => {
+    try {
+      const res = await fetch("/api/student/dashboard", { cache: "no-store" });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data?.announcements)) {
+        setAnnouncements(json.data.announcements);
+      }
+    } catch {
+      // Keep current announcements
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const displayed = showAll ? announcements : announcements.slice(0, 2);
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadAnnouncements();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadAnnouncements]);
+
+  useRealtimeEvents({
+    eventTypes: ["announcement:new"],
+    onPollFallback: () => void loadAnnouncements(),
+    onEvent: (evt) => {
+      if (evt.type === "announcement:new") {
+        const incoming = evt.payload as unknown as Partial<AnnouncementItem>;
+        const incId = incoming?.id;
+        const incTitle = incoming?.title;
+        if (!incId || !incTitle) {
+          void loadAnnouncements();
+          return;
+        }
+        setAnnouncements((prev) =>
+          prev.some((a) => a.id === incId)
+            ? prev
+            : [
+                {
+                  id: incId,
+                  title: incTitle,
+                  message: String(incoming.message || ""),
+                  authorName: String(incoming.authorName || "Mentor"),
+                  priority: String(incoming.priority || "normal"),
+                  isPinned: Boolean(incoming.isPinned),
+                  createdAt: String(incoming.createdAt || new Date().toISOString()),
+                },
+                ...prev,
+              ]
+        );
+      }
+    },
+  });
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-5 space-y-4 shadow-sm">
-      
-      {/* Header */}
+    <div className="rounded-3xl bg-card border border-border p-5 space-y-4 shadow-sm">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-amber-500/10">
-            <Megaphone className="h-4 w-4 text-amber-500" />
-          </div>
-          <h3 className="text-sm font-extrabold text-foreground">Notices & Announcements</h3>
+        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+          <Megaphone className="h-4 w-4 text-sky-500" />
+          <span>Cohort Notice Board</span>
         </div>
-        {announcements.some((a) => a.urgent) && (
-          <span className="flex items-center gap-1 text-[10px] font-bold text-red-500 bg-red-500/10 px-2 py-0.5 rounded-full">
-            <AlertCircle className="h-3 w-3" />
-            Urgent
-          </span>
-        )}
+        <span className="text-[11px] font-bold text-sky-500">{announcements.length} active</span>
       </div>
 
-      {/* Loading skeleton */}
       {loading ? (
-        <div className="space-y-3 animate-pulse">
-          <div className="h-16 rounded-2xl bg-muted" />
-          <div className="h-16 rounded-2xl bg-muted" />
+        <div className="space-y-2.5">
+          {[1, 2].map((i) => (
+            <div key={i} className="h-16 rounded-2xl bg-muted/40 animate-pulse" />
+          ))}
+        </div>
+      ) : announcements.length === 0 ? (
+        <div className="p-4 rounded-2xl bg-muted/30 border border-border text-xs text-muted-foreground flex items-center gap-2">
+          <Bell className="h-4 w-4 shrink-0" />
+          <span>No new mentor or cohort announcements right now.</span>
         </div>
       ) : (
-        <>
-          {/* Announcement Cards */}
-          <div className="space-y-3">
-            {displayed.map((an) => {
-              const style = CATEGORY_STYLES[an.category] || CATEGORY_STYLES.general;
-              const isExpanded = expanded === an.id;
-              return (
-                <button
-                  key={an.id}
-                  onClick={() => setExpanded(isExpanded ? null : an.id)}
-                  className={`w-full text-left p-3.5 rounded-2xl border transition-all space-y-1.5 ${style.style}`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                      <span className={`font-extrabold text-xs line-clamp-1`}>{an.title}</span>
-                    </div>
-                    {an.urgent && (
-                      <span className="shrink-0 text-[9px] font-bold bg-red-500/20 text-red-500 px-1.5 py-0.5 rounded-full">URGENT</span>
-                    )}
-                  </div>
-
-                  <p className={`text-[11px] text-muted-foreground leading-relaxed ${isExpanded ? "" : "line-clamp-2"}`}>
-                    {an.body}
-                  </p>
-
-                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                    <Calendar className="h-3 w-3" />
-                    <span>{new Date(an.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
-                    <span className="ml-auto font-semibold">{isExpanded ? "Show less" : "Read more"}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* See All / Collapse Button */}
-          {announcements.length > 2 && (
-            <button
-              onClick={() => setShowAll(!showAll)}
-              className="w-full py-2.5 rounded-xl border border-sky-500/30 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10 text-xs font-bold transition-all flex items-center justify-center gap-1"
+        <div className="space-y-3">
+          {announcements.slice(0, 3).map((ann) => (
+            <div
+              key={ann.id}
+              className="p-3.5 rounded-2xl bg-background/70 border border-border space-y-1.5"
             >
-              <span>{showAll ? "Show Less" : `See All ${announcements.length} Announcements`}</span>
-              <ChevronRight className={`h-4 w-4 transition-transform ${showAll ? "rotate-90" : ""}`} />
-            </button>
-          )}
-        </>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {ann.isPinned && <Pin className="h-3 w-3 text-purple-500 shrink-0 fill-purple-500" />}
+                  <h4 className="text-xs font-extrabold truncate">{ann.title}</h4>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase shrink-0 ${
+                    ann.priority === "urgent"
+                      ? "bg-rose-500/15 text-rose-600"
+                      : ann.priority === "high"
+                      ? "bg-amber-500/15 text-amber-600"
+                      : "bg-sky-500/15 text-sky-600"
+                  }`}
+                >
+                  {ann.priority}
+                </span>
+              </div>
+              <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">{ann.message}</p>
+              <div className="text-[10px] text-muted-foreground">
+                By <strong>{ann.authorName}</strong> • {new Date(ann.createdAt).toLocaleDateString()}
+              </div>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

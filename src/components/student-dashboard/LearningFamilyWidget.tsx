@@ -1,184 +1,293 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Users, UserCheck, MessageSquare, Calendar, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
-import Image from "next/image";
-import Link from "next/link";
+import { useState, useEffect, useCallback } from "react";
+import {
+  Users,
+  Sparkles,
+  MessageSquare,
+  Calendar,
+  ExternalLink,
+  CheckCircle2,
+  Send,
+  Trash2,
+  RefreshCw,
+} from "lucide-react";
 
-interface MentorItem {
+interface FamilyMentor {
   id: string;
   userId: string;
-  fullName: string;
-  name?: string;
+  fullName: string | null;
+  name: string;
   headline: string;
   expertise: string[];
-  company?: string;
-  companyOrUniversity?: string;
-  meetingLink?: string;
-  image?: string;
+  company: string | null;
+  companyOrUniversity: string | null;
+  meetingLink: string | null;
 }
 
-const FALLBACK_MENTORS: MentorItem[] = [
-  {
-    id: "mprof-tariqul",
-    userId: "usr-mentor-tariqul",
-    fullName: "Dr. Tariqul Islam",
-    headline: "Associate Professor, CSE, BUET & Lead AI Architect",
-    expertise: ["Next.js", "TypeScript", "LLM Systems", "React 19"],
-    companyOrUniversity: "BUET / QbitX Faculty",
-    meetingLink: "https://meet.google.com/qbitx-office-hours-tariqul",
-    image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200",
-  },
-  {
-    id: "mprof-mahbubur",
-    userId: "usr-mentor-mahbubur",
-    fullName: "Eng. Mahbubur Rahman",
-    headline: "Senior Staff Software Engineer (ex-Brain Station 23 / Chaldal)",
-    expertise: ["Algorithms", "Data Structures", "System Design"],
-    companyOrUniversity: "Brain Station 23 / BUET CSE Alum",
-    meetingLink: "https://meet.google.com/qbitx-office-hours-mahbubur",
-    image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=200",
-  },
-  {
-    id: "mprof-nusrat",
-    userId: "usr-mentor-nusrat",
-    fullName: "Nusrat Jahan",
-    headline: "Senior Frontend Architect & UI/UX Specialist",
-    expertise: ["Frontend Architecture", "UI/UX Engineering", "Web Performance"],
-    companyOrUniversity: "BRAC University / QbitX Faculty",
-    meetingLink: "https://meet.google.com/qbitx-office-hours-nusrat",
-    image: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=200",
-  },
-];
+interface FamilyPeer {
+  id: string;
+  name: string;
+  university: string | null;
+  track: string | null;
+  xp: number | null;
+  level: string | null;
+}
+
+interface FamilyCheckin {
+  id: string;
+  userId: string;
+  userName: string;
+  track: string;
+  message: string;
+  mood: string;
+  createdAt: string;
+}
 
 export function LearningFamilyWidget() {
-  const [mentors, setMentors] = useState<MentorItem[]>([]);
+  const [track, setTrack] = useState("Full-Stack Web & AI Engineering");
+  const [mentors, setMentors] = useState<FamilyMentor[]>([]);
+  const [peers, setPeers] = useState<FamilyPeer[]>([]);
+  const [checkins, setCheckins] = useState<FamilyCheckin[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [messageInput, setMessageInput] = useState("");
+  const [mood, setMood] = useState<"focused" | "energized" | "debugging" | "celebrating">("focused");
+  const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    async function loadMentors() {
-      try {
-        setLoading(true);
-        const res = await fetch("/api/mentors");
-        const json = await res.json();
-        if (res.ok && json.success && Array.isArray(json.data) && json.data.length > 0) {
-          setMentors(json.data);
-        } else {
-          setMentors(FALLBACK_MENTORS);
-        }
-      } catch (err) {
-        console.warn("Using fallback mentors for family widget:", err);
-        setMentors(FALLBACK_MENTORS);
-      } finally {
-        setLoading(false);
+  const loadFamily = useCallback(async () => {
+    try {
+      const res = await fetch("/api/community/family", { cache: "no-store" });
+      const json = await res.json();
+      if (res.ok && json.success && json.data) {
+        setTrack(json.data.track || "Full-Stack Web & AI Engineering");
+        setMentors(json.data.mentors || []);
+        setPeers(json.data.peers || []);
+        setCheckins(json.data.checkins || []);
+        setErrorMsg("");
+      } else {
+        setErrorMsg(json.error || "Unable to load cohort family data.");
       }
+    } catch {
+      setErrorMsg("Network error loading cohort family.");
+    } finally {
+      setLoading(false);
     }
-
-    loadMentors();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadFamily();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadFamily]);
+
+  const handlePostCheckin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (messageInput.trim().length < 3) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/community/family", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: messageInput.trim(),
+          mood,
+          track,
+        }),
+      });
+      if (res.ok) {
+        setMessageInput("");
+        await loadFamily();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteCheckin = async (id: string) => {
+    const res = await fetch(`/api/community/family?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      await loadFamily();
+    }
+  };
+
+  const leadMentor = mentors[0];
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-extrabold text-foreground tracking-tight font-heading flex items-center gap-2">
-            <Users className="h-5 w-5 text-indigo-500" />
-            <span>Learning Families & Near-Peer Study Guilds</span>
-          </h2>
-          <p className="text-xs text-muted-foreground">Collaborative study cohorts and assigned faculty advisors for your learning track.</p>
-        </div>
-      </div>
-
-      <div className="rounded-3xl border border-border bg-card p-6 space-y-6 shadow-sm">
-        {/* Family Overview Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
-          <div>
-            <span className="text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-3 py-1 rounded-md font-heading">
-              Assigned Cohort Study Track
+    <div className="space-y-6 animate-in fade-in duration-300">
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-sky-300 text-[10px] font-black uppercase tracking-widest border border-white/10">
+              <Users className="h-3 w-3" /> Learning Family & Cohort Circle
             </span>
-            <h3 className="text-lg font-extrabold text-foreground font-heading mt-1">
-              Full-Stack Web & AI Engineering Guild
-            </h3>
+            <h2 className="text-2xl font-extrabold font-heading tracking-tight">
+              {track} Cohort
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+              Connect with your assigned senior mentor, track peer milestones, and post daily study check-ins.
+            </p>
           </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-xl border border-border">
-              Cohort Synchronous Office Hours
-            </span>
-          </div>
-        </div>
-
-        {/* Real Faculty Mentors */}
-        <div className="space-y-3">
-          <h4 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground font-heading">
-            Faculty Mentors & Study Advisors ({mentors.length})
-          </h4>
-
-          {loading ? (
-            <div className="p-6 flex items-center justify-center space-x-2 text-muted-foreground text-xs font-heading">
-              <RefreshCw className="h-5 w-5 animate-spin text-sky-500" />
-              <span>Loading Guild Mentors...</span>
-            </div>
-          ) : mentors.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-foreground bg-muted/20 rounded-2xl">
-              No faculty mentors assigned to this cohort yet.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {mentors.map((m) => {
-                const name = m.fullName || m.name || "Faculty Mentor";
-                const avatar = m.image || "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=200";
-
-                return (
-                  <div key={m.id} className="p-4 rounded-2xl bg-muted/40 border border-border flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative h-12 w-12 rounded-full overflow-hidden shrink-0 ring-2 ring-indigo-500">
-                        <Image src={avatar} alt={name} fill className="object-cover" />
-                      </div>
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <p className="font-bold text-sm text-foreground truncate">{name}</p>
-                          <ShieldCheck className="h-3.5 w-3.5 text-sky-500 shrink-0" />
-                        </div>
-                        <p className="text-[11px] text-muted-foreground truncate">{m.headline || m.companyOrUniversity || "Faculty Advisor"}</p>
-                      </div>
-                    </div>
-
-                    {m.meetingLink ? (
-                      <a
-                        href={m.meetingLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-bold hover:bg-emerald-600 shrink-0"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        <span>Join</span>
-                      </a>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
+          {leadMentor?.meetingLink && (
+            <a
+              href={leadMentor.meetingLink}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 hover:bg-sky-400 px-4 py-2.5 text-xs font-extrabold text-white shrink-0 transition-colors"
+            >
+              <Calendar className="h-4 w-4" />
+              <span>Join Office Hours</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
           )}
         </div>
-
-        {/* Notice on Real Peer Messaging */}
-        <div className="p-4 rounded-2xl bg-sky-500/5 border border-sky-500/20 text-xs space-y-2">
-          <div className="flex items-center gap-2 font-bold text-sky-600 dark:text-sky-400 font-heading">
-            <MessageSquare className="h-4 w-4" />
-            <span>Peer Messaging & Lesson Discussions</span>
-          </div>
-          <p className="text-muted-foreground leading-relaxed">
-            Collaborative peer-to-peer discussions are integrated directly inside your interactive course workspace. Open any enrolled lesson to read questions, reply to classmates, and receive mentor feedback.
-          </p>
-          <Link
-            href="/student/workspace"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-500 hover:underline pt-1"
-          >
-            <span>Open Learning Workspace Discussions →</span>
-          </Link>
-        </div>
       </div>
+
+      {errorMsg && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-semibold text-amber-600 dark:text-amber-400">
+          {errorMsg}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-52 rounded-2xl border border-border bg-card animate-pulse" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Assigned Senior Mentors */}
+          <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+            <h3 className="text-sm font-extrabold text-foreground font-heading flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-purple-500" /> Approved Cohort Mentors ({mentors.length})
+            </h3>
+            {mentors.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No mentors assigned to your track yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {mentors.map((mentor) => (
+                  <div key={mentor.id} className="rounded-xl border border-border bg-muted/40 p-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-foreground">
+                        {mentor.fullName || mentor.name}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold flex items-center gap-1">
+                        <CheckCircle2 className="h-2.5 w-2.5" /> Verified
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-semibold text-sky-600 dark:text-sky-400">
+                      {mentor.headline}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {mentor.company || mentor.companyOrUniversity || "QbitX Faculty"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Cohort Peers */}
+            <div className="pt-3 border-t border-border space-y-3">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+                Cohort Peers ({peers.length})
+              </h4>
+              <div className="space-y-2">
+                {peers.map((peer) => (
+                  <div key={peer.id} className="flex items-center justify-between text-xs py-1.5 border-b border-border/50 last:border-0">
+                    <div>
+                      <p className="font-bold text-foreground">{peer.name}</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {peer.university || "Partner University"}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold">
+                      {peer.xp ?? 0} XP
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Study Check-Ins Feed */}
+          <div className="lg:col-span-2 rounded-2xl border border-border bg-card p-5 space-y-5">
+            <h3 className="text-sm font-extrabold text-foreground font-heading flex items-center gap-2">
+              <MessageSquare className="h-4 w-4 text-sky-500" /> Cohort Study Check-ins
+            </h3>
+
+            <form onSubmit={handlePostCheckin} className="space-y-3 rounded-2xl border border-border bg-muted/30 p-4">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <select
+                  aria-label="Study mood"
+                  value={mood}
+                  onChange={(e) =>
+                    setMood(e.target.value as "focused" | "energized" | "debugging" | "celebrating")
+                  }
+                  className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-bold text-foreground"
+                >
+                  <option value="focused">Focused</option>
+                  <option value="energized">Energized</option>
+                  <option value="debugging">Debugging</option>
+                  <option value="celebrating">Celebrating</option>
+                </select>
+                <input
+                  type="text"
+                  value={messageInput}
+                  onChange={(e) => setMessageInput(e.target.value)}
+                  placeholder="Share today's study milestone or blocker with your family..."
+                  className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
+                />
+                <button
+                  type="submit"
+                  disabled={submitting || messageInput.trim().length < 3}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50"
+                >
+                  {submitting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                  <span>Check In</span>
+                </button>
+              </div>
+            </form>
+
+            <div className="space-y-3">
+              {checkins.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-6">
+                  No check-ins posted yet. Share your first milestone above!
+                </p>
+              ) : (
+                checkins.map((item) => (
+                  <div key={item.id} className="rounded-xl border border-border bg-background p-3.5 flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-extrabold text-foreground">{item.userName}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[10px] font-bold uppercase">
+                          {item.mood}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">{item.track}</span>
+                      </div>
+                      <p className="text-xs text-foreground/90 leading-relaxed">{item.message}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteCheckin(item.id)}
+                      aria-label="Delete check-in"
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-muted transition-colors shrink-0"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

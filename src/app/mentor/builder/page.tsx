@@ -6,7 +6,7 @@ import { CourseBuilderStudio } from "@/components/mentor-dashboard/builder/Cours
 export default function MentorBuilderOverviewPage() {
   return (
     <MentorLayout>
-      <CourseBuilderStudio courseId="crs-1" />
+      <CourseBuilderStudio courseId="crs-ai-web-eng" />
     </MentorLayout>
   );
 }

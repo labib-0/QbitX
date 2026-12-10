@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, ArrowLeft, Bot, Sparkles, Trophy, BookOpen, Layers } from "lucide-react";
+import { ChevronRight, ArrowLeft, Bot, Trophy } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 interface WorkspaceHeaderProps {
@@ -42,6 +42,7 @@ export function WorkspaceHeader({
               width={110}
               height={34}
               className="object-contain"
+              priority
             />
           </Link>
 

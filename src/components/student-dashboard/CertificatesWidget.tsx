@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Award, CheckCircle2, Download, Share2, Eye, ShieldCheck, AlertCircle, RefreshCw, BookOpen, Printer } from "lucide-react";
+import { Award, CheckCircle2, Share2, Eye, ShieldCheck, AlertCircle, RefreshCw, Printer } from "lucide-react";
 import { useAuth } from "@/context/authContext";
-import Link from "next/link";
 
 interface CertificateItem {
   id: string;
@@ -72,7 +71,7 @@ export function CertificatesWidget() {
       } else {
         setCertificates(FALLBACK_CERTIFICATES);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn("Using fallback certificates:", err);
       setCertificates(FALLBACK_CERTIFICATES);
     } finally {
@@ -81,7 +80,13 @@ export function CertificatesWidget() {
   }, []);
 
   useEffect(() => {
-    loadCertificates();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadCertificates();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadCertificates]);
 
   const handleShare = (cert: CertificateItem) => {

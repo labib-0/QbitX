@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { CheckSquare, Upload, ExternalLink, CheckCircle2, Clock, AlertCircle, RefreshCw, GitBranch, MessageSquare, Star } from "lucide-react";
+import { CheckSquare, Upload, ExternalLink, CheckCircle2, AlertCircle, RefreshCw, GitBranch, Star } from "lucide-react";
 
 interface ProjectItem {
   id: string;
@@ -81,7 +81,6 @@ export function AssignmentsWidget() {
   const [filter, setFilter] = useState<"All" | "In Progress" | "Submitted" | "Graded">("All");
 
   const [selectedProject, setSelectedProject] = useState<ProjectDetail | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
 
   // Submission Form State
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -116,12 +115,17 @@ export function AssignmentsWidget() {
   }, []);
 
   useEffect(() => {
-    loadProjects();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadProjects();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadProjects]);
 
   const openProjectDetail = async (project: ProjectItem) => {
     try {
-      setLoadingDetail(true);
       const res = await fetch(`/api/projects/${project.id}`);
       const json = await res.json();
       if (res.ok && json.success) {
@@ -129,8 +133,6 @@ export function AssignmentsWidget() {
       }
     } catch (err) {
       console.error("Failed to load project details:", err);
-    } finally {
-      setLoadingDetail(false);
     }
   };
 
@@ -182,8 +184,8 @@ export function AssignmentsWidget() {
         setShowSubmitModal(false);
         setSubmitSuccess(null);
       }, 1500);
-    } catch (err: any) {
-      setSubmitError(err.message || "Failed to submit assignment");
+    } catch (err: unknown) {
+      setSubmitError((err instanceof Error ? err.message : "") || "Failed to submit assignment");
     } finally {
       setSubmitting(false);
     }

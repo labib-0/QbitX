@@ -10,12 +10,13 @@ import { Menu, X } from "lucide-react"
 
 const navLinks = [
   { name: "Home", href: "/" },
+  { name: "Courses", href: "/courses" },
+  { name: "Mentors", href: "/mentors" },
   { name: "Docs & Deck", href: "/docs" },
-  { name: "Features", href: "#features" },
-  { name: "Roadmaps", href: "#roadmaps" },
-  { name: "Projects", href: "#projects" },
-  { name: "AI Mentor", href: "#mentor" },
-  { name: "FAQ", href: "#faq" },
+  { name: "Features", href: "/#features" },
+  { name: "Roadmaps", href: "/#roadmaps" },
+  { name: "Pricing", href: "/#pricing" },
+  { name: "AI Mentor", href: "/#mentor" },
 ]
 
 export function Navbar() {

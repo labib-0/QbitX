@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, CheckCircle2, Bookmark, Code2, Sparkles, FileText, ArrowRight } from "lucide-react";
-import { LearningAnalytics } from "@/services/workspace/LearningAnalytics";
+import { BookOpen, CheckCircle2, Bookmark, Code2, Sparkles } from "lucide-react";
 
 interface ReadingViewerProps {
   title: string;
@@ -17,7 +16,6 @@ export function ReadingViewer({
   title,
   lessonId,
   courseId,
-  userId,
   onCompleteLesson,
   onBookmarkSnippet,
 }: ReadingViewerProps) {
@@ -26,13 +24,16 @@ export function ReadingViewer({
 
   const handleComplete = () => {
     setCompleted(true);
-    LearningAnalytics.logEvent({
-      userId,
-      courseId,
-      lessonId,
-      eventType: "lesson_completed",
-      payload: { lessonType: "reading" },
-    });
+    void fetch("/api/workspace/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        courseId,
+        lessonId,
+        eventType: "lesson_completed",
+        metadata: { lessonType: "reading" },
+      }),
+    }).catch(() => null);
     if (onCompleteLesson) onCompleteLesson();
   };
 

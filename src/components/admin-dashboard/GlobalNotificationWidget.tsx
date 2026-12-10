@@ -41,8 +41,8 @@ export function GlobalNotificationWidget() {
       setSuccessMessage(json.message || "Global broadcast dispatched successfully!");
       setBroadcastText("");
       setTimeout(() => setSuccessMessage(null), 5000);
-    } catch (err: any) {
-      setError(err.message || "Could not dispatch broadcast.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not dispatch broadcast.");
     } finally {
       setIsSubmitting(false);
     }
@@ -81,7 +81,7 @@ export function GlobalNotificationWidget() {
               <select
                 value={audience}
                 disabled={isSubmitting}
-                onChange={(e) => setAudience(e.target.value as any)}
+                onChange={(e) => setAudience(e.target.value as "all" | "students" | "mentors")}
                 className="w-full rounded-xl bg-muted/40 border border-border px-3 py-2 text-xs font-bold text-foreground focus:outline-none"
               >
                 <option value="all">Entire Platform (Students & Mentors)</option>
@@ -95,7 +95,7 @@ export function GlobalNotificationWidget() {
               <select
                 value={notificationType}
                 disabled={isSubmitting}
-                onChange={(e) => setNotificationType(e.target.value as any)}
+                onChange={(e) => setNotificationType(e.target.value as "info" | "warning" | "alert")}
                 className="w-full rounded-xl bg-muted/40 border border-border px-3 py-2 text-xs font-bold text-foreground focus:outline-none"
               >
                 <option value="info">Info / General Update</option>

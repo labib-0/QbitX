@@ -25,8 +25,10 @@ export default function MentorLoginPage() {
     try {
       await demoLogin("mentor");
       router.push("/mentor/dashboard");
-    } catch (err: any) {
-      setError(err.message || "Failed to log in with mentor demo credentials.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Failed to log in with mentor demo credentials."
+      );
     } finally {
       setLoading(false);
     }
@@ -46,8 +48,12 @@ export default function MentorLoginPage() {
       } else {
         router.push("/student/dashboard");
       }
-    } catch (err: any) {
-      setError(err.message || "Invalid credentials. Try mentor@qbitx.com / password123.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Invalid credentials. Try mentor@qbitx.com / password123."
+      );
     } finally {
       setLoading(false);
     }

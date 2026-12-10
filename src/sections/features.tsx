@@ -1,7 +1,7 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { Bot, Code, Map, Users, FileText, Briefcase } from "lucide-react"
+import { Bot, Code, Map, Users, Briefcase } from "lucide-react"
 
 const features = [
   {

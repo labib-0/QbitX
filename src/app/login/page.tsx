@@ -15,7 +15,6 @@ import {
   UserCheck,
   GraduationCap,
   Sparkles,
-  CheckCircle2,
   Copy,
   Check,
 } from "lucide-react";
@@ -108,8 +107,8 @@ function LoginForm() {
           ? "/mentor/dashboard"
           : "/student/dashboard");
       router.push(targetUrl);
-    } catch (err: any) {
-      setError(err.message || "Failed to log in with demo credentials.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to log in with demo credentials.");
     } finally {
       setLoading(false);
       setInstantRole(null);
@@ -132,8 +131,12 @@ function LoginForm() {
       } else {
         router.push("/student/dashboard");
       }
-    } catch (err: any) {
-      setError(err.message || "Invalid credentials. Please verify your email and password.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Invalid credentials. Please verify your email and password."
+      );
     } finally {
       setLoading(false);
     }

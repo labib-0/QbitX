@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, BookOpen, X, PlayCircle, Clock, CheckCircle2, BarChart2, PlusCircle, RefreshCw } from "lucide-react";
+import { ArrowUpRight, PlusCircle, RefreshCw } from "lucide-react";
 
 interface CourseItem {
   id: string;

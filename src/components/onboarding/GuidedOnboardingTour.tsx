@@ -14,11 +14,11 @@ export function GuidedOnboardingTour({ role }: GuidedOnboardingTourProps) {
   const STORAGE_KEY = `qbitx_onboarded_${role}`;
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const hasOnboarded = localStorage.getItem(STORAGE_KEY);
-      if (!hasOnboarded) {
-        setIsOpen(true);
-      }
+    if (typeof window === "undefined") return;
+    const hasOnboarded = localStorage.getItem(STORAGE_KEY);
+    if (!hasOnboarded) {
+      const timer = setTimeout(() => setIsOpen(true), 0);
+      return () => clearTimeout(timer);
     }
   }, [STORAGE_KEY]);
 

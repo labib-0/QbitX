@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Server, Database, Bot, Shield, Globe, Cpu, CheckCircle2 } from "lucide-react";
+import { Server, Database, Bot, Shield, Globe, CheckCircle2 } from "lucide-react";
 
 export function ArchitectureDiagramSvg() {
   const [selectedNode, setSelectedNode] = useState<string | null>("api");

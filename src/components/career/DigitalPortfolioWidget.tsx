@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { StudentPortfolio } from "@/types/career";
-import { User, Award, BookOpen, Code, Share2, CheckCircle2, Star, Sparkles } from "lucide-react";
+import { Code, Share2, Star } from "lucide-react";
 import { PublicPortfolioModal } from "./PublicPortfolioModal";
 
 export function DigitalPortfolioWidget({ portfolio }: { portfolio: StudentPortfolio }) {

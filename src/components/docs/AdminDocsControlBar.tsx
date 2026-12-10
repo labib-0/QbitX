@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ShieldCheck, Settings, Globe, Lock, Clock, ChevronDown, ChevronUp, Loader2, Check } from "lucide-react";
+import { ShieldCheck, Settings, Globe, Lock, Clock, Check } from "lucide-react";
 import { DocsAccessStatus, DocsOverrideMode } from "@/types/docs";
 
 interface AdminDocsControlBarProps {
@@ -12,7 +12,6 @@ interface AdminDocsControlBarProps {
 
 export function AdminDocsControlBar({ status, onStatusUpdated }: AdminDocsControlBarProps) {
   const [isUpdating, setIsUpdating] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
   if (!status.isAdmin) return null;

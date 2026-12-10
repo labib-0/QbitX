@@ -17,10 +17,25 @@ export default function StudentLoginPage() {
 
   const { user, login, demoLogin } = useAuth();
   const router = useRouter();
+  const [redirectTo, setRedirectTo] = useState<string>("");
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (typeof window !== "undefined") {
+        const redirect = new URLSearchParams(window.location.search).get("redirect");
+        if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
+          setRedirectTo(redirect);
+        }
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (user) {
-      if (user.role === "admin" || user.role === "super_admin" || user.email.includes("admin")) {
+      if (redirectTo && user.role === "student") {
+        router.push(redirectTo);
+      } else if (user.role === "admin" || user.role === "super_admin" || user.email.includes("admin")) {
         router.push("/admin/dashboard");
       } else if (user.role === "mentor" || user.email.includes("mentor") || user.email === "sarah.chen@qbitx.com") {
         router.push("/mentor/dashboard");
@@ -28,16 +43,18 @@ export default function StudentLoginPage() {
         router.push("/student/dashboard");
       }
     }
-  }, [user, router]);
+  }, [user, router, redirectTo]);
 
   const handleInstantDemoLogin = async () => {
     setError("");
     setLoading(true);
     try {
       await demoLogin("student");
-      router.push("/student/dashboard");
-    } catch (err: any) {
-      setError(err.message || "Failed to log in with student demo credentials.");
+      router.push(redirectTo || "/student/dashboard");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Failed to log in with student demo credentials."
+      );
     } finally {
       setLoading(false);
     }
@@ -50,15 +67,21 @@ export default function StudentLoginPage() {
 
     try {
       const loggedInUser = await login(email, password);
-      if (loggedInUser.role === "admin" || loggedInUser.role === "super_admin" || loggedInUser.email.includes("admin")) {
+      if (redirectTo && loggedInUser.role === "student") {
+        router.push(redirectTo);
+      } else if (loggedInUser.role === "admin" || loggedInUser.role === "super_admin" || loggedInUser.email.includes("admin")) {
         router.push("/admin/dashboard");
       } else if (loggedInUser.role === "mentor" || loggedInUser.email.includes("mentor") || loggedInUser.email === "sarah.chen@qbitx.com") {
         router.push("/mentor/dashboard");
       } else {
         router.push("/student/dashboard");
       }
-    } catch (err: any) {
-      setError(err.message || "Invalid credentials. Please verify your email and password.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Invalid credentials. Please verify your email and password."
+      );
     } finally {
       setLoading(false);
     }

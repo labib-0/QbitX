@@ -4,6 +4,8 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/authContext";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 import { YouTubeVideoPlayer } from "./YouTubeVideoPlayer";
+import { CodingPlayground } from "./CodingPlayground";
+import { LiveSessionViewer } from "./LiveSessionViewer";
 import { NotesPanel } from "./NotesPanel";
 import { BookmarksPanel } from "./BookmarksPanel";
 import { DiscussionsPanel } from "./DiscussionsPanel";
@@ -17,13 +19,44 @@ interface LearningWorkspaceProps {
   initialLessonId?: string;
 }
 
+interface WorkspaceLessonItem {
+  id: string;
+  title: string;
+  lessonType: string;
+  durationMinutes?: number;
+  youtubeVideoId?: string | null;
+  contentMarkdown?: string | null;
+  starterCode?: string | null;
+  solutionCode?: string | null;
+  testCases?: Array<{ id: string; name: string; input: string; expected: string }>;
+  progress?: { watchTimeSeconds?: number; isCompleted?: boolean };
+  userProgress?: { watchTimeSeconds?: number; isCompleted?: boolean };
+  assessment?: { id?: string; title?: string };
+  resources?: Array<{ id: string; title: string; url: string; resourceType: string; sizeText?: string }>;
+  liveStreamUrl?: string | null;
+}
+
+interface WorkspaceModuleItem {
+  id: string;
+  title: string;
+  lessons?: WorkspaceLessonItem[];
+}
+
+interface WorkspaceCourseData {
+  id: string;
+  title: string;
+  enrollmentProgress?: number;
+  totalLessonsCount?: number;
+  modules?: WorkspaceModuleItem[];
+}
+
 export function LearningWorkspace({
   initialCourseId = "crs-ai-web-eng",
   initialLessonId,
 }: LearningWorkspaceProps) {
   const { user } = useAuth();
-  const [course, setCourse] = useState<any>(null);
-  const [currentLesson, setCurrentLesson] = useState<any>(null);
+  const [course, setCourse] = useState<WorkspaceCourseData | null>(null);
+  const [currentLesson, setCurrentLesson] = useState<WorkspaceLessonItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activePanel, setActivePanel] = useState<"notes" | "bookmarks" | "discussions" | "ai" | null>(null);
@@ -51,7 +84,7 @@ export function LearningWorkspace({
         for (const mod of json.data.modules) {
           if (mod.lessons && mod.lessons.length > 0) {
             if (initialLessonId) {
-              const match = mod.lessons.find((l: any) => l.id === initialLessonId);
+              const match = mod.lessons.find((l: WorkspaceLessonItem) => l.id === initialLessonId);
               if (match) {
                 targetLesson = match;
                 break;
@@ -69,16 +102,22 @@ export function LearningWorkspace({
       } else {
         setCurrentLesson(null);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error loading course:", err);
-      setError(err.message || "Failed to load course workspace.");
+      setError((err instanceof Error ? err.message : "") || "Failed to load course workspace.");
     } finally {
       setLoading(false);
     }
   }, [initialCourseId, initialLessonId]);
 
   useEffect(() => {
-    loadCourse();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadCourse();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadCourse]);
 
   // 2. Fetch Detailed Lesson Data
@@ -98,7 +137,7 @@ export function LearningWorkspace({
   }
 
   // 3. Mark Lesson Complete
-  async function handleCompleteLesson() {
+  async function handleCompleteLesson(autoAdvance = true) {
     if (!currentLesson || !course) return;
 
     try {
@@ -117,8 +156,8 @@ export function LearningWorkspace({
         setCompletedLessonIds((prev) => new Set(prev).add(currentLesson.id));
         setProgressPercent(json.data.courseProgressPercent);
 
-        // Find next lesson automatically
-        if (course.modules) {
+        // Find next lesson automatically when requested
+        if (autoAdvance && course.modules) {
           let foundCurrent = false;
           let nextLesson = null;
           for (const mod of course.modules) {
@@ -195,14 +234,17 @@ export function LearningWorkspace({
       <WorkspaceHeader
         courseTitle={course.title}
         moduleTitle={
-          course?.modules?.find((m: any) =>
-            m.lessons?.some((l: any) => l.id === currentLesson?.id)
+          course?.modules?.find((m) =>
+            m.lessons?.some((l) => l.id === currentLesson?.id)
           )?.title || "Course Curriculum"
         }
         lessonTitle={currentLesson?.title || "Lesson Overview"}
         overallProgressPct={progressPercent}
         activePanel={activePanel}
-        onTogglePanel={(p: any) => setActivePanel(activePanel === p ? null : p)}
+        onTogglePanel={(p: string) => {
+          const panel = p as "notes" | "bookmarks" | "discussions" | "ai";
+          setActivePanel(activePanel === panel ? null : panel);
+        }}
       />
 
       <div className="flex flex-1 overflow-hidden">
@@ -227,7 +269,7 @@ export function LearningWorkspace({
                 </div>
 
                 <button
-                  onClick={handleCompleteLesson}
+                  onClick={() => void handleCompleteLesson(true)}
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-md font-heading ${
                     isCurrentCompleted
                       ? "bg-emerald-500 text-white shadow-emerald-500/20 cursor-default"
@@ -242,12 +284,61 @@ export function LearningWorkspace({
               {/* Video Player Stage */}
               {currentLesson.lessonType === "video" && currentLesson.youtubeVideoId ? (
                 <YouTubeVideoPlayer
+                  key={currentLesson.id}
                   videoId={currentLesson.youtubeVideoId}
                   title={currentLesson.title}
+                  lessonId={currentLesson.id}
+                  courseId={course.id}
+                  initialWatchSeconds={currentLesson.userProgress?.watchTimeSeconds || 0}
                   isCompleted={isCurrentCompleted}
                   onComplete={handleCompleteLesson}
                 />
               ) : null}
+
+              {/* Interactive Coding Lab Stage */}
+              {currentLesson.lessonType === "coding_lab" && (
+                <CodingPlayground
+                  title={currentLesson.title}
+                  lessonId={currentLesson.id}
+                  courseId={course.id}
+                  userId={user?.id || ""}
+                  starterCode={currentLesson.starterCode}
+                  solutionCode={currentLesson.solutionCode}
+                  testCases={Array.isArray(currentLesson.testCases) ? currentLesson.testCases : []}
+                  onCompleteLesson={() => void handleCompleteLesson(false)}
+                />
+              )}
+
+              {/* Live Session Stage */}
+              {currentLesson.lessonType === "live_session" && (
+                <LiveSessionViewer
+                  title={currentLesson.title}
+                  lessonId={currentLesson.id}
+                />
+              )}
+
+              {/* Attached Lesson Resources */}
+              {Array.isArray(currentLesson.resources) && currentLesson.resources.length > 0 && (
+                <div className="p-4 rounded-2xl bg-card border border-border space-y-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                    Attached Resources &amp; Downloads
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {currentLesson.resources.map((res: { id: string; title: string; url: string; resourceType: string }) => (
+                      <a
+                        key={res.id}
+                        href={res.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-muted/40 hover:bg-muted px-3 py-1.5 text-xs font-bold text-sky-600 dark:text-sky-400"
+                      >
+                        <span className="uppercase text-[10px] text-muted-foreground">{res.resourceType}</span>
+                        <span>{res.title}</span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Markdown Content Notes */}
               {currentLesson.contentMarkdown && (
@@ -270,7 +361,7 @@ export function LearningWorkspace({
                     lessonId={currentLesson.id}
                     courseId={course.id}
                     userId={user?.id || ""}
-                    onCompleteLesson={handleCompleteLesson}
+                    onCompleteLesson={() => void handleCompleteLesson(false)}
                   />
                 </div>
               ) : null}
@@ -311,7 +402,7 @@ export function LearningWorkspace({
           </div>
 
           <div className="flex-1 overflow-y-auto p-3 space-y-4">
-            {(course.modules || []).map((mod: any, mIdx: number) => (
+            {(course.modules || []).map((mod, mIdx) => (
               <div key={mod.id} className="space-y-1.5">
                 <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider font-heading px-2">
                   Module {mIdx + 1}
@@ -321,7 +412,7 @@ export function LearningWorkspace({
                 </p>
 
                 <div className="space-y-1 pt-1">
-                  {(mod.lessons || []).map((l: any) => {
+                  {(mod.lessons || []).map((l) => {
                     const isSelected = currentLesson?.id === l.id;
                     const isDone = completedLessonIds.has(l.id);
 
@@ -340,6 +431,10 @@ export function LearningWorkspace({
                             <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
                           ) : l.lessonType === "video" ? (
                             <Video className="h-4 w-4 text-sky-500 shrink-0" />
+                          ) : l.lessonType === "coding_lab" ? (
+                            <Code2 className="h-4 w-4 text-indigo-500 shrink-0" />
+                          ) : l.lessonType === "quiz" ? (
+                            <HelpCircle className="h-4 w-4 text-amber-500 shrink-0" />
                           ) : (
                             <BookOpen className="h-4 w-4 text-purple-500 shrink-0" />
                           )}

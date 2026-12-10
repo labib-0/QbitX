@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { HelpCircle, CheckCircle2, XCircle, RotateCcw, Award, AlertCircle, RefreshCw } from "lucide-react";
+import { HelpCircle, CheckCircle2, XCircle, RotateCcw, RefreshCw } from "lucide-react";
 
 interface QuizAssessmentProps {
   title: string;
@@ -35,8 +35,6 @@ interface AssessmentData {
 export function QuizAssessment({
   title,
   lessonId,
-  courseId,
-  userId,
   onCompleteLesson,
 }: QuizAssessmentProps) {
   const [assessment, setAssessment] = useState<AssessmentData | null>(null);
@@ -67,7 +65,7 @@ export function QuizAssessment({
       } else {
         setAssessment(null);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to load quiz assessment:", err);
       setError("Unable to load knowledge check questions.");
     } finally {
@@ -76,7 +74,13 @@ export function QuizAssessment({
   }, [lessonId]);
 
   useEffect(() => {
-    loadAssessment();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadAssessment();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadAssessment]);
 
   const handleSelectOption = (questionId: string, optionIndex: number) => {
@@ -110,8 +114,8 @@ export function QuizAssessment({
       if (json.data.passed && onCompleteLesson) {
         onCompleteLesson();
       }
-    } catch (err: any) {
-      alert(err.message || "Failed to submit quiz.");
+    } catch (err: unknown) {
+      alert((err instanceof Error ? err.message : "") || "Failed to submit quiz.");
     } finally {
       setSubmitting(false);
     }

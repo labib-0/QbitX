@@ -2,16 +2,11 @@
 
 import { useState } from "react";
 import {
-  Code2,
   Copy,
   Check,
-  Search,
-  ExternalLink,
   ChevronDown,
   ChevronRight,
-  ShieldAlert,
   Server,
-  Zap,
 } from "lucide-react";
 import { apiEndpointsDirectory } from "@/lib/docsData";
 import { ApiEndpointItem } from "@/types/docs";
@@ -32,7 +27,11 @@ export function ApiDirectoryView({ searchQuery = "" }: ApiDirectoryViewProps) {
     "Mentor",
     "Admin",
     "Courses & Content",
+    "Workspace",
+    "Community",
+    "Career",
     "AI & Socratic",
+    "Automation & Uploads",
     "Docs & Meta",
   ];
 
@@ -201,7 +200,7 @@ export function ApiDirectoryView({ searchQuery = "" }: ApiDirectoryViewProps) {
                           {ep.requestBody ? (
                             <pre>{JSON.stringify(ep.requestBody, null, 2)}</pre>
                           ) : (
-                            <span className="text-slate-500 italic">// No request body required</span>
+                            <span className="text-slate-500 italic">{"// No request body required"}</span>
                           )}
                         </div>
                       </div>
@@ -215,7 +214,7 @@ export function ApiDirectoryView({ searchQuery = "" }: ApiDirectoryViewProps) {
                           {ep.responseExample ? (
                             <pre>{JSON.stringify(ep.responseExample, null, 2)}</pre>
                           ) : (
-                            <span className="text-slate-500 italic">// Standard status 200 OK</span>
+                            <span className="text-slate-500 italic">{"// Standard status 200 OK"}</span>
                           )}
                         </div>
                       </div>

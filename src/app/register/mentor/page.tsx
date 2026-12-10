@@ -40,7 +40,7 @@ export default function MentorRegisterPage() {
   const [showUnderReviewModal, setShowUnderReviewModal] = useState(false);
 
   const { registerMentor } = useAuth();
-  const [isApproved, setIsApproved] = useState(false);
+  const isApproved = false;
   const router = useRouter();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -78,8 +78,8 @@ export default function MentorRegisterPage() {
         documentsFile: docFile,
       });
       setShowUnderReviewModal(true);
-    } catch (err: any) {
-      setError(err.message || "Registration submission failed.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Registration submission failed.");
     } finally {
       setLoading(false);
     }
@@ -287,23 +287,23 @@ export default function MentorRegisterPage() {
         {/* File Uploads Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
           <ProfileUploader
-            label="Profile Photo *"
-            accept="image/*"
-            description="JPG, PNG up to 5MB"
+            label="Profile Photo (Optional)"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            description="PNG, JPG, WEBP up to 5MB"
             onFileSelect={setPhotoFile}
           />
 
           <ProfileUploader
-            label="Upload CV / Resume *"
-            accept=".pdf,.doc,.docx"
+            label="Upload CV / Resume (Optional)"
+            accept="application/pdf,.pdf"
             description="PDF up to 10MB"
             onFileSelect={setCvFile}
           />
 
           <ProfileUploader
-            label="Verification Documents"
-            accept=".pdf,.png,.jpg"
-            description="Transcript / Student ID"
+            label="Verification Documents (Optional)"
+            accept="application/pdf,image/png,image/jpeg,image/webp,.pdf"
+            description="PDF, PNG, JPG up to 10MB"
             onFileSelect={setDocFile}
           />
         </div>

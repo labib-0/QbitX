@@ -1,57 +1,58 @@
 "use client";
 
 import { Suspense, useState, useEffect } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { LearningWorkspace } from "@/components/workspace/LearningWorkspace";
-import { RefreshCw, BookOpen, AlertCircle } from "lucide-react";
+import { RefreshCw, BookOpen } from "lucide-react";
 import Link from "next/link";
 
 function WorkspaceContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   const queryCourseId = searchParams.get("courseId");
   const queryLessonId = searchParams.get("lessonId") || undefined;
 
-  const [courseId, setCourseId] = useState<string | null>(queryCourseId);
-  const [lessonId, setLessonId] = useState<string | undefined>(queryLessonId);
+  const [resolvedCourseId, setResolvedCourseId] = useState<string | null>(null);
   const [resolvingEnrollment, setResolvingEnrollment] = useState(!queryCourseId);
   const [resolveError, setResolveError] = useState<string | null>(null);
 
   // If no courseId in URL, resolve from active student enrollment
   useEffect(() => {
     if (queryCourseId) {
-      setCourseId(queryCourseId);
-      setLessonId(queryLessonId);
-      setResolvingEnrollment(false);
       return;
     }
 
+    let active = true;
     async function resolveActiveCourse() {
       try {
-        setResolvingEnrollment(true);
         const res = await fetch("/api/student/dashboard");
         const json = await res.json();
 
+        if (!active) return;
         if (res.ok && json.success && json.data?.recentCourse?.courseId) {
-          const resolvedCourseId = json.data.recentCourse.courseId;
-          setCourseId(resolvedCourseId);
-          setLessonId(undefined); // LearningWorkspace will resolve the first lesson
+          setResolvedCourseId(json.data.recentCourse.courseId);
         } else {
-          setCourseId(null);
+          setResolvedCourseId(null);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Failed to resolve active enrollment:", err);
-        setResolveError("Unable to locate active course enrollment.");
+        if (active) setResolveError("Unable to locate active course enrollment.");
       } finally {
-        setResolvingEnrollment(false);
+        if (active) setResolvingEnrollment(false);
       }
     }
 
-    resolveActiveCourse();
-  }, [queryCourseId, queryLessonId]);
+    void resolveActiveCourse();
+    return () => {
+      active = false;
+    };
+  }, [queryCourseId]);
 
-  if (resolvingEnrollment) {
+  const courseId = queryCourseId || resolvedCourseId;
+  const lessonId = queryCourseId ? queryLessonId : undefined;
+  const isResolving = !queryCourseId && resolvingEnrollment;
+
+  if (isResolving) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center space-y-4">
         <RefreshCw className="h-8 w-8 animate-spin text-sky-500" />

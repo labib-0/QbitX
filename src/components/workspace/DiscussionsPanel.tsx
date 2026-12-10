@@ -6,13 +6,13 @@ import Image from "next/image";
 import { DiscussionThread } from "@/types/workspace";
 
 interface DiscussionsPanelProps {
-  userId: string;
-  userName: string;
+  userId?: string;
+  userName?: string;
   lessonId: string;
   onClose: () => void;
 }
 
-export function DiscussionsPanel({ userId, userName, lessonId, onClose }: DiscussionsPanelProps) {
+export function DiscussionsPanel({ lessonId, onClose }: DiscussionsPanelProps) {
   const [threads, setThreads] = useState<DiscussionThread[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isPosting, setIsPosting] = useState(false);
@@ -41,7 +41,13 @@ export function DiscussionsPanel({ userId, userName, lessonId, onClose }: Discus
   }, [lessonId]);
 
   useEffect(() => {
-    fetchThreads();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void fetchThreads();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchThreads]);
 
   const handlePostThread = async (e: React.FormEvent) => {
@@ -72,8 +78,8 @@ export function DiscussionsPanel({ userId, userName, lessonId, onClose }: Discus
         setNewQuestionTitle("");
         setNewQuestionBody("");
       }
-    } catch (err: any) {
-      setError(err.message || "Failed to post question");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || "Failed to post question");
     } finally {
       setIsPosting(false);
     }
@@ -116,8 +122,8 @@ export function DiscussionsPanel({ userId, userName, lessonId, onClose }: Discus
         setReplyText("");
         setActiveReplyThreadId(null);
       }
-    } catch (err: any) {
-      setError(err.message || "Failed to post reply");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || "Failed to post reply");
     } finally {
       setIsPosting(false);
     }

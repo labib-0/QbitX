@@ -11,6 +11,7 @@ import { QuickTilesGrid } from "./QuickTilesGrid";
 import { RightSidebar } from "./RightSidebar";
 
 import { LearningFamilyWidget } from "./LearningFamilyWidget";
+import { GuildsWidget } from "./GuildsWidget";
 import { AIAssistantWidget } from "./AIAssistantWidget";
 import { AssignmentsWidget } from "./AssignmentsWidget";
 import { CertificatesWidget } from "./CertificatesWidget";
@@ -19,6 +20,7 @@ import { SettingsWidget } from "./SettingsWidget";
 import { HelpDeskModal } from "./HelpDeskModal";
 import { AchievementsWidget } from "./AchievementsWidget";
 import { ProjectsWidget } from "./ProjectsWidget";
+import { CareerCenterWidget } from "./CareerCenterWidget";
 
 import { useAuth } from "@/context/authContext";
 import { useRouter } from "next/navigation";
@@ -30,11 +32,23 @@ export function StudentDashboardLayout() {
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState("Dashboard");
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (typeof window !== "undefined") {
+        const tabParam = new URLSearchParams(window.location.search).get("tab");
+        if (tabParam) {
+          setActiveTab(tabParam);
+        }
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [showFloatingAI, setShowFloatingAI] = useState(false);
   const [showHelpDeskModal, setShowHelpDeskModal] = useState(false);
-  const [dataLoading, setDataLoading] = useState(false);
+  const [dataLoading] = useState(false);
 
   // Protected Route Check
   useEffect(() => {
@@ -120,9 +134,15 @@ export function StudentDashboardLayout() {
             </>
           )}
 
-          {activeTab === "Learning Families" && <LearningFamilyWidget />}
+          {activeTab === "Learning Families" && (
+            <div className="space-y-8">
+              <LearningFamilyWidget />
+              <GuildsWidget />
+            </div>
+          )}
           {activeTab === "Projects" && <ProjectsWidget />}
           {activeTab === "Assignments" && <AssignmentsWidget />}
+          {activeTab === "Career Center" && <CareerCenterWidget />}
           {activeTab === "Certificates" && <CertificatesWidget />}
           {activeTab === "Settings" && <SettingsWidget />}
           {activeTab === "Profile" && <ProfileWidget />}

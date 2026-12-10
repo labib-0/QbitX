@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ShieldAlert, Clock, Calendar, Lock, ArrowRight, RefreshCw, KeyRound, CheckCircle2 } from "lucide-react";
+import { Clock, Calendar, Lock, ArrowRight, RefreshCw, KeyRound } from "lucide-react";
 import { DocsAccessStatus } from "@/types/docs";
 
 interface DocsAccessRestrictedViewProps {

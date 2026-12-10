@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthLayout } from "@/components/auth/AuthLayout";
@@ -24,6 +24,25 @@ export default function StudentRegisterPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<string>("");
+  const [redirectTo, setRedirectTo] = useState<string>("");
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const plan = params.get("plan");
+        if (plan && ["free", "pro", "institution"].includes(plan)) {
+          setSelectedPlan(plan);
+        }
+        const redirect = params.get("redirect");
+        if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
+          setRedirectTo(redirect);
+        }
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   const { registerStudent } = useAuth();
   const router = useRouter();
@@ -80,9 +99,18 @@ export default function StudentRegisterPage() {
         experience: "Beginner",
         track: "Web Development",
       });
+      if (selectedPlan && selectedPlan !== "free") {
+        await fetch("/api/billing/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ planSlug: selectedPlan }),
+        }).catch(() => {});
+      }
       setShowSuccessModal(true);
-    } catch (err: any) {
-      setError(err.message || "Registration failed. Please check your inputs.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Registration failed. Please check your inputs."
+      );
     } finally {
       setLoading(false);
     }
@@ -90,7 +118,11 @@ export default function StudentRegisterPage() {
 
   const handleModalConfirm = () => {
     setShowSuccessModal(false);
-    router.push("/student/dashboard");
+    if (redirectTo) {
+      router.push(redirectTo);
+      return;
+    }
+    router.push(selectedPlan ? "/student/dashboard?tab=Settings" : "/student/dashboard");
   };
 
   return (
@@ -103,6 +135,11 @@ export default function StudentRegisterPage() {
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-semibold">
           Register now to explore more
         </p>
+        {selectedPlan && (
+          <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[11px] font-extrabold border border-sky-500/20">
+            Selected Plan: {selectedPlan === "institution" ? "University & Guild" : selectedPlan === "pro" ? "QbitX Pro" : "Free Starter"}
+          </span>
+        )}
       </div>
 
       <ErrorAlert message={error} onDismiss={() => setError("")} />

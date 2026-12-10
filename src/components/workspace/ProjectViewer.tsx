@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FolderCheck, CheckCircle2, Code2, ExternalLink, Sparkles } from "lucide-react";
-import { LearningAnalytics } from "@/services/workspace/LearningAnalytics";
+import { FolderCheck, CheckCircle2, Code2, ExternalLink } from "lucide-react";
 
 interface ProjectViewerProps {
   title: string;
@@ -16,20 +15,22 @@ export function ProjectViewer({
   title,
   lessonId,
   courseId,
-  userId,
   onCompleteLesson,
 }: ProjectViewerProps) {
   const [completed, setCompleted] = useState(false);
 
   const handleFinishProject = () => {
     setCompleted(true);
-    LearningAnalytics.logEvent({
-      userId,
-      courseId,
-      lessonId,
-      eventType: "lesson_completed",
-      payload: { lessonType: "project" },
-    });
+    void fetch("/api/workspace/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        courseId,
+        lessonId,
+        eventType: "lesson_completed",
+        metadata: { lessonType: "project" },
+      }),
+    }).catch(() => null);
     if (onCompleteLesson) onCompleteLesson();
   };
 

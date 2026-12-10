@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
-import { Users, Search, Shield, UserX, UserCheck, Loader2 } from "lucide-react";
+import { Users, Search, UserX, UserCheck, Loader2 } from "lucide-react";
 
 interface UserItem {
   id: string;
@@ -130,8 +130,8 @@ export function UserManagementWidget() {
       setUsers((prev) =>
         prev.map((u) => (u.id === user.id ? { ...u, status: nextStatus } : u))
       );
-    } catch (err: any) {
-      setError(err.message || "Failed to update user status.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update user status.");
     } finally {
       setUpdatingId(null);
     }
@@ -159,8 +159,8 @@ export function UserManagementWidget() {
       setUsers((prev) =>
         prev.map((u) => (u.id === user.id ? { ...u, role: newRole } : u))
       );
-    } catch (err: any) {
-      setError(err.message || "Failed to update user role.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update user role.");
     } finally {
       setUpdatingId(null);
     }

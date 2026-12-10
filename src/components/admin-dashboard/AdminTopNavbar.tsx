@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,6 +14,17 @@ export function AdminTopNavbar() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const [showSearchModal, setShowSearchModal] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setShowSearchModal(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const name = user?.name || "System Admin";
   const initials = name
@@ -33,6 +44,7 @@ export function AdminTopNavbar() {
               width={110}
               height={34}
               className="object-contain"
+              priority
             />
           </Link>
 
@@ -45,15 +57,15 @@ export function AdminTopNavbar() {
         </div>
 
         {/* Middle: Search Bar */}
-        <div onClick={() => setShowSearchModal(true)} className="hidden md:flex items-center relative w-72 cursor-pointer">
+        <button
+          type="button"
+          onClick={() => setShowSearchModal(true)}
+          aria-label="Open platform search"
+          className="hidden md:flex items-center relative w-72 rounded-2xl bg-muted/40 border border-border pl-9 pr-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/70 transition-colors text-left font-medium"
+        >
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <input
-            type="text"
-            readOnly
-            placeholder="Search platform items (Ctrl+K)..."
-            className="w-full rounded-2xl bg-muted/40 border border-border pl-9 pr-3 py-1.5 text-xs text-foreground placeholder-muted-foreground focus:outline-none cursor-pointer font-medium"
-          />
-        </div>
+          <span>Search platform items (Ctrl+K)...</span>
+        </button>
 
         {/* Right: Actions, Theme Toggle, Profile Menu */}
         <div className="flex items-center gap-3">
@@ -65,8 +77,10 @@ export function AdminTopNavbar() {
           <ThemeToggle />
 
           <button
+            type="button"
             className="p-2 rounded-xl bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors relative"
             title="Admin Security Notifications"
+            aria-label="Admin Security Notifications"
           >
             <Bell className="h-4 w-4" />
             <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-amber-500 animate-pulse" />

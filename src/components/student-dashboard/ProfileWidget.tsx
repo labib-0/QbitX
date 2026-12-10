@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/authContext";
-import { User, Mail, Building2, GraduationCap, Globe, Sparkles, CheckCircle2, AlertCircle, RefreshCw, Save } from "lucide-react";
+import { User, CheckCircle2, AlertCircle, RefreshCw, Save } from "lucide-react";
 import Image from "next/image";
 
 export function ProfileWidget() {
@@ -55,7 +55,7 @@ export function ProfileWidget() {
             level: p.level || 14,
           });
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Error loading profile:", err);
         setError("Failed to load profile details from server.");
       } finally {
@@ -100,8 +100,8 @@ export function ProfileWidget() {
 
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
-    } catch (err: any) {
-      setError(err.message || "An error occurred while saving profile.");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || "An error occurred while saving profile.");
     } finally {
       setSaving(false);
     }

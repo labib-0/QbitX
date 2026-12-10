@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/authContext";
-import { Users, UserCheck, BookOpen, Crown, Activity, FileSpreadsheet, ChevronRight, Loader2, Award } from "lucide-react";
+import { Users, BookOpen, Crown, Activity, FileSpreadsheet, ChevronRight, Loader2, Award, CreditCard } from "lucide-react";
 import Link from "next/link";
 
 interface AdminStats {
@@ -18,25 +18,28 @@ interface AdminStats {
     action: string;
     actorName?: string;
     actorRole?: string;
-    details?: any;
+    details?: unknown;
     createdAt: string;
   }>;
 }
 
-function formatAuditDetails(details: any, fallbackAction?: string): string {
+function formatAuditDetails(details: unknown, fallbackAction?: string): string {
   if (!details) return fallbackAction || "Platform event recorded";
   if (typeof details === "string") return details;
   if (typeof details === "object") {
-    if (details.score !== undefined && details.studentName) {
-      return `Graded capstone for ${details.studentName} with score ${details.score}/100.`;
+  if (typeof details === "object" && details !== null) {
+    const d = details as Record<string, unknown>;
+    if (d.score !== undefined && d.studentName) {
+      return `Graded capstone for ${String(d.studentName)} with score ${String(d.score)}/100.`;
     }
-    if (details.location) {
-      return `Location: ${details.location}`;
+    if (d.location) {
+      return `Location: ${String(d.location)}`;
     }
-    if (details.domain) {
-      return `Domain: ${details.domain} (${details.status || "active"})`;
+    if (d.domain) {
+      return `Domain: ${String(d.domain)} (${String(d.status || "active")})`;
     }
-    if (details.message) return String(details.message);
+    if (d.message) return String(d.message);
+  }
     try {
       return JSON.stringify(details);
     } catch {
@@ -89,14 +92,31 @@ export function PlatformOverviewWidget() {
   const name = user?.name || "System Admin";
 
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [billingMetrics, setBillingMetrics] = useState<{
+    mrrFormatted: string;
+    activePaidSeats: number;
+    billingMode: string;
+    planDistribution: Array<{ slug: string; name: string; count: number; priceCents: number }>;
+    recentInvoices: Array<{
+      id: string;
+      invoiceNumber: string;
+      userName: string | null;
+      planSlug: string;
+      amountCents: number;
+      status: string;
+    }>;
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     async function fetchStats() {
       try {
-        const res = await fetch("/api/admin/stats");
-        if (res.ok) {
-          const json = await res.json();
+        const [statsRes, billRes] = await Promise.all([
+          fetch("/api/admin/stats"),
+          fetch("/api/admin/billing"),
+        ]);
+        if (statsRes.ok) {
+          const json = await statsRes.json();
           if (json.success && json.data && (json.data.totalStudents > 0 || json.data.totalCourses > 0)) {
             setStats(json.data);
           } else {
@@ -104,6 +124,12 @@ export function PlatformOverviewWidget() {
           }
         } else {
           setStats(FALLBACK_ADMIN_STATS);
+        }
+        if (billRes.ok) {
+          const bJson = await billRes.json();
+          if (bJson.success && bJson.data) {
+            setBillingMetrics(bJson.data);
+          }
         }
       } catch {
         setStats(FALLBACK_ADMIN_STATS);
@@ -165,10 +191,10 @@ export function PlatformOverviewWidget() {
             bg: "bg-emerald-500/10",
           },
           {
-            label: "System Status",
-            value: "Operational",
-            desc: "Database & Auth Active",
-            icon: Activity,
+            label: "Monthly Recurring Revenue",
+            value: isLoading ? "..." : billingMetrics?.mrrFormatted || "$0.00",
+            desc: `${billingMetrics?.activePaidSeats ?? 0} Paid Subscriptions (${billingMetrics?.billingMode || "demo"})`,
+            icon: CreditCard,
             color: "text-sky-500",
             bg: "bg-sky-500/10",
           },
@@ -244,6 +270,22 @@ export function PlatformOverviewWidget() {
           </div>
 
           <div className="space-y-2">
+            {billingMetrics && billingMetrics.planDistribution.length > 0 && (
+              <div className="p-3 rounded-2xl bg-muted/40 border border-border space-y-2 mb-3">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Activity className="h-3 w-3 text-emerald-500" />
+                  <span>Plan Tier Distribution</span>
+                </span>
+                <div className="space-y-1 text-xs">
+                  {billingMetrics.planDistribution.map((d) => (
+                    <div key={d.slug} className="flex justify-between">
+                      <span className="font-semibold">{d.name}</span>
+                      <span className="font-mono font-bold">{d.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <Link
               href="/admin/mentors"
               className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-md shadow-amber-500/20 text-center block"

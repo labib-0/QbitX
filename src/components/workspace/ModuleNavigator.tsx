@@ -5,7 +5,6 @@ import {
   ChevronDown,
   CheckCircle2,
   PlayCircle,
-  Lock,
   BookOpen,
   Code2,
   HelpCircle,
@@ -14,7 +13,7 @@ import {
   Layers,
   Sparkles,
 } from "lucide-react";
-import { Module, Lesson, ActivityType } from "@/types/content";
+import { Module, Lesson } from "@/types/content";
 
 interface ModuleNavigatorProps {
   modules: Module[];

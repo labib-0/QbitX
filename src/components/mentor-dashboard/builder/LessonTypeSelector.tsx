@@ -1,6 +1,6 @@
 "use client";
 
-import { PlayCircle, BookOpen, Code2, HelpCircle, FileText, Radio, Sparkles, FolderCheck, Download, X } from "lucide-react";
+import { PlayCircle, BookOpen, Code2, HelpCircle, FileText, Radio, FolderCheck, Download, X } from "lucide-react";
 import { ActivityType } from "@/types/content";
 
 interface LessonTypeSelectorProps {

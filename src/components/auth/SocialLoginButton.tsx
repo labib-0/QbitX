@@ -20,9 +20,9 @@ export function SocialLoginButton({ role, onSuccess }: SocialLoginButtonProps) {
         callbackURL: role === "mentor" ? "/dashboard/mentor" : "/student/dashboard",
       });
       if (onSuccess) onSuccess();
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(e);
-      alert(e.message || "Google authentication failed. Please configure GOOGLE_CLIENT_ID in your environment variables.");
+      alert((e instanceof Error ? e.message : "") || "Google authentication failed. Please configure GOOGLE_CLIENT_ID in your environment variables.");
     } finally {
       setLoadingProvider(null);
     }

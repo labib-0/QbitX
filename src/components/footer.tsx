@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Sparkles, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 export function Footer() {
   return (
@@ -50,6 +50,12 @@ export function Footer() {
           <div className="space-y-4">
             <h4 className="text-sm font-semibold font-heading">Platform</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
+              <li>
+                <Link href="/courses" className="hover:text-primary transition-colors">Course Catalog</Link>
+              </li>
+              <li>
+                <Link href="/mentors" className="hover:text-primary transition-colors">Mentor Directory</Link>
+              </li>
               <li>
                 <Link href="/#features" className="hover:text-primary transition-colors">Features</Link>
               </li>

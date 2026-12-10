@@ -10,7 +10,7 @@ interface BookmarksPanelProps {
   onClose: () => void;
 }
 
-export function BookmarksPanel({ userId, lessonId, onClose }: BookmarksPanelProps) {
+export function BookmarksPanel({ lessonId, onClose }: BookmarksPanelProps) {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +33,13 @@ export function BookmarksPanel({ userId, lessonId, onClose }: BookmarksPanelProp
   }, [lessonId]);
 
   useEffect(() => {
-    fetchBookmarks();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void fetchBookmarks();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchBookmarks]);
 
   const handleRemove = async (id: string) => {

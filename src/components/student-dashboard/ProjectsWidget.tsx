@@ -8,9 +8,7 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
-  Sparkles,
   Send,
-  Code2,
   RefreshCw,
   Award,
   ChevronRight,
@@ -163,8 +161,9 @@ export function ProjectsWidget() {
   const [error, setError] = useState<string | null>(null);
 
   // Selected project for detailed milestone / submission modal
-  const [selectedProject, setSelectedProject] = useState<any | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<
+    (ProjectItem & { milestones?: Milestone[]; submissions?: ProjectSubmission[] }) | null
+  >(null);
 
   // Submission Form State
   const [githubRepoUrl, setGithubRepoUrl] = useState("");
@@ -189,7 +188,7 @@ export function ProjectsWidget() {
       } else {
         setProjects(FALLBACK_PROJECT_ITEMS);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn("Using fallback projects:", err);
       setProjects(FALLBACK_PROJECT_ITEMS);
     } finally {
@@ -198,13 +197,18 @@ export function ProjectsWidget() {
   };
 
   useEffect(() => {
-    fetchProjects();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void fetchProjects();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Fetch full details when opening modal
   const handleOpenProject = async (p: ProjectItem) => {
     try {
-      setLoadingDetail(true);
       setSubmitError(null);
       setSubmitSuccess(null);
       const res = await fetch(`/api/projects/${p.id}`);
@@ -213,10 +217,8 @@ export function ProjectsWidget() {
         throw new Error(data.error || "Failed to load project details");
       }
       setSelectedProject(data.data);
-    } catch (err: any) {
-      alert(err.message || "Could not fetch project details");
-    } finally {
-      setLoadingDetail(false);
+    } catch (err: unknown) {
+      setSubmitError((err instanceof Error ? err.message : "") || "Could not fetch project details");
     }
   };
 
@@ -234,8 +236,8 @@ export function ProjectsWidget() {
       if (selectedProject?.id === projectId) {
         await handleOpenProject(selectedProject);
       }
-    } catch (err: any) {
-      alert(err.message || "Failed to enroll");
+    } catch (err: unknown) {
+      setSubmitError((err instanceof Error ? err.message : "") || "Failed to enroll");
     }
   };
 
@@ -278,8 +280,8 @@ export function ProjectsWidget() {
       // Refresh project detail & list
       await handleOpenProject(selectedProject);
       await fetchProjects();
-    } catch (err: any) {
-      setSubmitError(err.message || "Failed to submit project");
+    } catch (err: unknown) {
+      setSubmitError((err instanceof Error ? err.message : "") || "Failed to submit project");
     } finally {
       setSubmitting(false);
     }

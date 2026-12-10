@@ -12,13 +12,10 @@ import {
   Search,
   Check,
   Activity,
-  Database,
   Users,
   GraduationCap,
   Sparkles,
   ArrowRight,
-  ShieldCheck,
-  Clock,
   Layers,
 } from "lucide-react";
 import { PitchDeckView } from "@/components/docs/PitchDeckView";
@@ -37,43 +34,68 @@ export default function DocsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    async function loadDocs() {
+      try {
+        const [statusRes, statsRes] = await Promise.all([
+          fetch("/api/docs/status"),
+          fetch("/api/docs/stats"),
+        ]);
+
+        if (!active) return;
+
+        if (statusRes.ok) {
+          const statusData: DocsAccessStatus = await statusRes.json();
+          setStatus(statusData);
+        }
+
+        if (statsRes.ok) {
+          const statsData = await statsRes.json();
+          if (statsData.success && statsData.metrics) {
+            setStats(statsData.metrics);
+          }
+        }
+
+        const settingsRes = await fetch("/api/admin/docs/settings").catch(() => null);
+        if (active && settingsRes && settingsRes.ok) {
+          const setJson = await settingsRes.json();
+          if (setJson.settings?.teamMembers) {
+            setTeamMembers(setJson.settings.teamMembers);
+          }
+        }
+      } catch (e) {
+        console.error("Error loading docs state:", e);
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    }
+    void loadDocs();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const fetchStatusAndStats = async () => {
     try {
       const [statusRes, statsRes] = await Promise.all([
         fetch("/api/docs/status"),
         fetch("/api/docs/stats"),
       ]);
-
       if (statusRes.ok) {
         const statusData: DocsAccessStatus = await statusRes.json();
         setStatus(statusData);
       }
-
       if (statsRes.ok) {
         const statsData = await statsRes.json();
         if (statsData.success && statsData.metrics) {
           setStats(statsData.metrics);
         }
       }
-
-      // Fetch team members from settings
-      const settingsRes = await fetch("/api/admin/docs/settings").catch(() => null);
-      if (settingsRes && settingsRes.ok) {
-        const setJson = await settingsRes.json();
-        if (setJson.settings?.teamMembers) {
-          setTeamMembers(setJson.settings.teamMembers);
-        }
-      }
     } catch (e) {
-      console.error("Error loading docs state:", e);
-    } finally {
-      setIsLoading(false);
+      console.error("Error refreshing docs state:", e);
     }
   };
-
-  useEffect(() => {
-    fetchStatusAndStats();
-  }, []);
 
   const handleCopyLink = () => {
     if (typeof window !== "undefined") {

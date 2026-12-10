@@ -8,6 +8,7 @@ import { ProjectsSection } from "@/sections/projects";
 import { AiMentorSection } from "@/sections/ai-mentor";
 import { StatisticsSection } from "@/sections/statistics";
 import { TestimonialsSection } from "@/sections/testimonials";
+import { PricingSection } from "@/sections/pricing";
 import { FaqSection } from "@/sections/faq";
 
 export default function Home() {
@@ -23,6 +24,7 @@ export default function Home() {
         <AiMentorSection />
         <StatisticsSection />
         <TestimonialsSection />
+        <PricingSection />
         <FaqSection />
       </main>
       <Footer />

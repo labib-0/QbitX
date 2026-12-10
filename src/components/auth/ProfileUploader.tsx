@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Upload, FileText, CheckCircle2, X } from "lucide-react";
+import { Upload, FileText, X, AlertCircle } from "lucide-react";
 
 interface ProfileUploaderProps {
   label: string;
@@ -9,20 +9,46 @@ interface ProfileUploaderProps {
   description?: string;
   onFileSelect: (file: File | null) => void;
   required?: boolean;
+  maxBytes?: number;
 }
+
+const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+const ALLOWED_UPLOAD_MIME = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+]);
 
 export function ProfileUploader({
   label,
-  accept = "image/*,.pdf,.doc,.docx",
-  description = "PNG, JPG, PDF up to 10MB",
+  accept = "image/png,image/jpeg,image/webp,image/gif,.pdf",
+  description = "PNG, JPG, WEBP, or PDF up to 10MB",
   onFileSelect,
   required = false,
+  maxBytes = DEFAULT_MAX_BYTES,
 }: ProfileUploaderProps) {
   const [file, setFile] = useState<File | null>(null);
+  const [validationError, setValidationError] = useState<string>("");
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setValidationError("");
     if (e.target.files && e.target.files[0]) {
       const selected = e.target.files[0];
+      if (!ALLOWED_UPLOAD_MIME.has(selected.type)) {
+        setValidationError("Unsupported file type. Please upload a PNG, JPG, WEBP, GIF, or PDF.");
+        onFileSelect(null);
+        return;
+      }
+      const typeLimit = selected.type.startsWith("image/") ? Math.min(maxBytes, 5 * 1024 * 1024) : maxBytes;
+      if (selected.size > typeLimit) {
+        setValidationError(
+          `File is too large (${(selected.size / (1024 * 1024)).toFixed(1)} MB). Max ${(typeLimit / (1024 * 1024)).toFixed(0)} MB.`
+        );
+        onFileSelect(null);
+        return;
+      }
       setFile(selected);
       onFileSelect(selected);
     }
@@ -30,6 +56,7 @@ export function ProfileUploader({
 
   const removeFile = () => {
     setFile(null);
+    setValidationError("");
     onFileSelect(null);
   };
 
@@ -58,11 +85,19 @@ export function ProfileUploader({
           <button
             type="button"
             onClick={removeFile}
+            aria-label="Remove uploaded file"
             className="p-1 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-900"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
+      )}
+
+      {validationError && (
+        <p className="flex items-center gap-1.5 text-[11px] font-medium text-red-400">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+          <span>{validationError}</span>
+        </p>
       )}
     </div>
   );

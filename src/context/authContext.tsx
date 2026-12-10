@@ -52,9 +52,9 @@ export interface RegisterMentorParams {
   areaOfExpertise?: string;
   bio?: string;
   password: string;
-  photoFile?: any;
-  cvFile?: any;
-  documentsFile?: any;
+  photoFile?: File | null;
+  cvFile?: File | null;
+  documentsFile?: File | null;
 }
 
 interface AuthContextType {
@@ -71,7 +71,14 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-function mapSessionUser(u: any): UserProfile {
+function mapSessionUser(u: {
+  id?: string;
+  email?: string;
+  name?: string;
+  role?: string;
+  emailVerified?: boolean;
+  image?: string | null;
+}): UserProfile {
   let role = (u?.role || "") as UserProfile["role"];
   const emailLower = (u?.email || "").toLowerCase();
 
@@ -98,7 +105,7 @@ function mapSessionUser(u: any): UserProfile {
     email: u?.email || "",
     name: u?.name || "",
     role,
-    status: u?.status || "active",
+    status: (u as { status?: string } | undefined)?.status || "active",
     image: u?.image ?? null,
     avatarUrl: u?.image ?? null,
     isVerified: !!u?.emailVerified,
@@ -244,7 +251,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           track: params.track || "Web & AI Engineering",
         }),
       });
-    } catch (e) {
+    } catch {
       // Non-blocking for signup
     }
 
@@ -301,6 +308,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
     }
 
+    // Upload optional verification/avatar/CV assets cleanly if provided
+    const pendingUploads: Array<{ file: File | null | undefined; category: string }> = [
+      { file: params.photoFile instanceof File ? params.photoFile : null, category: "avatar" },
+      { file: params.cvFile instanceof File ? params.cvFile : null, category: "cv" },
+      { file: params.documentsFile instanceof File ? params.documentsFile : null, category: "verification_doc" },
+    ];
+    for (const entry of pendingUploads) {
+      if (!entry.file) continue;
+      const fd = new FormData();
+      fd.append("file", entry.file);
+      fd.append("category", entry.category);
+      await fetch("/api/uploads", { method: "POST", body: fd }).catch(() => null);
+    }
+
     const userProfile: UserProfile = {
       ...mapSessionUser({ ...(res.data?.user || {}), email: params.email, name: params.fullName }),
       // The mentor role is granted only by an administrator after approval.
@@ -326,7 +347,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshSession = async () => {
-    // Better auth refresh
+    const res = await authClient.getSession();
+    if (res?.data?.user) {
+      const mapped = await withMentorStatus(mapSessionUser(res.data.user));
+      setProfile(mapped);
+    } else {
+      setProfile(null);
+    }
   };
 
   return (

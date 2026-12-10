@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { ErrorAlert } from "@/components/auth/ErrorAlert";
-import { AuthService } from "@/services/authService";
 import { Mail, ArrowRight, CheckCircle2, RefreshCw } from "lucide-react";
 
 export default function ForgotPasswordPage() {
@@ -15,7 +14,7 @@ export default function ForgotPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) {
+    if (!email.trim()) {
       setError("Please enter your registered email address.");
       return;
     }
@@ -24,10 +23,21 @@ export default function ForgotPasswordPage() {
     setError("");
 
     try {
-      await AuthService.resetPassword(email);
+      const response = await fetch("/api/auth/request-password-reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          redirectTo: "/reset-password",
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload?.error) {
+        throw new Error(payload?.error?.message || payload?.message || "Failed to dispatch reset email.");
+      }
       setSubmitted(true);
-    } catch (err: any) {
-      setError(err.message || "Failed to send reset link.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to send reset link.");
     } finally {
       setLoading(false);
     }
@@ -54,7 +64,7 @@ export default function ForgotPasswordPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="alex@university.edu"
+                placeholder="jeifer.gomes@qbitx.com"
                 required
                 className="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 pl-10 pr-4 py-3 text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 transition-colors"
               />
@@ -81,16 +91,16 @@ export default function ForgotPasswordPage() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
             <CheckCircle2 className="h-8 w-8" />
           </div>
-          <h3 className="font-bold text-slate-900 dark:text-white text-xl">Reset Link Sent!</h3>
+          <h3 className="font-bold text-slate-900 dark:text-white text-xl">Reset Link Dispatched</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            We sent a password reset link to <strong className="text-sky-600 dark:text-sky-400">{email}</strong>. Please check your inbox and click the link to reset your password.
+            If an account exists for <strong className="text-sky-600 dark:text-sky-400">{email}</strong>, a password reset link has been sent to your email address (or printed to the local dev server log when SMTP/Resend is unconfigured).
           </p>
           <div className="pt-2">
             <Link
-              href="/reset-password"
+              href="/login"
               className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-600 dark:text-sky-400 hover:underline"
             >
-              Demo: Proceed to Reset Password Page <ArrowRight className="h-4 w-4" />
+              Return to Sign In <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
@@ -98,8 +108,8 @@ export default function ForgotPasswordPage() {
 
       <p className="text-center text-sm text-slate-600 dark:text-slate-400 pt-2 font-medium">
         Remembered your password?{" "}
-        <Link href="/login/student" className="text-sky-600 dark:text-sky-400 font-bold hover:underline">
-          Return to Login
+        <Link href="/login" className="text-sky-600 dark:text-sky-400 font-bold hover:underline">
+          Back to Login
         </Link>
       </p>
     </AuthLayout>

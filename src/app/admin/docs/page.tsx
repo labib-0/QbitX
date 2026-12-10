@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { AdminLayout } from "@/components/admin-dashboard/AdminLayout";
 import {
   Presentation,
   Calendar,
   Clock,
-  Shield,
   Users,
   Save,
   RotateCcw,
@@ -16,16 +16,12 @@ import {
   Trash2,
   Globe,
   Lock,
-  Sparkles,
   Check,
   AlertCircle,
-  HelpCircle,
 } from "lucide-react";
-import { DocsSettings, DocsOverrideMode, TeamMember } from "@/types/docs";
+import { DocsOverrideMode, TeamMember } from "@/types/docs";
 
 export default function AdminDocsPage() {
-  const [settings, setSettings] = useState<DocsSettings | null>(null);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -47,31 +43,31 @@ export default function AdminDocsPage() {
   });
   const [showAddMember, setShowAddMember] = useState(false);
 
-  const fetchSettings = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/admin/docs/settings");
-      if (res.ok) {
-        const data = await res.json();
-        if (data.settings) {
-          setSettings(data.settings);
-          setOverrideMode(data.settings.schedule.overrideMode);
-          setStartDate(data.settings.schedule.startDate?.slice(0, 16) || "2026-06-10T00:00");
-          setEndDate(data.settings.schedule.endDate?.slice(0, 16) || "2026-06-14T23:59");
-          setNoticeMessage(data.settings.customNoticeMessage || "");
-          setTeamMembers(data.settings.teamMembers || []);
-        }
-      }
-    } catch (e) {
-      console.error(e);
-      setFeedback({ type: "error", message: "Failed to load docs settings." });
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchSettings();
+    let active = true;
+    async function loadSettings() {
+      try {
+        const res = await fetch("/api/admin/docs/settings");
+        if (res.ok && active) {
+          const data = await res.json();
+          const settingsPayload = data.settings || data.data;
+          if (settingsPayload) {
+            setOverrideMode(settingsPayload.schedule.overrideMode);
+            setStartDate(settingsPayload.schedule.startDate?.slice(0, 16) || "2026-06-10T00:00");
+            setEndDate(settingsPayload.schedule.endDate?.slice(0, 16) || "2026-06-14T23:59");
+            setNoticeMessage(settingsPayload.customNoticeMessage || "");
+            setTeamMembers(settingsPayload.teamMembers || []);
+          }
+        }
+      } catch (e) {
+        console.error(e);
+        if (active) setFeedback({ type: "error", message: "Failed to load docs settings." });
+      }
+    }
+    void loadSettings();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSaveSettings = async () => {
@@ -97,7 +93,18 @@ export default function AdminDocsPage() {
 
       if (res.ok) {
         setFeedback({ type: "success", message: "Docs visibility and showcase settings saved successfully!" });
-        await fetchSettings();
+        const freshRes = await fetch("/api/admin/docs/settings", { cache: "no-store" });
+        if (freshRes.ok) {
+          const data = await freshRes.json();
+          const settingsPayload = data.settings || data.data;
+          if (settingsPayload) {
+            setOverrideMode(settingsPayload.schedule.overrideMode);
+            setStartDate(settingsPayload.schedule.startDate?.slice(0, 16) || "2026-06-10T00:00");
+            setEndDate(settingsPayload.schedule.endDate?.slice(0, 16) || "2026-06-14T23:59");
+            setNoticeMessage(settingsPayload.customNoticeMessage || "");
+            setTeamMembers(settingsPayload.teamMembers || []);
+          }
+        }
       } else {
         const err = await res.json().catch(() => null);
         setFeedback({ type: "error", message: err?.error || "Failed to update docs settings." });
@@ -466,9 +473,12 @@ export default function AdminDocsPage() {
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-xl overflow-hidden ring-1 ring-border shrink-0 bg-muted">
                     {member.avatarUrl ? (
-                      <img
+                      <Image
                         src={member.avatarUrl}
                         alt={member.name}
+                        width={48}
+                        height={48}
+                        unoptimized
                         className="w-full h-full object-cover"
                       />
                     ) : (

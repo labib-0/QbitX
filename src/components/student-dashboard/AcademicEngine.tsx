@@ -3,13 +3,10 @@
 import { 
   GraduationCap, 
   BookOpen, 
-  Calendar, 
   CheckCircle2, 
   Clock, 
-  FileText, 
   Award, 
-  Activity,
-  Flame
+  Activity
 } from "lucide-react";
 
 export function AcademicEngine() {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { StudentPortfolio } from "@/types/career";
-import { X, Copy, Check, Globe, Shield } from "lucide-react";
+import { X, Copy, Check, Globe } from "lucide-react";
 
 export function PublicPortfolioModal({ portfolio, isOpen, onClose }: { portfolio: StudentPortfolio; isOpen: boolean; onClose: () => void }) {
   const [copied, setCopied] = useState(false);

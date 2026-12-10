@@ -54,7 +54,7 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
       if (!res.ok) return;
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
-        const msgs: AIMessage[] = json.data.map((m: any) => ({
+        const msgs: AIMessage[] = (json.data as Array<{ id: string; role: string; content: string; createdAt: string }>).map((m) => ({
           id: m.id,
           sender: m.role === "user" ? "user" : "ai",
           text: m.content,
@@ -76,7 +76,7 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
       if (!res.ok) throw new Error("Failed to load conversations");
       const json = await res.json();
       if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-        const serverThreads: ConversationThread[] = json.data.map((c: any) => ({
+        const serverThreads: ConversationThread[] = (json.data as Array<{ id: string; title?: string; createdAt: string; updatedAt: string }>).map((c) => ({
           id: c.id,
           title: c.title || "AI Mentorship",
           isPinned: false,
@@ -129,7 +129,13 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
   }, [userName, loadMessagesForThread]);
 
   useEffect(() => {
-    fetchConversations();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void fetchConversations();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchConversations]);
 
   useEffect(() => {

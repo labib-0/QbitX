@@ -4,16 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Stepper } from "@/components/auth/Stepper";
 import { useAuth } from "@/context/authContext";
-import { UserService } from "@/services/userService";
 import {
   Sparkles,
   Check,
   ArrowRight,
   ArrowLeft,
   Clock,
-  Briefcase,
-  Code2,
-  Compass,
   CheckCircle2,
   RefreshCw,
   Rocket,
@@ -106,12 +102,17 @@ export default function OnboardingPage() {
     setLoading(true);
     try {
       if (user) {
-        await UserService.saveStudentOnboarding(user.id, {
-          learningGoals: onboardingData.selectedGoals,
-          selectedSkills: onboardingData.selectedSkills,
-          interests: onboardingData.selectedGoals,
-          weeklyHours: onboardingData.weeklyHours,
-          dreamCareer: onboardingData.dreamCareer,
+        await fetch("/api/student/onboarding", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            university: onboardingData.university,
+            department: onboardingData.department,
+            learningGoals: onboardingData.selectedGoals,
+            selectedSkills: onboardingData.selectedSkills,
+            careerInterests: [onboardingData.dreamCareer],
+            weeklyHours: onboardingData.weeklyHours,
+          }),
         });
         updateUser({ onboardingCompleted: true });
       }
@@ -252,17 +253,17 @@ export default function OnboardingPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
-                  { hours: "5", title: "5 Hours / Week", desc: "Casual study — 1 mentorship session + self-paced AI practice." },
-                  { hours: "10", title: "10 Hours / Week", desc: "Balanced pace — 2 mentor sessions + PASS study circle." },
-                  { hours: "20", title: "20 Hours / Week", desc: "Intensive track — Guild project team + weekly code reviews." },
-                  { hours: "30", title: "30 Hours / Week", desc: "Full Bootcamp Mode — Fast-track job interview preparation." },
+                  { hours: "5" as const, title: "5 Hours / Week", desc: "Casual study — 1 mentorship session + self-paced AI practice." },
+                  { hours: "10" as const, title: "10 Hours / Week", desc: "Balanced pace — 2 mentor sessions + PASS study circle." },
+                  { hours: "20" as const, title: "20 Hours / Week", desc: "Intensive track — Guild project team + weekly code reviews." },
+                  { hours: "30" as const, title: "30 Hours / Week", desc: "Full Bootcamp Mode — Fast-track job interview preparation." },
                 ].map((item) => {
                   const selected = onboardingData.weeklyHours === item.hours;
                   return (
                     <button
                       key={item.hours}
                       type="button"
-                      onClick={() => setOnboardingData({ ...onboardingData, weeklyHours: item.hours as any })}
+                      onClick={() => setOnboardingData({ ...onboardingData, weeklyHours: item.hours })}
                       className={`p-5 rounded-2xl border text-left space-y-2 transition-all ${
                         selected
                           ? "bg-sky-500/10 border-sky-500 text-sky-300 shadow-xl shadow-sky-500/10 scale-[1.02]"

@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db, schema } from "@/server/db";
@@ -11,7 +10,6 @@ import {
   GraduationCap,
   Download,
   CheckCircle2,
-  Calendar,
   Layers
 } from "lucide-react";
 
@@ -47,7 +45,8 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
     const allUsers = await db.select().from(schema.users).limit(50);
     const targetClean = username.toLowerCase().replace(/[^a-z0-9]/g, "");
     const matched = allUsers.find(
-      (u: any) => u.name && u.name.toLowerCase().replace(/[^a-z0-9]/g, "") === targetClean
+      (u: typeof schema.users.$inferSelect) =>
+        u.name && u.name.toLowerCase().replace(/[^a-z0-9]/g, "") === targetClean
     );
     if (matched) {
       user = matched;
@@ -65,7 +64,7 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
       status: "active",
       createdAt: new Date(),
       updatedAt: new Date(),
-    } as any;
+    } satisfies typeof schema.users.$inferSelect;
   }
 
   if (!user) {
@@ -124,11 +123,24 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
     .innerJoin(schema.courses, eq(schema.enrollments.courseId, schema.courses.id))
     .where(eq(schema.enrollments.userId, user.id));
 
-  // 5. Fetch custom portfolio items
-  const customItems = await db
-    .select()
-    .from(schema.portfolioItems)
-    .where(eq(schema.portfolioItems.userId, user.id));
+  // 5. Fetch custom portfolio items (including synced GitHub repositories), issued certificates, & endorsed skills
+  const [customItems, issuedCerts, skillMatrixRows] = await Promise.all([
+    db.select().from(schema.portfolioItems).where(eq(schema.portfolioItems.userId, user.id)),
+    db
+      .select()
+      .from(schema.certificates)
+      .where(and(eq(schema.certificates.studentId, user.id), eq(schema.certificates.status, "issued"))),
+    db.select().from(schema.skillAssessments).where(eq(schema.skillAssessments.userId, user.id)),
+  ]);
+
+  const combinedSkills: string[] = Array.from(
+    new Set([
+      ...(Array.isArray(profile.skills) ? profile.skills : []),
+      ...skillMatrixRows.map(
+        (s: typeof schema.skillAssessments.$inferSelect) => `${s.skillName} (${s.score}%)`
+      ),
+    ])
+  );
 
   return (
     <div className="min-h-screen bg-background text-foreground py-10 px-4 sm:px-6 lg:px-8 font-sans">
@@ -229,8 +241,8 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
           </h3>
 
           <div className="flex flex-wrap gap-2">
-            {Array.isArray(profile.skills) && profile.skills.length > 0 ? (
-              profile.skills.map((skill: string, idx: number) => (
+            {combinedSkills.length > 0 ? (
+              combinedSkills.map((skill: string, idx: number) => (
                 <span
                   key={idx}
                   className="px-3 py-1.5 rounded-xl bg-muted text-foreground text-xs font-bold border border-border flex items-center gap-1.5"
@@ -258,7 +270,17 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {studentProjects.map((p: any) => (
+              {studentProjects.map(
+                (p: {
+                  id: string;
+                  title: string;
+                  description: string | null;
+                  difficulty: string;
+                  technologies: string[] | null;
+                  status: string;
+                  githubRepoUrl: string | null;
+                  liveDemoUrl: string | null;
+                }) => (
                 <div
                   key={p.id}
                   className="rounded-3xl border border-border bg-card p-6 space-y-3 shadow-sm hover:border-sky-500/40 transition-all flex flex-col justify-between"
@@ -320,7 +342,72 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
               ))}
             </div>
           )}
+          {customItems.length > 0 && (
+            <div className="space-y-3 pt-2">
+              <h4 className="font-extrabold text-sm text-muted-foreground uppercase tracking-wider">
+                Synced GitHub &amp; Showcase Repositories ({customItems.length})
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {customItems.map((item: typeof schema.portfolioItems.$inferSelect) => (
+                  <div
+                    key={item.id}
+                    className="rounded-3xl border border-border bg-card p-5 space-y-2.5 shadow-sm hover:border-sky-500/40 transition-all"
+                  >
+                    <h5 className="font-extrabold text-sm text-foreground">{item.title}</h5>
+                    {item.description && (
+                      <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>
+                    )}
+                    <div className="flex flex-wrap gap-1">
+                      {(item.techStack || []).map((t: string, i: number) => (
+                        <span key={i} className="text-[10px] font-bold bg-muted text-muted-foreground px-2 py-0.5 rounded">
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                    {item.githubUrl && (
+                      <a
+                        href={item.githubUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs text-sky-500 hover:underline font-bold pt-1"
+                      >
+                        <Github className="h-3.5 w-3.5" />
+                        <span>View GitHub Repo</span>
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
+
+        {/* Issued Verifiable Certificates */}
+        {issuedCerts.length > 0 && (
+          <div className="rounded-3xl border border-emerald-500/25 bg-card p-6 space-y-4 shadow-sm">
+            <h3 className="font-extrabold text-base text-foreground font-heading flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-emerald-500" />
+              <span>Verified Credentials &amp; Certificates</span>
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {issuedCerts.map((cert: typeof schema.certificates.$inferSelect) => (
+                <Link
+                  key={cert.id}
+                  href={`/verify-certificate?id=${encodeURIComponent(cert.verificationCode)}`}
+                  className="p-4 rounded-2xl bg-muted/40 border border-border hover:border-emerald-500/40 transition-all space-y-1"
+                >
+                  <div className="text-xs font-extrabold text-foreground">{cert.title}</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {cert.grade} • Issued by {cert.issuerName}
+                  </div>
+                  <div className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    {cert.verificationCode}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Coursework & Verified Learning */}
         {enrollments.length > 0 && (
@@ -331,7 +418,16 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
             </h3>
 
             <div className="space-y-2.5">
-              {enrollments.map((e: any, idx: number) => (
+              {enrollments.map(
+                (
+                  e: {
+                    courseTitle: string;
+                    category: string;
+                    status: string;
+                    progressPercentage: number;
+                  },
+                  idx: number
+                ) => (
                 <div
                   key={idx}
                   className="flex items-center justify-between p-3 rounded-2xl bg-muted/40 border border-border text-xs"

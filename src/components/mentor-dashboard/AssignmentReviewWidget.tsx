@@ -102,7 +102,13 @@ export function AssignmentReviewWidget() {
   }, []);
 
   useEffect(() => {
-    fetchSubmissions();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void fetchSubmissions();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchSubmissions]);
 
   const handleGradeSubmission = async (e: React.FormEvent) => {
@@ -142,8 +148,8 @@ export function AssignmentReviewWidget() {
         setGradedSuccess(false);
         setSelectedSub(null);
       }, 1500);
-    } catch (err: any) {
-      setError(err.message || "Failed to submit evaluation.");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || "Failed to submit evaluation.");
     } finally {
       setIsSubmitting(false);
     }

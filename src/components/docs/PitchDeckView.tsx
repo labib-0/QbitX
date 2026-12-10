@@ -1,22 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import {
   Sparkles,
-  Users,
-  Target,
-  TrendingUp,
-  Award,
   Zap,
-  Globe2,
-  DollarSign,
-  Briefcase,
   CheckCircle2,
-  ExternalLink,
   Mail,
   Play,
-  ArrowRight,
   ShieldCheck,
 } from "lucide-react";
 import { TeamMember } from "@/types/docs";
@@ -127,10 +119,12 @@ export function PitchDeckView({ teamMembers, searchQuery = "" }: PitchDeckViewPr
                           {/* Uniform Frame & Aspect Ratio Avatar */}
                           <div className="relative w-20 h-20 rounded-2xl overflow-hidden ring-2 ring-border group-hover:ring-sky-500/50 shadow-sm shrink-0 transition-all">
                             {member.avatarUrl && !hasError ? (
-                              <img
+                              <Image
                                 src={member.avatarUrl}
                                 alt={member.name}
-                                className="w-full h-full object-cover object-center"
+                                fill
+                                unoptimized
+                                className="object-cover object-center"
                                 onError={() =>
                                   setAvatarErrors((prev) => ({ ...prev, [member.id]: true }))
                                 }
@@ -215,19 +209,19 @@ export function PitchDeckView({ teamMembers, searchQuery = "" }: PitchDeckViewPr
                     <span className="text-emerald-400 font-medium">● Gemini 2.5 Active</span>
                   </div>
                   <div className="font-mono text-xs text-slate-300 space-y-1">
-                    <p className="text-slate-500">// Student queries: "How does binary search achieve O(log n)?"</p>
+                    <p className="text-slate-500">{"// Student queries: \"How does binary search achieve O(log n)?\""}</p>
                     <p className="text-sky-300">
-                      AI Mentor: "Let's inspect how the array search space shrinks when dividing by 2 at each step..."
+                      {"AI Mentor: \"Let's inspect how the array search space shrinks when dividing by 2 at each step...\""}
                     </p>
                   </div>
                   <div className="flex items-center gap-3 pt-2">
-                    <a
+                    <Link
                       href="/courses"
                       className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs hover:bg-sky-400 transition-all"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
                       <span>Launch Interactive Student Demo</span>
-                    </a>
+                    </Link>
                   </div>
                 </div>
               )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Code, ShieldCheck, Sparkles, Database, LayoutDashboard, RefreshCcw } from "lucide-react";
+import { Code, ShieldCheck, Sparkles, Database, LayoutDashboard, RefreshCcw } from "lucide-react";
 
 export function DataFlowDiagramSvg() {
   const [activeStep, setActiveStep] = useState<number>(0);

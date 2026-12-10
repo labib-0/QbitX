@@ -55,8 +55,8 @@ export function MentorApprovalWidget() {
 
   const loadMentors = useCallback(async () => {
     try {
-      setError("");
       const res = await fetch("/api/admin/mentors", { cache: "no-store" });
+      setError("");
 
       if (res.status === 401 || res.status === 403) {
         setError("Administrator authorization required to review mentor applications.");
@@ -81,7 +81,13 @@ export function MentorApprovalWidget() {
   }, []);
 
   useEffect(() => {
-    loadMentors();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadMentors();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadMentors]);
 
   const handleDecision = async (mentor: MentorRecord, isApproved: boolean) => {
@@ -105,8 +111,8 @@ export function MentorApprovalWidget() {
 
       // Re-read from the server so the list reflects the persisted state.
       await loadMentors();
-    } catch (err: any) {
-      setError(err.message || "Failed to update mentor application.");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || "Failed to update mentor application.");
     } finally {
       setPendingId(null);
     }

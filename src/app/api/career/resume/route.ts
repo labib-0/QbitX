@@ -37,7 +37,7 @@ export async function GET() {
   try {
     const { user } = await requireUser();
 
-    const [profiles, resumeRows, skills, certificates, portfolioItems, enrollments, ghConns] = await Promise.all([
+    const [profiles, resumeRows, skills, certificates, portfolioItems, enrollments, ghConns, teamMemberships, approvedMilestones] = await Promise.all([
       db.select().from(schema.studentProfiles).where(eq(schema.studentProfiles.userId, user.id)).limit(1),
       db.select().from(schema.resumeProfiles).where(eq(schema.resumeProfiles.userId, user.id)).limit(1),
       db.select().from(schema.skillAssessments).where(eq(schema.skillAssessments.userId, user.id)),
@@ -59,6 +59,24 @@ export async function GET() {
         .innerJoin(schema.courses, eq(schema.enrollments.courseId, schema.courses.id))
         .where(eq(schema.enrollments.userId, user.id)),
       db.select().from(schema.githubConnections).where(eq(schema.githubConnections.userId, user.id)).limit(1),
+      db
+        .select({
+          teamName: schema.capstoneTeams.name,
+          projectTitle: schema.capstoneTeams.projectTitle,
+          role: schema.capstoneTeamMembers.role,
+        })
+        .from(schema.capstoneTeamMembers)
+        .innerJoin(schema.capstoneTeams, eq(schema.capstoneTeamMembers.teamId, schema.capstoneTeams.id))
+        .where(eq(schema.capstoneTeamMembers.userId, user.id)),
+      db
+        .select({ id: schema.studentMilestoneProgress.id })
+        .from(schema.studentMilestoneProgress)
+        .where(
+          and(
+            eq(schema.studentMilestoneProgress.userId, user.id),
+            eq(schema.studentMilestoneProgress.status, "approved")
+          )
+        ),
     ]);
 
     const profile = profiles[0] || null;
@@ -95,6 +113,8 @@ export async function GET() {
         portfolioItems,
         enrollments,
         githubUsername: ghConns[0]?.githubUsername || null,
+        teamContributions: teamMemberships,
+        verifiedMilestonesCount: approvedMilestones.length,
       },
     });
   } catch (error) {

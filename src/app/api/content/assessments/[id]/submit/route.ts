@@ -4,6 +4,7 @@ import { db, schema } from "@/server/db";
 import { eq, or, and } from "drizzle-orm";
 import { handleApiError } from "@/server/http/api-error";
 import { dispatchAutomationEvent } from "@/services/automation/AutomationPersistence";
+import { syncAssessmentReadiness } from "@/server/career/readiness-sync";
 import { z } from "zod";
 
 const submitAssessmentSchema = z.object({
@@ -109,6 +110,12 @@ export async function POST(
         targetType: "assessment",
         targetId: assessment.id,
         payload: { score, assessmentTitle: assessment.title, courseId: assessment.courseId },
+      });
+      await syncAssessmentReadiness({
+        userId: user.id,
+        assessmentId: assessment.id,
+        courseId: assessment.courseId,
+        score,
       });
     }
 

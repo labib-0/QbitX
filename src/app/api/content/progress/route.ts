@@ -5,6 +5,7 @@ import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { handleApiError } from "@/server/http/api-error";
 import { dispatchAutomationEvent } from "@/services/automation/AutomationPersistence";
+import { syncCourseLessonReadiness } from "@/server/career/readiness-sync";
 
 const progressSchema = z.object({
   lessonId: z.string().min(1, "lessonId is required"),
@@ -109,6 +110,12 @@ export async function POST(request: NextRequest) {
         targetType: "lesson",
         targetId: lessonId,
         payload: { courseId, progressPercent, isCourseFinished },
+      });
+      await syncCourseLessonReadiness({
+        userId: user.id,
+        courseId,
+        lessonId,
+        isCourseFinished,
       });
     }
 

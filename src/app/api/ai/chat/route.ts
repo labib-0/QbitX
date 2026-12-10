@@ -13,6 +13,10 @@ export const maxDuration = 60;
 const chatRequestSchema = z.object({
   prompt: z.string().min(1, "Prompt cannot be empty").max(4000, "Prompt is too long"),
   conversationId: z.string().optional(),
+  mode: z
+    .enum(["explain_concept", "socratic_debug", "code_review", "career_coach"])
+    .optional()
+    .default("explain_concept"),
   context: z.record(z.string(), z.unknown()).optional(),
   provider: z.enum(["auto", "openai", "gemini", "claude", "demo"]).optional(),
 });
@@ -104,10 +108,36 @@ export async function POST(request: NextRequest) {
       createdAt: new Date(),
     });
 
+    const studentProfiles = await db
+      .select({
+        track: schema.studentProfiles.track,
+        targetRoleSlug: schema.studentProfiles.targetRoleSlug,
+        experienceLevel: schema.studentProfiles.experienceLevel,
+      })
+      .from(schema.studentProfiles)
+      .where(eq(schema.studentProfiles.userId, user.id))
+      .limit(1);
+
+    const profileCtx = studentProfiles[0];
+
     const response = await AIProviderFactory.generateChatWithFallback({
       prompt: validated.prompt,
       conversationHistory,
-      context: { ...(validated.context || {}), userId: user.id, userName: user.name },
+      context: {
+        ...(validated.context || {}),
+        mode: validated.mode,
+        targetRole:
+          (validated.context?.targetRole as string | undefined) ||
+          profileCtx?.track ||
+          profileCtx?.targetRoleSlug ||
+          undefined,
+        experienceLevel:
+          (validated.context?.experienceLevel as string | undefined) ||
+          profileCtx?.experienceLevel ||
+          undefined,
+        userId: user.id,
+        userName: user.name,
+      },
       preferredProvider: validated.provider,
     });
 

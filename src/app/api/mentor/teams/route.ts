@@ -17,12 +17,37 @@ export async function GET() {
   try {
     await requireMentor();
 
-    const teams = await db
-      .select()
-      .from(schema.capstoneTeams)
-      .orderBy(desc(schema.capstoneTeams.updatedAt));
+    const [teams, taskRows, reviewRows, memberRows] = await Promise.all([
+      db.select().from(schema.capstoneTeams).orderBy(desc(schema.capstoneTeams.updatedAt)),
+      db.select({ teamId: schema.capstoneTeamTasks.teamId, status: schema.capstoneTeamTasks.status }).from(schema.capstoneTeamTasks),
+      db.select({ teamId: schema.peerReviews.teamId }).from(schema.peerReviews),
+      db
+        .select({
+          teamId: schema.capstoneTeamMembers.teamId,
+          userId: schema.capstoneTeamMembers.userId,
+          role: schema.capstoneTeamMembers.role,
+          name: schema.users.name,
+        })
+        .from(schema.capstoneTeamMembers)
+        .innerJoin(schema.users, eq(schema.capstoneTeamMembers.userId, schema.users.id)),
+    ]);
 
-    return NextResponse.json({ success: true, data: teams });
+    const enriched = teams.map((t) => {
+      const teamTasks = taskRows.filter((task) => task.teamId === t.id);
+      const relMembers = memberRows.filter((m) => m.teamId === t.id);
+      return {
+        ...t,
+        members:
+          relMembers.length > 0
+            ? relMembers.map((m) => ({ userId: m.userId, name: m.name, role: m.role }))
+            : t.members,
+        taskCount: teamTasks.length,
+        doneTaskCount: teamTasks.filter((task) => task.status === "done").length,
+        peerReviewsCount: reviewRows.filter((r) => r.teamId === t.id).length,
+      };
+    });
+
+    return NextResponse.json({ success: true, data: enriched });
   } catch (error) {
     return handleApiError(error, "/api/mentor/teams");
   }

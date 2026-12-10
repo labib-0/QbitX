@@ -5,6 +5,7 @@ import { eq, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { handleApiError } from "@/server/http/api-error";
 import { dispatchAutomationEvent } from "@/services/automation/AutomationPersistence";
+import { syncProjectApprovalReadiness } from "@/server/career/readiness-sync";
 
 const reviewSchema = z.object({
   submissionId: z.string().min(1, "Submission ID is required"),
@@ -134,6 +135,12 @@ export async function POST(
         targetType: "project_submission",
         targetId: submission.id,
         payload: { projectId: submission.projectId, score: validatedData.score },
+      });
+      await syncProjectApprovalReadiness({
+        userId: submission.userId,
+        projectId: submission.projectId,
+        reviewerName: context.user.name,
+        score: validatedData.score,
       });
     }
 

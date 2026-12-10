@@ -3,12 +3,19 @@
  * Clean abstraction interface for AI Providers (Demo, OpenAI, Gemini, Claude)
  */
 
+export type AITutorMode = "explain_concept" | "socratic_debug" | "code_review" | "career_coach";
+
 export interface AIContext {
   userId?: string;
   userName?: string;
   courseTitle?: string;
   lessonTitle?: string;
   codeContext?: string;
+  testError?: string;
+  milestoneTitle?: string;
+  targetRole?: string;
+  experienceLevel?: string;
+  mode?: AITutorMode;
 }
 
 export interface AIMessagePayload {

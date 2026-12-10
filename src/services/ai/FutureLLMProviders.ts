@@ -20,13 +20,32 @@ export interface StructuredCodeReviewResult {
   fallbackUsed?: boolean;
 }
 
+function buildModeDirective(mode?: AIContext["mode"]): string {
+  switch (mode) {
+    case "socratic_debug":
+      return "MODE = SOCRATIC DEBUG: Never give the complete fixed solution code directly. Identify the likely bug/assumption in the student's code or test failure, explain the conceptual cause concisely, and ask 1 targeted guiding question so the student fixes it.";
+    case "code_review":
+      return "MODE = CODE REVIEW: Critique correctness, edge cases, Big-O time/space complexity, TypeScript safety, and security cleanly in short bullets.";
+    case "career_coach":
+      return "MODE = CAREER COACH: Connect this topic directly to technical interviews, system tradeoffs, and portfolio storytelling for the student's target role.";
+    case "explain_concept":
+    default:
+      return "MODE = EXPLAIN CONCEPT: Teach core intuition clearly with one compact, focused example.";
+  }
+}
+
 function buildSystemPrompt(context?: AIContext): string {
   const ctxLines = [
     QBITX_SYSTEM_PROMPT,
+    buildModeDirective(context?.mode),
     context?.userName ? `Student/User Name: ${context.userName}` : "",
+    context?.targetRole ? `Student Target Career Role: ${context.targetRole}` : "",
+    context?.experienceLevel ? `Experience Level: ${context.experienceLevel}` : "",
     context?.courseTitle ? `Course Context: ${context.courseTitle}` : "",
     context?.lessonTitle ? `Lesson Context: ${context.lessonTitle}` : "",
-    context?.codeContext ? `Relevant Code:\n${context.codeContext}` : "",
+    context?.milestoneTitle ? `Project Milestone Rubric: ${context.milestoneTitle}` : "",
+    context?.codeContext ? `Student Code Snippet:\n${context.codeContext}` : "",
+    context?.testError ? `Recent Test/Runtime Output:\n${context.testError}` : "",
   ].filter(Boolean);
   return ctxLines.join("\n\n");
 }

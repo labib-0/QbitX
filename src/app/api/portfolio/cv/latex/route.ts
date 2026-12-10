@@ -101,8 +101,8 @@ export async function GET(request: NextRequest) {
         )
       );
 
-    // 3b. Fetch imported GitHub/showcase portfolio items, issued certificates, verified skills, & custom resume profile
-    const [importedPortfolioItems, issuedCerts, verifiedSkills, savedResumes] = await Promise.all([
+    // 3b. Fetch imported GitHub/showcase portfolio items, issued certificates, verified skills, team roles, & custom resume profile
+    const [importedPortfolioItems, issuedCerts, verifiedSkills, savedResumes, teamMemberships] = await Promise.all([
       db.select().from(schema.portfolioItems).where(eq(schema.portfolioItems.userId, user.id)),
       db
         .select()
@@ -110,6 +110,16 @@ export async function GET(request: NextRequest) {
         .where(and(eq(schema.certificates.studentId, user.id), eq(schema.certificates.status, "issued"))),
       db.select().from(schema.skillAssessments).where(eq(schema.skillAssessments.userId, user.id)),
       db.select().from(schema.resumeProfiles).where(eq(schema.resumeProfiles.userId, user.id)).limit(1),
+      db
+        .select({
+          teamName: schema.capstoneTeams.name,
+          projectTitle: schema.capstoneTeams.projectTitle,
+          role: schema.capstoneTeamMembers.role,
+          repoUrl: schema.capstoneTeams.repoUrl,
+        })
+        .from(schema.capstoneTeamMembers)
+        .innerJoin(schema.capstoneTeams, eq(schema.capstoneTeamMembers.teamId, schema.capstoneTeams.id))
+        .where(eq(schema.capstoneTeamMembers.userId, user.id)),
     ]);
 
     const savedResume = savedResumes[0];
@@ -141,10 +151,18 @@ ${escapeLatex(exp.highlights)}\\\\
       .join("\n");
     const mergedSkills = Array.from(
       new Set([
+        ...verifiedSkills.map((s: typeof schema.skillAssessments.$inferSelect) => {
+          const tag =
+            s.verificationStatus === "mentor_endorsed"
+              ? " [Mentor-Endorsed]"
+              : s.verificationStatus === "project_verified"
+              ? " [Project-Verified]"
+              : s.verificationStatus === "quiz_verified"
+              ? " [Quiz-Verified]"
+              : "";
+          return `${s.skillName} (${s.score}%${tag})`;
+        }),
         ...(Array.isArray(profile.skills) ? profile.skills : ["TypeScript", "React", "Next.js", "Node.js", "SQL"]),
-        ...verifiedSkills.map(
-          (s: typeof schema.skillAssessments.$inferSelect) => `${s.skillName} (${s.score}%)`
-        ),
       ])
     );
     const skillsList = mergedSkills.map((s: string) => escapeLatex(s)).join(", ");
@@ -156,6 +174,12 @@ ${escapeLatex(exp.highlights)}\\\\
         description: p.description || "GitHub verified open-source project.",
         technologies: p.techStack || [],
         githubUrl: p.githubUrl,
+      })),
+      ...teamMemberships.map((t) => ({
+        title: `${t.projectTitle} (${t.role} — ${t.teamName})`,
+        description: `Collaborative engineering squad capstone project (${t.teamName}).`,
+        technologies: ["Team Collaboration", "Peer Code Review"],
+        githubUrl: t.repoUrl,
       })),
     ];
 

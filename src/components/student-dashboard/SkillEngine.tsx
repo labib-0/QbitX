@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Target, ShieldCheck, Award, CheckCircle2 } from "lucide-react";
 
@@ -79,9 +80,23 @@ export function SkillEngine() {
       </div>
 
       {skills.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          Complete lessons, assessments, or capstones to unlock verified skill badges.
-        </p>
+        <div className="rounded-2xl border border-dashed border-border p-4 space-y-2.5 text-xs text-muted-foreground">
+          <p>Complete your Career Diagnostic or finish a coding lab to populate verified skills.</p>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/onboarding"
+              className="inline-flex items-center px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold"
+            >
+              Take Career Diagnostic
+            </Link>
+            <Link
+              href="/courses"
+              className="inline-flex items-center px-3 py-1.5 rounded-xl border border-border hover:bg-muted font-bold text-foreground"
+            >
+              Browse Courses
+            </Link>
+          </div>
+        </div>
       ) : (
         <div className="space-y-3.5">
           {skills.slice(0, 5).map((sk) => {

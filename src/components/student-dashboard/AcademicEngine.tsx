@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { GraduationCap, CheckCircle2, ArrowRight, Layers, Sparkles } from "lucide-react";
 
 interface AcademicBridgeRow {
@@ -85,8 +86,17 @@ export function AcademicEngine() {
       </div>
 
       {bridge.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border p-4 text-xs text-muted-foreground">
-          Complete the onboarding diagnostic to link university CS coursework directly to {targetRoleTitle} skills.
+        <div className="rounded-2xl border border-dashed border-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
+          <span>
+            Map your completed university CS coursework directly to {targetRoleTitle} industry skills.
+          </span>
+          <Link
+            href="/onboarding"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold shrink-0"
+          >
+            <span>Map CS Coursework</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

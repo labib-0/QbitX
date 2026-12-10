@@ -68,74 +68,32 @@ export function RightSidebar() {
         } else {
           setData({
             stats: {
-              enrolledCoursesCount: 4,
-              completedCoursesCount: 2,
-              completedLessonsCount: 18,
-              averageProgressPercent: 78,
-              activeProjectsCount: 2,
-              level: 12,
-              xp: 4850,
+              enrolledCoursesCount: 0,
+              completedCoursesCount: 0,
+              completedLessonsCount: 0,
+              averageProgressPercent: 0,
+              activeProjectsCount: 0,
+              level: 1,
+              xp: 0,
             },
-            activeCourses: [
-              {
-                courseId: "crs-ai-web-eng",
-                courseTitle: "Full-Stack AI Web Engineering with Next.js",
-                progressPercent: 74,
-              },
-              {
-                courseId: "crs-dsa-mastery",
-                courseTitle: "Data Structures & Competitive Algorithms",
-                progressPercent: 88,
-              },
-            ],
-            activeProjects: [
-              {
-                projectId: "proj-bkash-ledger",
-                projectTitle: "bKash / Nagad Payment Ledger",
-                status: "Review Pending",
-              },
-              {
-                projectId: "proj-dhaka-traffic",
-                projectTitle: "Dhaka Traffic Optimizer",
-                status: "In Progress",
-              },
-            ],
-            unreadNotifications: [
-              {
-                id: "n1",
-                title: "Feedback Received",
-                message: "Dr. Tariqul Islam reviewed your bKash pull request.",
-                createdAt: "15 min ago",
-              },
-            ],
+            activeCourses: [],
+            activeProjects: [],
+            unreadNotifications: [],
           });
         }
-      } catch (err) {
-        console.warn("Using fallback sidebar data:", err);
+      } catch {
         setData({
           stats: {
-            enrolledCoursesCount: 4,
-            completedCoursesCount: 2,
-            completedLessonsCount: 18,
-            averageProgressPercent: 78,
-            activeProjectsCount: 2,
-            level: 12,
-            xp: 4850,
+            enrolledCoursesCount: 0,
+            completedCoursesCount: 0,
+            completedLessonsCount: 0,
+            averageProgressPercent: 0,
+            activeProjectsCount: 0,
+            level: 1,
+            xp: 0,
           },
-          activeCourses: [
-            {
-              courseId: "crs-ai-web-eng",
-              courseTitle: "Full-Stack AI Web Engineering with Next.js",
-              progressPercent: 74,
-            },
-          ],
-          activeProjects: [
-            {
-              projectId: "proj-bkash-ledger",
-              projectTitle: "bKash / Nagad Payment Ledger",
-              status: "Review Pending",
-            },
-          ],
+          activeCourses: [],
+          activeProjects: [],
           unreadNotifications: [],
         });
       } finally {

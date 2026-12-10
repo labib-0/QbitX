@@ -41,22 +41,14 @@ export function RunningCourseCard({ onContinueCourse, onViewOutline }: RunningCo
         throw new Error(dashJson.error || "Failed to load student dashboard");
       }
 
-      let activeCourse: EnrolledCourseData | null = dashJson.data?.recentCourse || null;
-      if (!activeCourse) {
-        activeCourse = {
-          courseId: "crs-ai-web-eng",
-          courseTitle: "Full-Stack AI Web Engineering with Next.js & Gemini",
-          courseSlug: "fullstack-ai-web-engineering",
-          category: "Web & AI Engineering",
-          difficulty: "intermediate",
-          thumbnailUrl: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=800",
-          instructorName: "Dr. Tariqul Islam (BUET)",
-          progressPercent: 74,
-          status: "active",
-        };
-      }
+      const activeCourse: EnrolledCourseData | null = dashJson.data?.recentCourse || null;
 
       setCourse(activeCourse);
+
+      if (!activeCourse) {
+        setNextLessonId(null);
+        return;
+      }
 
       // Fetch course detail to determine first or next lesson ID
       try {
@@ -135,13 +127,20 @@ export function RunningCourseCard({ onContinueCourse, onViewOutline }: RunningCo
             You are not currently enrolled in an active course. Explore the curriculum catalog below to begin your hands-on software engineering journey.
           </p>
         </div>
-        <div className="pt-2">
-          <button
-            onClick={onViewOutline}
+        <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/courses"
             className="inline-flex items-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white px-6 py-3 text-xs font-extrabold transition-all shadow-md shadow-sky-500/20 hover:scale-[1.02]"
           >
             <PlusCircle className="h-4 w-4" />
-            <span>Browse Curriculum Catalog</span>
+            <span>Browse Guided Courses</span>
+          </Link>
+          <button
+            type="button"
+            onClick={onViewOutline}
+            className="inline-flex items-center gap-2 rounded-xl border border-border px-5 py-3 text-xs font-bold hover:bg-muted transition-all"
+          >
+            <span>Explore Catalog Below</span>
           </button>
         </div>
       </div>

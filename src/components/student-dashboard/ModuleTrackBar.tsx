@@ -57,7 +57,7 @@ export function ModuleTrackBar() {
     return (
       <div className="p-4 rounded-3xl bg-card border border-border flex items-center justify-between text-xs text-muted-foreground">
         <span>Enroll in a course to track your module progression timeline.</span>
-        <Link href="/student/courses" className="font-extrabold text-sky-500 hover:underline">
+        <Link href="/courses" className="font-extrabold text-sky-500 hover:underline">
           Browse Catalog →
         </Link>
       </div>

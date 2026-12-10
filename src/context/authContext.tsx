@@ -244,12 +244,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error(res.error.message || "Registration failed. Please check your information.");
     }
 
-    // Call student onboarding/profile initialization
+    // Call student onboarding/profile initialization (basic profile only; leaves diagnostic incomplete)
     try {
       await fetch("/api/student/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          initialSetupOnly: true,
           university: params.university || "",
           department: params.department || "",
           studentId: params.studentId || "",

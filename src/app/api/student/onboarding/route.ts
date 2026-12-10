@@ -31,6 +31,7 @@ const onboardingSchema = z.object({
   linkedinUrl: z.string().url().optional().or(z.literal("")),
   portfolioUrl: z.string().url().optional().or(z.literal("")),
   autoEnrollRecommendedCourse: z.boolean().optional(),
+  initialSetupOnly: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -38,6 +39,43 @@ export async function POST(request: NextRequest) {
     const { user } = await requireUser();
     const body = await request.json();
     const data = onboardingSchema.parse(body);
+
+    const existing = await db
+      .select()
+      .from(schema.studentProfiles)
+      .where(eq(schema.studentProfiles.userId, user.id));
+
+    if (data.initialSetupOnly) {
+      const baseProfilePayload = {
+        university: data.university,
+        department: data.department,
+        studentId: data.studentId,
+        academicYear: data.academicYear,
+        experienceLevel: data.experienceLevel,
+        track: data.track,
+      };
+      if (existing.length > 0) {
+        await db
+          .update(schema.studentProfiles)
+          .set({
+            ...baseProfilePayload,
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.studentProfiles.userId, user.id));
+      } else {
+        await db.insert(schema.studentProfiles).values({
+          id: `sp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          userId: user.id,
+          ...baseProfilePayload,
+          onboardingCompleted: false,
+        });
+      }
+      return NextResponse.json({
+        success: true,
+        message: "Initial student profile created; career diagnostic pending.",
+        data: null,
+      });
+    }
 
     const targetRoleSlug = data.targetRoleSlug || "fullstack-engineer";
     const diagnosticAnswers = data.diagnosticAnswers || {};
@@ -72,11 +110,6 @@ export async function POST(request: NextRequest) {
       linkedinUrl: data.linkedinUrl,
       portfolioUrl: data.portfolioUrl,
     };
-
-    const existing = await db
-      .select()
-      .from(schema.studentProfiles)
-      .where(eq(schema.studentProfiles.userId, user.id));
 
     if (existing.length > 0) {
       await db

@@ -489,11 +489,12 @@ export function CodingPlayground({
             <button
               type="button"
               onClick={handleReset}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition-colors"
               title="Reset Starter Code"
-              aria-label="Reset starter code"
+              aria-label="Reset Starter Code"
             >
               <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reset Starter</span>
             </button>
 
             {onAskTutorDebug && (
@@ -584,11 +585,20 @@ export function CodingPlayground({
                 <Terminal className="h-3.5 w-3.5" />
                 <span>Sandbox Execution Output</span>
               </div>
-              {passed && (
+              {passed ? (
                 <span className="flex items-center gap-1 text-emerald-400">
                   <CheckCircle2 className="h-3.5 w-3.5" /> All Checks Passed
                 </span>
-              )}
+              ) : onAskTutorDebug ? (
+                <button
+                  type="button"
+                  onClick={() => onAskTutorDebug({ code, testError: output })}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600/80 hover:bg-amber-600 text-white text-[10px] font-bold transition-colors"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>Request Socratic Hint</span>
+                </button>
+              ) : null}
             </div>
             <pre className="font-mono text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">
               {output}

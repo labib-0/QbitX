@@ -332,49 +332,65 @@ export function TeamWorkspaceWidget() {
       )}
 
       {/* Squad Selector Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {teams.map((t) => {
-          const isSelected = t.id === selectedTeamId;
-          return (
-            <div
-              key={t.id}
-              className={`rounded-2xl border p-4 transition-all space-y-2.5 ${
-                isSelected ? "border-sky-500 bg-sky-500/[0.05]" : "border-border bg-background/60"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTeamId(t.id)}
-                  className="text-left space-y-0.5 flex-1"
-                >
-                  <div className="text-sm font-extrabold">{t.name}</div>
-                  <div className="text-xs text-muted-foreground line-clamp-1">{t.projectTitle}</div>
-                </button>
-                <button
-                  type="button"
-                  disabled={busyAction}
-                  onClick={() => void handleJoinOrLeave(t)}
-                  className={`px-3 py-1 rounded-xl text-[11px] font-bold shrink-0 ${
-                    t.isMember
-                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                      : "bg-sky-600 text-white"
-                  }`}
-                >
-                  {t.isMember ? "Member (Leave)" : "Join Squad"}
-                </button>
-              </div>
+      {teams.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border p-6 text-center space-y-3">
+          <p className="text-xs text-muted-foreground">
+            You have not joined an engineering squad yet. Start a squad or join an open capstone cohort.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowCreateForm(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Create Your First Squad</span>
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {teams.map((t) => {
+            const isSelected = t.id === selectedTeamId;
+            return (
+              <div
+                key={t.id}
+                className={`rounded-2xl border p-4 transition-all space-y-2.5 ${
+                  isSelected ? "border-sky-500 bg-sky-500/[0.05]" : "border-border bg-background/60"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTeamId(t.id)}
+                    className="text-left space-y-0.5 flex-1"
+                  >
+                    <div className="text-sm font-extrabold">{t.name}</div>
+                    <div className="text-xs text-muted-foreground line-clamp-1">{t.projectTitle}</div>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => void handleJoinOrLeave(t)}
+                    className={`px-3 py-1 rounded-xl text-[11px] font-bold shrink-0 ${
+                      t.isMember
+                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        : "bg-sky-600 text-white"
+                    }`}
+                  >
+                    {t.isMember ? "Member (Leave)" : "Join Squad"}
+                  </button>
+                </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                <span>
-                  {t.members.length}/5 members • {t.sprintStage}
-                </span>
-                <span className="font-bold text-sky-500">{t.progressPercent}% Sprint Complete</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span>
+                    {t.members.length}/5 members • {t.sprintStage}
+                  </span>
+                  <span className="font-bold text-sky-500">{t.progressPercent}% Sprint Complete</span>
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Active Team Sprint Tasks & Peer Reviews */}
       {activeTeam && (

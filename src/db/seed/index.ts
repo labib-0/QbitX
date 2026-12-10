@@ -487,7 +487,25 @@ export async function runSeed() {
     isPublished: true,
   };
 
-  for (const m of [mod1, mod2, mod3]) {
+  const modC2 = {
+    id: "mod-c2-dsa-core",
+    courseId: course2.id,
+    title: "Module 1: Asymptotic Analysis & Binary Search Mastery",
+    description: "Transition from university Big-O proofs to O(log N) boundary-safe implementations.",
+    orderIndex: 1,
+    isPublished: true,
+  };
+
+  const modC3 = {
+    id: "mod-c3-cloud-resilience",
+    courseId: course3.id,
+    title: "Module 1: Idempotent Ledgers & Distributed Concurrency",
+    description: "Build fault-tolerant payment APIs and transactional invariants in production.",
+    orderIndex: 1,
+    isPublished: true,
+  };
+
+  for (const m of [mod1, mod2, mod3, modC2, modC3]) {
     const exists = await db.select().from(schema.modules).where(eq(schema.modules.id, m.id));
     if (exists.length === 0) {
       await db.insert(schema.modules).values(m);
@@ -571,7 +589,75 @@ export async function runSeed() {
     isPublished: true,
   };
 
-  for (const l of [lesson1, lesson2, lesson3, lesson4, lesson5]) {
+  const lessonC2Concept = {
+    id: "les-c2-1",
+    moduleId: modC2.id,
+    courseId: course2.id,
+    title: "1.1 From Discrete Math Loops to Binary Search Invariants",
+    description: "Why integer overflow and empty-array boundaries trip up production search endpoints.",
+    lessonType: "reading",
+    youtubeVideoId: null,
+    durationMinutes: 15,
+    orderIndex: 1,
+    contentMarkdown: `## Loop Invariants in Engineering\n\nBinary Search cuts search latency from \`O(N)\` to \`O(log N)\`—finding a user across 1 billion sorted records in at most 30 iterations.\n\n### Always Check Three Edge Cases:\n1. Empty array \`[]\`\n2. Target strictly smaller than \`arr[0]\` or larger than \`arr[arr.length - 1]\`\n3. Safe midpoint: \`low + Math.floor((high - low) / 2)\``,
+    isPublished: true,
+  };
+
+  const lessonC2Lab = {
+    id: "les-c2-2",
+    moduleId: modC2.id,
+    courseId: course2.id,
+    title: "1.2 Coding Lab: Boundary-Safe Binary Search",
+    description: "Implement binarySearch(nums, target) returning index or -1 cleanly across empty & missing inputs.",
+    lessonType: "coding_lab",
+    durationMinutes: 25,
+    orderIndex: 2,
+    contentMarkdown: `## Binary Search Lab\n\nImplement \`binarySearch(nums, target)\` using O(log N) binary search.\n- Return the 0-based index if found.\n- Return \`-1\` for empty arrays or missing elements.`,
+    starterCode: `function binarySearch(nums, target) {\n  if (!Array.isArray(nums) || nums.length === 0) return -1;\n  let low = 0;\n  let high = nums.length - 1;\n  while (low <= high) {\n    const mid = low + Math.floor((high - low) / 2);\n    if (nums[mid] === target) return mid;\n    if (nums[mid] < target) low = mid + 1;\n    else high = mid - 1;\n  }\n  return -1;\n}`,
+    solutionCode: `function binarySearch(nums, target) {\n  if (!Array.isArray(nums) || nums.length === 0) return -1;\n  let low = 0;\n  let high = nums.length - 1;\n  while (low <= high) {\n    const mid = low + Math.floor((high - low) / 2);\n    if (nums[mid] === target) return mid;\n    if (nums[mid] < target) low = mid + 1;\n    else high = mid - 1;\n  }\n  return -1;\n}`,
+    testCases: [
+      { id: "tc-c2-1", name: "Find Middle/Upper Target", input: "binarySearch([2, 5, 8, 12, 19], 12)", expected: "3" },
+      { id: "tc-c2-2", name: "Edge Case: Empty Input", input: "binarySearch([], 7)", expected: "-1" },
+      { id: "tc-c2-3", name: "Edge Case: Missing Target", input: "binarySearch([1, 3, 5], 4)", expected: "-1" },
+    ],
+    isPublished: true,
+  };
+
+  const lessonC3Concept = {
+    id: "les-c3-1",
+    moduleId: modC3.id,
+    courseId: course3.id,
+    title: "1.1 Atomic Ledger Transfers & Replay Protection",
+    description: "Bridge university DBMS concurrency control with production fintech webhook ledgers.",
+    lessonType: "reading",
+    youtubeVideoId: null,
+    durationMinutes: 18,
+    orderIndex: 1,
+    contentMarkdown: `## Idempotency in Distributed Systems\n\nMobile financial webhooks (e.g., bKash/Nagad/Stripe) guarantee **at-least-once delivery**.\n\n- Persist every \`eventId\` in a UNIQUE-indexed table inside the same DB transaction.\n- Guard non-positive or insufficient balance debits before mutating accounts.`,
+    isPublished: true,
+  };
+
+  const lessonC3Lab = {
+    id: "les-c3-2",
+    moduleId: modC3.id,
+    courseId: course3.id,
+    title: "1.2 Coding Lab: Atomic Balance Guard",
+    description: "Write validateTransfer(balance, amount) rejecting overdrafts, negative amounts, and NaN.",
+    lessonType: "coding_lab",
+    durationMinutes: 20,
+    orderIndex: 2,
+    contentMarkdown: `## Atomic Balance Validation Lab\n\nImplement \`validateTransfer(balance, amount)\` so it returns \`"ok"\` only when both inputs are finite numbers, \`amount > 0\`, and \`balance >= amount\`; otherwise return \`"rejected"\`.`,
+    starterCode: `function validateTransfer(balance, amount) {\n  if (!Number.isFinite(balance) || !Number.isFinite(amount)) return "rejected";\n  if (amount <= 0 || balance < amount) return "rejected";\n  return "ok";\n}`,
+    solutionCode: `function validateTransfer(balance, amount) {\n  if (!Number.isFinite(balance) || !Number.isFinite(amount)) return "rejected";\n  if (amount <= 0 || balance < amount) return "rejected";\n  return "ok";\n}`,
+    testCases: [
+      { id: "tc-c3-1", name: "Valid Transfer", input: 'validateTransfer(500, 120)', expected: "ok" },
+      { id: "tc-c3-2", name: "Edge Case: Zero Amount Rejected", input: 'validateTransfer(500, 0)', expected: "rejected" },
+      { id: "tc-c3-3", name: "Edge Case: Overdraft Rejected", input: 'validateTransfer(100, 150)', expected: "rejected" },
+    ],
+    isPublished: true,
+  };
+
+  for (const l of [lesson1, lesson2, lesson3, lesson4, lesson5, lessonC2Concept, lessonC2Lab, lessonC3Concept, lessonC3Lab]) {
     const exists = await db.select().from(schema.lessons).where(eq(schema.lessons.id, l.id));
     if (exists.length === 0) {
       await db.insert(schema.lessons).values(l);
@@ -742,7 +828,31 @@ export async function runSeed() {
     requirements: ["Verify webhook signatures with timing-safe comparison", "Store idempotency keys with TTL"],
   };
 
-  for (const ms of [m1, m2, m3, mBkash1, mBkash2]) {
+  const mTraffic1 = {
+    id: "ms-traffic-1",
+    projectId: proj4.id,
+    title: "Milestone 1: Weighted Dhaka Road Graph Model",
+    description: "Represent Mohakhali, Farmgate, and Mirpur intersections as an adjacency graph with peak-hour latency weights.",
+    orderIndex: 1,
+    requirements: [
+      "Model nodes and directed weighted edges in JSON or PostgreSQL",
+      "Include unit check verifying zero-weight / disconnected node handling",
+    ],
+  };
+
+  const mTraffic2 = {
+    id: "ms-traffic-2",
+    projectId: proj4.id,
+    title: "Milestone 2: Dijkstra & A* Shortest-Path API Endpoint",
+    description: "Compute shortest travel time route and congested bottleneck warnings across transit hops.",
+    orderIndex: 2,
+    requirements: [
+      "Return deterministic route array + estimated minutes",
+      "Pass performance benchmark across 500+ synthetic intersections",
+    ],
+  };
+
+  for (const ms of [m1, m2, m3, mBkash1, mBkash2, mTraffic1, mTraffic2]) {
     const exists = await db.select().from(schema.projectMilestones).where(eq(schema.projectMilestones.id, ms.id));
     if (exists.length === 0) {
       await db.insert(schema.projectMilestones).values(ms);

@@ -757,18 +757,31 @@ export async function computeStudentJourneySnapshot(userId: string) {
   const goalCompletionPercent =
     goals.length > 0
       ? (goals.filter((g) => g.status === "completed").length / goals.length) * 100
-      : 30;
+      : 0;
 
   const verifiedSkillsCount = userSkills.filter(
     (s) => s.verificationStatus && s.verificationStatus !== "self_assessed"
   ).length;
-  const evidenceScore = Math.min(100, verifiedSkillsCount * 22 + milestoneRows.filter((m) => m.status === "approved").length * 18);
-  const diagPercent = profile?.diagnosticScore ?? 65;
-
-  const readinessScore = Math.min(
+  const evidenceScore = Math.min(
     100,
-    Math.round(avgSkillPercent * 0.5 + goalCompletionPercent * 0.25 + evidenceScore * 0.15 + diagPercent * 0.1)
+    verifiedSkillsCount * 22 + milestoneRows.filter((m) => m.status === "approved").length * 18
   );
+  const diagPercent = profile?.diagnosticScore ?? 0;
+
+  const isColdStartUser =
+    !profile?.onboardingCompleted &&
+    userSkills.length === 0 &&
+    goals.length === 0 &&
+    userEnrollments.length === 0;
+
+  const rawReadiness = isColdStartUser
+    ? 0
+    : Math.round(
+        avgSkillPercent * 0.5 + goalCompletionPercent * 0.25 + evidenceScore * 0.15 + diagPercent * 0.1
+      );
+  const readinessScore = Number.isFinite(rawReadiness)
+    ? Math.min(100, Math.max(0, rawReadiness))
+    : 0;
 
   // Deterministic "Next Best Step"
   const activeCourse =

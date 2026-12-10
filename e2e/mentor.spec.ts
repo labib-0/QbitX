@@ -132,6 +132,10 @@ test.describe("Mentor End-to-End Browser Journey", () => {
     await page.goto("/mentor/analytics");
     await page.waitForLoadState("domcontentloaded");
     await expect(page.locator("text=Live Cohort Analytics").first()).toBeVisible({ timeout: 10000 });
+
+    await page.goto("/mentor/settings");
+    await page.waitForLoadState("domcontentloaded");
+    await expect(page.locator("text=Platform, Billing & Account Settings").first()).toBeVisible({ timeout: 10000 });
   });
 
   test("5. Mentor Registration Flow Loads & Validates Multi-Step Onboarding", async ({ page, context }) => {

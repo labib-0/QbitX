@@ -1,0 +1,37 @@
+name: Post-Deploy Vercel Smoke & Live E2E Audit
+
+on:
+  deployment_status:
+
+jobs:
+  post-deploy-audit:
+    name: Smoke & Live Playwright Audit
+    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.target_url != ''
+    runs-on: ubuntu-latest
+
+    env:
+      BASE_URL: ${{ github.event.deployment_status.target_url }}
+      LIVE_AUDIT: "true"
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+
+    steps:
+      - name: Checkout deployed commit
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run post-deploy HTTP smoke suite
+        run: npm run smoke-test
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run live Vercel interactive audit
+        run: npx playwright test e2e/live-vercel-audit.spec.ts --project="Desktop Chrome"

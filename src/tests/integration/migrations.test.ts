@@ -16,18 +16,22 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
   });
 
   describe("Drizzle Journal & Migration Metadata Verification", () => {
-    it("ensures _journal.json registers all migration files up to 0003", () => {
+    it("ensures _journal.json registers all migration files up to 0007", () => {
       const journalPath = path.join(process.cwd(), "src/server/db/migrations/meta/_journal.json");
       expect(fs.existsSync(journalPath)).toBe(true);
 
       const journal = JSON.parse(fs.readFileSync(journalPath, "utf-8"));
-      expect(journal.entries.length).toBeGreaterThanOrEqual(4);
+      expect(journal.entries.length).toBeGreaterThanOrEqual(8);
 
-      const tags = journal.entries.map((e: any) => e.tag);
+      const tags = journal.entries.map((e: { tag: string }) => e.tag);
       expect(tags).toContain("0000_unique_solo");
       expect(tags).toContain("0001_sour_tenebrous");
       expect(tags).toContain("0002_panoramic_clint_barton");
       expect(tags).toContain("0003_workspace_persistence");
+      expect(tags).toContain("0004_phase2_platform_persistence");
+      expect(tags).toContain("0005_phase3_community_career_uploads");
+      expect(tags).toContain("0006_billing_and_entitlements");
+      expect(tags).toContain("0007_public_catalog_and_cron");
 
       // Verify corresponding SQL and snapshot files exist on disk
       for (const entry of journal.entries) {
@@ -46,11 +50,11 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
       const migrationsFolder = path.join(process.cwd(), "src/server/db/migrations");
       await migrate(db, { migrationsFolder });
 
-      // Verify __drizzle_migrations table has all 4 migrations recorded
+      // Verify __drizzle_migrations table has all 8 migrations recorded
       const migHistory = await client.query<{ id: number; hash: string; created_at: string }>(
         "SELECT * FROM drizzle.__drizzle_migrations ORDER BY id ASC;"
       );
-      expect(migHistory.rows.length).toBe(4);
+      expect(migHistory.rows.length).toBe(8);
 
       // Verify all tables exist
       const tableCheck = await client.query<{ table_name: string }>(
@@ -66,6 +70,38 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
       expect(tables).toContain("workspace_bookmarks");
       expect(tables).toContain("workspace_discussions");
       expect(tables).toContain("workspace_discussion_replies");
+      expect(tables).toContain("organizations");
+      expect(tables).toContain("moderation_reports");
+      expect(tables).toContain("feature_flags");
+      expect(tables).toContain("direct_messages");
+      expect(tables).toContain("office_hour_sessions");
+      expect(tables).toContain("certificates");
+      expect(tables).toContain("announcements");
+      expect(tables).toContain("capstone_teams");
+      expect(tables).toContain("support_tickets");
+      expect(tables).toContain("career_goals");
+      expect(tables).toContain("skill_assessments");
+      expect(tables).toContain("internship_applications");
+      expect(tables).toContain("github_connections");
+      expect(tables).toContain("student_interventions");
+      expect(tables).toContain("automation_rules");
+      expect(tables).toContain("automation_jobs");
+      expect(tables).toContain("automation_logs");
+      expect(tables).toContain("learning_events");
+      expect(tables).toContain("guilds");
+      expect(tables).toContain("guild_members");
+      expect(tables).toContain("guild_posts");
+      expect(tables).toContain("guild_replies");
+      expect(tables).toContain("family_checkins");
+      expect(tables).toContain("code_submissions");
+      expect(tables).toContain("mock_interviews");
+      expect(tables).toContain("resume_profiles");
+      expect(tables).toContain("uploaded_assets");
+      expect(tables).toContain("subscription_plans");
+      expect(tables).toContain("user_subscriptions");
+      expect(tables).toContain("billing_invoices");
+      expect(tables).toContain("billing_events");
+      expect(tables).toContain("cron_runs");
     });
   });
 

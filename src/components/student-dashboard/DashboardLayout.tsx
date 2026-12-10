@@ -172,7 +172,7 @@ export function StudentDashboardLayout() {
       <div className="fixed bottom-6 right-6 z-40">
         <button
           onClick={() => setShowFloatingAI(!showFloatingAI)}
-          className="flex items-center gap-2.5 px-4.5 py-3 rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-600 text-white font-extrabold text-xs shadow-2xl shadow-sky-500/30 hover:scale-105 active:scale-95 transition-all animate-bounce hover:animate-none group font-heading"
+          className="flex items-center gap-2.5 px-4.5 py-3 rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-600 text-white font-extrabold text-xs shadow-2xl shadow-sky-500/30 hover:scale-105 active:scale-95 transition-all group font-heading"
           title="Open AI Mentor Support"
           aria-label="Open AI Mentor Support"
         >

@@ -178,7 +178,7 @@ export class LocalStorageProvider implements StorageProvider {
     body: Buffer;
   }): Promise<StoredFileResult> {
     const safeFile = path.basename(params.fileName);
-    let publicUrl = `/uploads/${safeFile}`;
+    const publicUrl = `/api/uploads?file=${encodeURIComponent(safeFile)}`;
 
     try {
       await fs.mkdir(
@@ -192,7 +192,6 @@ export class LocalStorageProvider implements StorageProvider {
     } catch {
       await fs.mkdir(TMP_UPLOAD_PREFIX, { recursive: true });
       await fs.writeFile(`${TMP_UPLOAD_PREFIX}/${safeFile}`, params.body);
-      publicUrl = `/api/uploads?file=${encodeURIComponent(safeFile)}`;
     }
 
     return {

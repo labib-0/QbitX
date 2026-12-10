@@ -9,24 +9,29 @@ import {
 
 const faqs = [
   {
-    question: "Is QbitX suitable for absolute beginners?",
-    answer: "Yes! Our Fresher Track is designed specifically for those with zero coding experience. The AI mentor will guide you step-by-step through fundamental concepts before moving you onto complex projects.",
+    question: "How does QbitX connect university CS courses with industry readiness?",
+    answer:
+      "During the onboarding diagnostic, you select completed CS subjects such as Data Structures, DBMS, Operating Systems, and Software Engineering. QbitX maps them directly to your target industry blueprint, calculates a baseline Readiness %, and highlights exact skill gaps with 1-click links to courses and capstones.",
   },
   {
-    question: "How is this different from traditional online courses?",
-    answer: "Traditional courses focus on passive video consumption. QbitX focuses on active, project-based learning. You spend your time writing code, solving real problems, and getting personalized, contextual feedback from our AI mentor.",
+    question: "How is the AI Tutor different from copying code from a chatbot?",
+    answer:
+      "Your workspace AI Tutor sees your active lesson, sandbox code snippet, failing test output, and target role. In Socratic Debug mode it pinpoints the failing assumption and asks a targeted guiding question instead of handing out the answer.",
   },
   {
-    question: "Can I use the projects in my portfolio?",
-    answer: "Absolutely. In fact, we encourage it. Every project you build on QbitX is yours. Our platform even helps you automatically generate a stunning portfolio website to showcase your work to employers.",
+    question: "How do project milestones, squads, and mentor matching work together?",
+    answer:
+      "Projects break down into verifiable milestone checklists with GitHub PR links. You can collaborate in 2–5 person engineering squads with sprint Kanban boards and peer reviews, then book office hours with matched mentors whose expertise aligns with your skill gaps.",
   },
   {
-    question: "How does the AI Mentor work?",
-    answer: "The AI Mentor integrates directly into your coding environment. When you get stuck, it analyzes your specific code context and provides hints, explanations, and guidance rather than just giving you the answer. It simulates a real senior engineer pairing with you.",
+    question: "What can I share with recruiters after completing coursework and projects?",
+    answer:
+      "Mentor-approved capstones automatically populate your public /portfolio/[username] showcase with milestone proof drawers, verified skill badges (Quiz-Verified, Project-Verified, Mentor-Endorsed), cryptographically checkable /verify-certificate links, and a downloadable LaTeX (.tex) resume.",
   },
   {
-    question: "Do you offer team or university plans?",
-    answer: "Yes! We are currently rolling out custom plans for universities and coding bootcamps. This includes admin dashboards, analytics, and custom learning tracks. Contact us for more details.",
+    question: "Can universities, bootcamps, or partner guilds adopt QbitX?",
+    answer:
+      "Yes! Our Institution plan includes cohort governance, multi-mentor oversight queues, course authoring studios, PASS early-warning student interventions, and Docker/VPS or Vercel self-hosting options.",
   },
 ]
 
@@ -37,7 +42,7 @@ export function FaqSection() {
         <div className="text-center space-y-4 mb-16">
           <h2 className="text-3xl md:text-4xl font-bold tracking-tight">Frequently Asked Questions</h2>
           <p className="text-muted-foreground text-lg">
-            Everything you need to know about the product and billing.
+            How the diagnostic roadmap, Socratic AI tutor, capstone reviews, and verified credentials work.
           </p>
         </div>
 

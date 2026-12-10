@@ -1,33 +1,44 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { Bot, Code, Map, Users, Briefcase } from "lucide-react"
+import { Bot, FolderGit2, GraduationCap, Users, Briefcase, ShieldCheck } from "lucide-react"
 
 const features = [
   {
-    title: "1:1 Mentorship",
-    description: "A team of skilled mentors will be by your side. If necessary, they will sit with you separately on Google Meet to plan, solve problems, and guide you towards your goal.",
-    icon: Users,
+    title: "CS-to-Industry Skill Bridge",
+    description:
+      "Connect academic prerequisites like Data Structures, DBMS, and Operating Systems directly to real production skills and role-readiness scores.",
+    icon: GraduationCap,
   },
   {
-    title: "Live Support Sessions",
-    description: "Ask questions directly in live classes on our system every day, share your screen and show problems. Get solutions. If you don't understand something, have it explained a thousand times.",
+    title: "Context-Aware AI Tutor",
+    description:
+      "Switch cleanly between Explain, Socratic Debug, Code Review, and Career Coach modes with your active lesson, code snippet, and failing tests attached.",
     icon: Bot,
   },
   {
-    title: "Problem Solvers Club",
-    description: "For those who want to excel in competitive programming and top tier contests. Intensive guidelines will increase efficiency.",
-    icon: Code,
+    title: "Milestone-Driven Capstones",
+    description:
+      "Build real architectures step-by-step with checklist deliverables, GitHub PR links, and human mentor rubric approvals that automatically verify your skills.",
+    icon: FolderGit2,
   },
   {
-    title: "Guided Environment",
-    description: "Learn with us through structured modules, videos, conceptual sessions, and assignments in the best environment in the country.",
-    icon: Map,
+    title: "Collaborative Engineering Squads",
+    description:
+      "Form or join 2–5 person capstone squads, manage shared sprint Kanban tasks, link pull requests, and give structured peer code reviews.",
+    icon: Users,
   },
   {
-    title: "24/7 Community Support",
-    description: "24 hours a day, 7 days a week, wherever you have a problem, you will easily find a solution. In our dedicated community group and custom helpdesk platform.",
+    title: "Intelligent Mentor Matching",
+    description:
+      "Ranks approved faculty and senior engineers by overlap with your target career role, skill gaps, project stack, and upcoming office-hour availability.",
     icon: Briefcase,
+  },
+  {
+    title: "Verified Portfolio & LaTeX CV",
+    description:
+      "Automatically promote approved projects and endorsed skills to your shareable public portfolio, verifiable certificate registry, and `.tex` resume export.",
+    icon: ShieldCheck,
   },
 ]
 
@@ -51,9 +62,11 @@ export function FeaturesSection() {
     <section id="features" className="py-24 bg-muted/30">
       <div className="container mx-auto px-4 md:px-6 lg:px-8">
         <div className="text-center space-y-4 mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-primary">Core Features</h2>
+          <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-primary">
+            Everything Connected in One Ecosystem
+          </h2>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            Unlimited help and guidelines. Join this platform to solve problems together.
+            Built so every quiz, coding lab, squad sprint, and mentor review directly compounds your career readiness.
           </p>
         </div>
 

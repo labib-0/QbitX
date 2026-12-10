@@ -9,30 +9,30 @@ function AnimatedCounter({ value, suffix = "" }: { value: number; suffix?: strin
   const [count, setCount] = useState(0);
 
   useEffect(() => {
-    if (inView) {
-      const duration = 2000;
-      const steps = 60;
-      const stepTime = duration / steps;
-      const stepValue = value / steps;
+    if (!inView) return;
+    const duration = 900;
+    const steps = 30;
+    const stepTime = duration / steps;
+    const stepValue = value / steps;
 
-      let current = 0;
-      const timer = setInterval(() => {
-        current += stepValue;
-        if (current >= value) {
-          setCount(value);
-          clearInterval(timer);
-        } else {
-          setCount(Math.floor(current));
-        }
-      }, stepTime);
+    let current = 0;
+    const timer = setInterval(() => {
+      current += stepValue;
+      if (current >= value) {
+        setCount(value);
+        clearInterval(timer);
+      } else {
+        setCount(Math.floor(current));
+      }
+    }, stepTime);
 
-      return () => clearInterval(timer);
-    }
+    return () => clearInterval(timer);
   }, [inView, value]);
 
   return (
     <span ref={ref} className="tabular-nums">
-      {count}{suffix}
+      {count}
+      {suffix}
     </span>
   );
 }
@@ -40,21 +40,21 @@ function AnimatedCounter({ value, suffix = "" }: { value: number; suffix?: strin
 const stats = [
   {
     id: 1,
-    value: 50,
-    suffix: "+",
-    label: "Hands-on Engineering Lessons",
+    value: 5,
+    suffix: "",
+    label: "Industry Career Blueprints with CS Bridges",
   },
   {
     id: 2,
-    value: 20,
-    suffix: "+",
-    label: "Full-Stack Capstone Projects",
+    value: 4,
+    suffix: "",
+    label: "Context-Aware AI Tutor Pedagogical Modes",
   },
   {
     id: 3,
-    value: 100,
-    suffix: "%",
-    label: "Automated Code Review Feedback",
+    value: 6,
+    suffix: "",
+    label: "Guided Capstone Sprints with Mentor Review",
   },
 ];
 
@@ -67,7 +67,7 @@ export function StatisticsSection() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12 text-center">
           {stats.map((stat, idx) => (
             <motion.div
-              key={idx}
+              key={stat.id}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
@@ -77,7 +77,7 @@ export function StatisticsSection() {
               <div className="text-4xl md:text-5xl font-extrabold tracking-tight font-heading">
                 <AnimatedCounter value={stat.value} suffix={stat.suffix} />
               </div>
-              <p className="text-sm font-medium text-primary-foreground/80">{stat.label}</p>
+              <p className="text-sm font-medium text-primary-foreground/85">{stat.label}</p>
             </motion.div>
           ))}
         </div>

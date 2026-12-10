@@ -3,7 +3,7 @@ import { getServerSession, requireRole, requireAdmin } from "@/server/auth/sessi
 import { db, schema } from "@/server/db";
 import { eq, or, and, asc, desc } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 const updateProjectSchema = z.object({
   title: z.string().min(3).max(150).optional(),
@@ -61,7 +61,20 @@ export async function GET(
 
     // 3. If authenticated, fetch user's enrollment, submissions, and reviews
     let enrollment = null;
-    const submissions: any[] = [];
+    const submissions: Array<
+      typeof schema.projectSubmissions.$inferSelect & {
+        reviews: Array<{
+          id: string;
+          reviewerId: string;
+          score: number;
+          feedbackMarkdown: string;
+          criteriaScores: Record<string, number> | null;
+          status: string;
+          reviewedAt: Date;
+          reviewerName: string | null;
+        }>;
+      }
+    > = [];
 
     if (sessionContext?.user?.id) {
       const enrollments = await db
@@ -120,8 +133,8 @@ export async function GET(
         submissions,
       },
     });
-  } catch (error: any) {
-    return internalErrorResponse(error, "/api/projects/[id]");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/projects/[id] GET");
   }
 }
 
@@ -149,17 +162,8 @@ export async function PATCH(
     }
 
     return NextResponse.json({ success: true, data: updated });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ success: false, error: "Validation failed", details: error.errors }, { status: 400 });
-    }
-    return internalErrorResponse(error, "/api/projects/[id]");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/projects/[id] PATCH");
   }
 }
 
@@ -181,13 +185,7 @@ export async function DELETE(
     }
 
     return NextResponse.json({ success: true, message: "Project deleted successfully" });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    return internalErrorResponse(error, "/api/projects/[id]");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/projects/[id] DELETE");
   }
 }

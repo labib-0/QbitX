@@ -1,25 +1,11 @@
-// POST /api/automation/events -> Publish platform events to EventBus
-
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/server/auth/session";
 import { EventBus } from "@/services/automation/EventBus";
-import { internalErrorResponse } from "@/server/http/api-error";
-
-function authorizationErrorResponse(error: any) {
-  if (error?.name === "UnauthorizedError") {
-    return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-  }
-  if (error?.name === "ForbiddenError") {
-    return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-  }
-  return null;
-}
+import { dispatchAutomationEvent } from "@/services/automation/AutomationPersistence";
+import { handleApiError } from "@/server/http/api-error";
 
 export async function POST(request: NextRequest) {
   try {
-    // Automation events can trigger workflows, notifications, and audit trails.
-    // Only verified administrators may publish them, and the actor is taken
-    // from the session — never from the request body.
     const context = await requireRole(["admin", "super_admin"]);
 
     const body = await request.json();
@@ -32,20 +18,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const eventPayload = await EventBus.publish({
-      eventType,
-      actorId: context.user.id,
-      actorRole: context.user.role,
-      targetId,
-      targetType,
-      data,
-    });
+    const [eventPayload, jobs] = await Promise.all([
+      EventBus.publish({
+        eventType,
+        actorId: context.user.id,
+        actorRole: context.user.role,
+        targetId,
+        targetType,
+        data,
+      }),
+      dispatchAutomationEvent({
+        eventType,
+        actorId: context.user.id,
+        targetUserId: data?.targetUserId || context.user.id,
+        targetType,
+        targetId,
+        payload: data,
+      }),
+    ]);
 
-    return NextResponse.json({ success: true, data: eventPayload });
-  } catch (error: any) {
-    const authResponse = authorizationErrorResponse(error);
-    if (authResponse) return authResponse;
-
-    return internalErrorResponse(error, "/api/automation/events");
+    return NextResponse.json({ success: true, data: eventPayload, jobs });
+  } catch (error) {
+    return handleApiError(error, "/api/automation/events");
   }
 }

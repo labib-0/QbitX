@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
-import { eq, or, and } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { internalErrorResponse } from "@/server/http/api-error";
+import { applyRateLimit } from "@/server/http/rate-limit";
 
 function escapeLatex(str: string): string {
   if (!str) return "";
@@ -21,6 +22,13 @@ function escapeLatex(str: string): string {
 
 export async function GET(request: NextRequest) {
   try {
+    const limited = applyRateLimit(request, {
+      keyPrefix: "portfolio:latex",
+      maxRequests: 30,
+      windowMs: 60_000,
+    });
+    if (limited) return limited;
+
     const { searchParams } = new URL(request.url);
     const requestedUserId = searchParams.get("userId");
     const session = await getServerSession();
@@ -93,30 +101,85 @@ export async function GET(request: NextRequest) {
         )
       );
 
+    // 3b. Fetch imported GitHub/showcase portfolio items, issued certificates, verified skills, & custom resume profile
+    const [importedPortfolioItems, issuedCerts, verifiedSkills, savedResumes] = await Promise.all([
+      db.select().from(schema.portfolioItems).where(eq(schema.portfolioItems.userId, user.id)),
+      db
+        .select()
+        .from(schema.certificates)
+        .where(and(eq(schema.certificates.studentId, user.id), eq(schema.certificates.status, "issued"))),
+      db.select().from(schema.skillAssessments).where(eq(schema.skillAssessments.userId, user.id)),
+      db.select().from(schema.resumeProfiles).where(eq(schema.resumeProfiles.userId, user.id)).limit(1),
+    ]);
+
+    const savedResume = savedResumes[0];
+
     // 4. Generate LaTeX document
     const studentName = escapeLatex(user.name);
     const studentEmail = escapeLatex(user.email);
     const university = escapeLatex(profile.university || "University");
     const graduationYear = profile.graduationYear || new Date().getFullYear();
-    const bio = escapeLatex(profile.bio || "Passionate software engineer building resilient web and distributed systems.");
-    const skillsList = Array.isArray(profile.skills)
-      ? profile.skills.map((s: string) => escapeLatex(s)).join(", ")
-      : "TypeScript, React, Next.js, Node.js, SQL";
+    const bio = escapeLatex(
+      savedResume?.summary ||
+        profile.bio ||
+        "Passionate software engineer building resilient web and distributed systems."
+    );
+    const customExp = (savedResume?.experienceJson ?? [])
+      .map(
+        (exp: { role: string; company?: string; period: string; highlights: string }) =>
+          `\\textbf{${escapeLatex(exp.role)}} --- ${escapeLatex(exp.company || "")} \\hfill {\\small ${escapeLatex(exp.period)}}\\\\
+${escapeLatex(exp.highlights)}\\\\
+\\vspace{1.5mm}`
+      )
+      .join("\n");
+    const customEdu = (savedResume?.educationJson ?? [])
+      .map(
+        (edu: { institution: string; degree: string; period: string; gpa?: string }) =>
+          `\\textbf{${escapeLatex(edu.institution)}} \\hfill {\\small ${escapeLatex(edu.period)}}\\\\
+{\\textit{${escapeLatex(edu.degree)}}}${edu.gpa ? ` --- GPA: ${escapeLatex(edu.gpa)}` : ""}\\\\`
+      )
+      .join("\n");
+    const mergedSkills = Array.from(
+      new Set([
+        ...(Array.isArray(profile.skills) ? profile.skills : ["TypeScript", "React", "Next.js", "Node.js", "SQL"]),
+        ...verifiedSkills.map(
+          (s: typeof schema.skillAssessments.$inferSelect) => `${s.skillName} (${s.score}%)`
+        ),
+      ])
+    );
+    const skillsList = mergedSkills.map((s: string) => escapeLatex(s)).join(", ");
+
+    const allProjectsForCv = [
+      ...completedProjects,
+      ...importedPortfolioItems.map((p: typeof schema.portfolioItems.$inferSelect) => ({
+        title: p.title,
+        description: p.description || "GitHub verified open-source project.",
+        technologies: p.techStack || [],
+        githubUrl: p.githubUrl,
+      })),
+    ];
 
     let projectsSection = "";
-    if (completedProjects.length > 0) {
-      projectsSection = completedProjects
-        .map((p: any) => {
-          const pTitle = escapeLatex(p.title);
-          const pDesc = escapeLatex(p.description);
-          const pTech = Array.isArray(p.technologies)
-            ? p.technologies.map((t: string) => escapeLatex(t)).join(", ")
-            : "";
-          const link = p.githubUrl ? `\\quad {\\small \\url{${p.githubUrl}}}` : "";
-          return `\\textbf{${pTitle}} \\hfill {\\small ${pTech}}${link}\\\\
+    if (allProjectsForCv.length > 0) {
+      projectsSection = allProjectsForCv
+        .map(
+          (p: {
+            title: string;
+            description: string | null;
+            technologies: string[] | null;
+            githubUrl: string | null;
+          }) => {
+            const pTitle = escapeLatex(p.title);
+            const pDesc = escapeLatex(p.description || "");
+            const pTech = Array.isArray(p.technologies)
+              ? p.technologies.map((t: string) => escapeLatex(t)).join(", ")
+              : "";
+            const link = p.githubUrl ? `\\quad {\\small \\url{${p.githubUrl}}}` : "";
+            return `\\textbf{${pTitle}} \\hfill {\\small ${pTech}}${link}\\\\
 ${pDesc}\\\\
 \\vspace{1.5mm}`;
-        })
+          }
+        )
         .join("\n");
     } else {
       projectsSection = `\\textbf{Capstone Project: AI Code Reviewer} \\hfill {\\small Next.js, TypeScript, PostgreSQL}\\\\
@@ -124,14 +187,19 @@ Designed relational schema architecture and AI-assisted code evaluation pipeline
 \\vspace{1.5mm}`;
     }
 
-    let coursesSection = "";
-    if (completedCourses.length > 0) {
-      coursesSection = completedCourses
-        .map((c: any) => `\\item \\textbf{${escapeLatex(c.title)}} (${escapeLatex(c.category || "General")}) - QbitX Verified Certificate`)
-        .join("\n");
-    } else {
-      coursesSection = "\\item \\textbf{Introduction to Computer Science} - QbitX Verified Curriculum";
-    }
+    const certItems = issuedCerts.map(
+      (c: typeof schema.certificates.$inferSelect) =>
+        `\\item \\textbf{${escapeLatex(c.title)}} (${escapeLatex(c.grade)}) --- Credential ID: \\texttt{${escapeLatex(c.verificationCode)}}`
+    );
+    const courseItems = completedCourses.map(
+      (c: { title: string; category: string | null }) =>
+        `\\item \\textbf{${escapeLatex(c.title)}} (${escapeLatex(c.category || "General")}) - QbitX Verified Curriculum`
+    );
+
+    const coursesSection =
+      certItems.length > 0 || courseItems.length > 0
+        ? [...certItems, ...courseItems].join("\n")
+        : "\\item \\textbf{Introduction to Computer Science} - QbitX Verified Curriculum";
 
     const latexSource = `%----------------------------------------------------------------------------------------
 %	QbitX Verified Student Curriculum Vitae
@@ -171,9 +239,23 @@ ${bio}
 %	EDUCATION
 %----------------------------------------------------------------------------------------
 \\section{Education}
-\\textbf{${university}} \\hfill Expected: ${graduationYear}\\\\
-{\\textit{B.S. in Computer Science / Software Engineering}}\\\\
+${
+  customEdu ||
+  `\\textbf{${university}} \\hfill Expected: ${graduationYear}\\\\
+{\\textit{B.S. in Computer Science / Software Engineering}}\\\\`
+}
 \\vspace{-2mm}
+
+${
+  customExp
+    ? `%----------------------------------------------------------------------------------------
+%	EXPERIENCE
+%----------------------------------------------------------------------------------------
+\\section{Experience}
+${customExp}
+`
+    : ""
+}
 
 %----------------------------------------------------------------------------------------
 %	TECHNICAL SKILLS
@@ -211,7 +293,7 @@ ${coursesSection}
         "Content-Disposition": `attachment; filename="cv_${user.name.toLowerCase().replace(/[^a-z0-9]/g, "_")}.tex"`,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return internalErrorResponse(error, "/api/portfolio/cv/latex");
   }
 }

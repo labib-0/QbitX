@@ -41,7 +41,13 @@ const DEMO_EMAILS = new Set([
   "student@qbitx.com",
   "sarah.chen@qbitx.com",
   "jeifer.gomes@qbitx.com",
+  "jeifer@ndub.edu.bd",
 ]);
+
+export function isDemoAccountEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return DEMO_EMAILS.has(email.trim().toLowerCase());
+}
 
 const ACCEPTED_DEMO_PASSWORDS = new Set([
   "password123",

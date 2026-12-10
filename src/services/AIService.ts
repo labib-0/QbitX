@@ -5,7 +5,7 @@
 
 import { AIMessagePayload, AIContext } from "./ai/IAIProvider";
 
-export interface AIMessage extends AIMessagePayload {}
+export type AIMessage = AIMessagePayload;
 
 export class AIService {
   static getSuggestedPrompts(): string[] {
@@ -60,17 +60,18 @@ export class AIService {
         text: content,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errMessage = error instanceof Error ? error.message : String(error);
       console.warn("AIService.sendMessage server error, utilizing pedagogical fallback:", error);
       try {
         const { DemoAIProvider } = await import("./ai/DemoAIProvider");
         const fallbackProvider = new DemoAIProvider();
         return await fallbackProvider.sendMessage(userPrompt, context, onThinkingStage, onChunk);
-      } catch (fallbackErr) {
+      } catch {
         return {
           id: `ai-${Date.now()}`,
           sender: "ai",
-          text: `⚠️ **Unable to complete AI request:**\n\n${error.message || "Please check your network connection and server logs."}`,
+          text: `⚠️ **Unable to complete AI request:**\n\n${errMessage || "Please check your network connection and server logs."}`,
           timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         };
       }

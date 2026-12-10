@@ -47,8 +47,11 @@ export class JobScheduler {
   /**
    * Run all pending scheduled cron jobs manually or via external webhook
    */
-  static async runScheduledJobs(): Promise<{ executedCount: number; results: any[] }> {
-    const results: any[] = [];
+  static async runScheduledJobs(): Promise<{
+    executedCount: number;
+    results: Array<{ job: string; data: unknown }>;
+  }> {
+    const results: Array<{ job: string; data: unknown }> = [];
 
     for (const job of jobsStore) {
       job.status = "running";
@@ -77,7 +80,7 @@ export class JobScheduler {
           retryCount: 0,
           details: `Executed scheduled cron job "${job.name}".`,
         });
-      } catch (error) {
+      } catch {
         job.status = "failed";
       }
     }

@@ -3,7 +3,7 @@ import { requireAdmin } from "@/server/auth/session";
 import { DocsSettingsService } from "@/services/docs/DocsSettingsService";
 import { getDb, schema } from "@/server/db";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 const updateDocsSettingsSchema = z.object({
   isPublic: z.boolean().optional(),
@@ -37,19 +37,13 @@ const updateDocsSettingsSchema = z.object({
     .optional(),
 });
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     await requireAdmin();
     const settings = DocsSettingsService.getSettings();
     return NextResponse.json({ success: true, data: settings });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    return internalErrorResponse(error, "/api/admin/docs/settings");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/admin/docs/settings");
   }
 }
 
@@ -59,7 +53,13 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const validated = updateDocsSettingsSchema.parse(body);
 
-    const updated = DocsSettingsService.updateSettings(validated as any);
+    const existing = DocsSettingsService.getSettings();
+    const updated = DocsSettingsService.updateSettings({
+      ...validated,
+      schedule: validated.schedule
+        ? { ...existing.schedule, ...validated.schedule }
+        : undefined,
+    });
 
     // Record audit log
     try {
@@ -84,16 +84,7 @@ export async function PATCH(request: NextRequest) {
       data: updated,
       message: "Documentation and pitch deck publishing controls updated successfully.",
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ success: false, error: error.errors[0]?.message }, { status: 400 });
-    }
-    return internalErrorResponse(error, "/api/admin/docs/settings");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/admin/docs/settings");
   }
 }

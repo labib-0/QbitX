@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession, requireUser } from "@/server/auth/session";
+import { requireUser } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
-import { eq, and, ilike, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 const mentorProfileSchema = z.object({
   headline: z.string().min(5, "Headline must be at least 5 characters").max(120),
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     if (search) {
       const searchLower = search.toLowerCase();
       filteredMentors = filteredMentors.filter(
-        (m: any) =>
+        (m: { name: string; headline: string | null; company: string | null; expertise: string[] | null }) =>
           m.name.toLowerCase().includes(searchLower) ||
           m.headline?.toLowerCase().includes(searchLower) ||
           m.company?.toLowerCase().includes(searchLower) ||
@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
     if (expertiseFilter) {
       const expLower = expertiseFilter.toLowerCase();
       filteredMentors = filteredMentors.filter(
-        (m: any) =>
+        (m: { expertise: string[] | null }) =>
           Array.isArray(m.expertise) &&
           m.expertise.some((e: string) => e.toLowerCase() === expLower)
       );
@@ -70,8 +70,8 @@ export async function GET(request: NextRequest) {
       data: filteredMentors,
       total: filteredMentors.length,
     });
-  } catch (error: any) {
-    return internalErrorResponse(error, "/api/mentors");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/mentors");
   }
 }
 
@@ -131,19 +131,7 @@ export async function POST(request: NextRequest) {
         : "Mentor application submitted. Pending administrative approval.",
       data: resultProfile,
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: error.errors[0]?.message || "Validation failed", details: error.errors },
-        { status: 400 }
-      );
-    }
-    return internalErrorResponse(error, "/api/mentors");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/mentors POST");
   }
 }

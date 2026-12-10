@@ -1,5 +1,4 @@
 import { db, schema } from "@/server/db";
-import { eq, desc } from "drizzle-orm";
 
 export function isAIConfigured(): boolean {
   return !!(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY);
@@ -51,14 +50,19 @@ async function discoverGeminiModels(): Promise<string[]> {
       return [];
     }
 
-    const payload: any = await response.json();
+    const payload = (await response.json()) as {
+      models?: Array<{
+        name?: string;
+        supportedGenerationMethods?: string[];
+      }>;
+    };
     const models: string[] = (payload.models || [])
       .filter(
-        (model: any) =>
+        (model) =>
           Array.isArray(model.supportedGenerationMethods) &&
           model.supportedGenerationMethods.includes("generateContent")
       )
-      .map((model: any) => String(model.name || "").replace(/^models\//, ""))
+      .map((model) => String(model.name || "").replace(/^models\//, ""))
       .filter(
         (name: string) =>
           Boolean(name) && !/(tts|image|audio|live|robotics|embedding|aqa|learnlm)/i.test(name)
@@ -89,9 +93,10 @@ export async function getGeminiModelCandidates(): Promise<string[]> {
   );
 }
 
-function isModelUnavailableError(error: any): boolean {
+function isModelUnavailableError(error: unknown): boolean {
   if (getProviderStatus(error) === 404) return true;
-  const message = String(error?.message || error || "");
+  const errObj = error as { message?: string } | null;
+  const message = String(errObj?.message || error || "");
   return (
     /model/i.test(message) &&
     /not found|not supported|unsupported|no longer available|not available|deprecated|ListModels|update your code/i.test(
@@ -101,20 +106,22 @@ function isModelUnavailableError(error: any): boolean {
 }
 
 /** HTTP status from the provider, without exposing the provider's message. */
-function isTransientProviderError(error: any): boolean {
+function isTransientProviderError(error: unknown): boolean {
   const status = getProviderStatus(error);
   if (status === 429 || status === 500 || status === 502 || status === 503 || status === 504) {
     return true;
   }
+  const errObj = error as { message?: string } | null;
   return /high demand|temporar|overload|try again later|resource_exhausted|unavailable|timeout|ETIMEDOUT|ECONNRESET|abort/i.test(
-    String(error?.message || error || "")
+    String(errObj?.message || error || "")
   );
 }
 
-function getProviderStatus(error: any): number | undefined {
-  const direct = Number(error?.statusCode ?? error?.status ?? error?.cause?.status);
+function getProviderStatus(error: unknown): number | undefined {
+  const errObj = error as { statusCode?: unknown; status?: unknown; cause?: { status?: unknown }; message?: string } | null;
+  const direct = Number(errObj?.statusCode ?? errObj?.status ?? errObj?.cause?.status);
   if (Number.isInteger(direct) && direct >= 400 && direct < 600) return direct;
-  const match = String(error?.message || "").match(/\b(4\d{2}|5\d{2})\b/);
+  const match = String(errObj?.message || "").match(/\b(4\d{2}|5\d{2})\b/);
   return match ? Number(match[1]) : undefined;
 }
 
@@ -162,10 +169,15 @@ async function callGeminiGenerate({
     throw new Error(`Gemini API ${response.status}: ${body.slice(0, 300)}`);
   }
 
-  const payload: any = await response.json();
+  const payload = (await response.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+      finishReason?: string;
+    }>;
+  };
   const text = (payload.candidates?.[0]?.content?.parts || [])
-    .map((part: any) => part?.text)
-    .filter((part: unknown): part is string => typeof part === "string" && part.length > 0)
+    .map((part) => part?.text)
+    .filter((part): part is string => typeof part === "string" && part.length > 0)
     .join("");
 
   if (!text) {
@@ -196,7 +208,7 @@ export async function generateAIResponse({
 }: {
   prompt: string;
   conversationHistory?: { role: "user" | "assistant" | "system"; content: string }[];
-  context?: Record<string, any>;
+  context?: Record<string, unknown>;
   system?: string;
 }): Promise<{ content: string; configured: boolean; model: string; providerStatus?: number }> {
   if (!isAIConfigured()) {
@@ -221,7 +233,7 @@ export async function generateAIResponse({
     { role: "user" as const, content: prompt },
   ];
 
-  let lastError: any = null;
+  let lastError: unknown = null;
 
   for (const modelName of (await getGeminiModelCandidates()).slice(0, 3)) {
     try {
@@ -237,7 +249,7 @@ export async function generateAIResponse({
         configured: true,
         model: modelName,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       lastError = error;
       if (isModelUnavailableError(error) || isTransientProviderError(error)) {
         console.warn(`[ai] Gemini model '${modelName}' is unavailable; trying the next candidate.`);
@@ -249,11 +261,12 @@ export async function generateAIResponse({
 
   console.error("Gemini AI generation error:", lastError);
   const providerStatus = getProviderStatus(lastError);
+  const lastMsg = lastError instanceof Error ? lastError.message : String(lastError || "");
   const hint =
     providerStatus === 401 || providerStatus === 403
       ? "Google rejected the Gemini API key. If your key starts with `AQ.`, open Google Cloud Console → APIs & Services → Credentials, edit the key, set its API restrictions to **Generative Language API**, and save (allow a minute). Otherwise create a new key at https://aistudio.google.com/apikey and update `GOOGLE_GENERATIVE_AI_API_KEY` in your deployment environment, then redeploy."
       : providerStatus === 429 ||
-          /high demand|overload|temporar|unavailable|quota/i.test(String(lastError?.message || ""))
+          /high demand|overload|temporar|unavailable|quota/i.test(lastMsg)
         ? "Google's Gemini service is busy or has reached its quota right now. Please try again in a minute."
         : "Please try again in a moment. If this persists, verify the Gemini API key and model configuration in your deployment environment.";
 
@@ -351,7 +364,7 @@ ${code}
 \`\`\``;
 
   let resultText: string | null = null;
-  let lastError: any = null;
+  let lastError: unknown = null;
 
   for (const modelName of (await getGeminiModelCandidates()).slice(0, 3)) {
     try {
@@ -362,7 +375,7 @@ ${code}
         temperature: 0.2,
       });
       break;
-    } catch (error: any) {
+    } catch (error: unknown) {
       lastError = error;
       if (isModelUnavailableError(error) || isTransientProviderError(error)) {
         console.warn(`[ai] Gemini model '${modelName}' is unavailable for code review; trying the next candidate.`);
@@ -384,11 +397,15 @@ ${code}
     };
   }
 
-  let parsed: any;
+  let parsed: {
+    summary?: string;
+    findings?: { category: string; severity: "info" | "warning" | "critical"; message: string }[];
+    suggestions?: string[];
+  };
   try {
     const cleanJson = resultText.replace(/```json/g, "").replace(/```/g, "").trim();
-    parsed = JSON.parse(cleanJson);
-  } catch (parseError) {
+    parsed = JSON.parse(cleanJson) as typeof parsed;
+  } catch {
     parsed = {
       summary: "Code review generated successfully.",
       findings: [

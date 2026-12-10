@@ -4,17 +4,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq } from "drizzle-orm";
-import { internalErrorResponse } from "@/server/http/api-error";
-
-function authorizationErrorResponse(error: any) {
-  if (error?.name === "UnauthorizedError") {
-    return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-  }
-  if (error?.name === "ForbiddenError") {
-    return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-  }
-  return null;
-}
+import { handleApiError } from "@/server/http/api-error";
 
 export async function GET() {
   try {
@@ -41,10 +31,7 @@ export async function GET() {
       role: user.role,
       data: profiles[0] ?? null,
     });
-  } catch (error: any) {
-    const authResponse = authorizationErrorResponse(error);
-    if (authResponse) return authResponse;
-
-    return internalErrorResponse(error, "/api/mentors/me");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/mentors/me");
   }
 }

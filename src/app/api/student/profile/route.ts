@@ -3,7 +3,7 @@ import { requireUser } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 const updateProfileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").max(100).optional(),
@@ -42,11 +42,8 @@ export async function GET() {
         profile: profiles[0] || null,
       },
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    return internalErrorResponse(error, "/api/student/profile GET");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/student/profile GET");
   }
 }
 
@@ -83,7 +80,7 @@ export async function PATCH(request: NextRequest) {
       .from(schema.studentProfiles)
       .where(eq(schema.studentProfiles.userId, user.id));
 
-    const profileData: any = {};
+    const profileData: Partial<typeof schema.studentProfiles.$inferInsert> = {};
     if (validated.university !== undefined) profileData.university = validated.university.trim();
     if (validated.department !== undefined) profileData.department = validated.department.trim();
     if (validated.studentId !== undefined) profileData.studentId = validated.studentId.trim();
@@ -124,13 +121,7 @@ export async function PATCH(request: NextRequest) {
         profile: updatedProfiles[0] || null,
       },
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ZodError") {
-      return NextResponse.json({ success: false, error: "Validation failed", details: error.errors }, { status: 400 });
-    }
-    return internalErrorResponse(error, "/api/student/profile PATCH");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/student/profile PATCH");
   }
 }

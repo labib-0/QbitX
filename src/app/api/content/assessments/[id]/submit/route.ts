@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq, or, and } from "drizzle-orm";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
+import { dispatchAutomationEvent } from "@/services/automation/AutomationPersistence";
 import { z } from "zod";
 
 const submitAssessmentSchema = z.object({
@@ -57,7 +58,7 @@ export async function POST(
     }
 
     const score = Math.round((correctCount / questions.length) * 100);
-    const passed = score >= assessment.passingScore;
+    const passed = score >= (assessment.passingScore ?? 70);
 
     // 4. Persist attempt record
     const attemptId = `atm-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
@@ -100,6 +101,17 @@ export async function POST(
       }
     }
 
+    if (passed) {
+      await dispatchAutomationEvent({
+        eventType: "assessment.passed",
+        actorId: user.id,
+        targetUserId: user.id,
+        targetType: "assessment",
+        targetId: assessment.id,
+        payload: { score, assessmentTitle: assessment.title, courseId: assessment.courseId },
+      });
+    }
+
     return NextResponse.json({
       success: true,
       data: {
@@ -111,13 +123,7 @@ export async function POST(
         results,
       },
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ZodError") {
-      return NextResponse.json({ success: false, error: "Invalid answers format", details: error.errors }, { status: 400 });
-    }
-    return internalErrorResponse(error, "/api/content/assessments/[id]/submit POST");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/content/assessments/[id]/submit POST");
   }
 }

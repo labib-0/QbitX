@@ -1,11 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { requireRole } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { users, courses, projectSubmissions, projects, projectReviews } from "@/server/db/schema";
 import { eq, desc, sql } from "drizzle-orm";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     await requireRole(["mentor", "admin", "super_admin"]);
 
@@ -57,23 +57,19 @@ export async function GET(request: NextRequest) {
         activeTeams: 12, // Active project cohorts
         pendingAssignmentsCount: Number(pendingResult?.count || 0),
         gradedCount: Number(gradedResult?.count || 0),
-        recentSubmissions: recentSubmissions.map((s: any) => ({
-          id: s.id,
-          title: s.title || "Capstone Project",
-          student: s.studentName || "Student",
-          course: "Full-Stack Software Engineering",
-          time: s.submittedAt ? new Date(s.submittedAt).toLocaleDateString() : "Recent",
-          status: "Pending",
-        })),
+        recentSubmissions: recentSubmissions.map(
+          (s: { id: string; title: string | null; studentName: string | null; submittedAt: Date | null }) => ({
+            id: s.id,
+            title: s.title || "Capstone Project",
+            student: s.studentName || "Student",
+            course: "Full-Stack Software Engineering",
+            time: s.submittedAt ? new Date(s.submittedAt).toLocaleDateString() : "Recent",
+            status: "Pending",
+          })
+        ),
       },
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    return internalErrorResponse(error, "/api/mentor/stats");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/mentor/stats");
   }
 }

@@ -1,34 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/server/auth/session";
-import { generateAIResponse } from "@/server/ai";
+import { AIProviderFactory } from "@/services/ai/AIProviderFactory";
 import { db, schema } from "@/server/db";
 import { and, eq, desc, asc } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
+import { applyRateLimitShared, attachRateLimitHeaders } from "@/server/http/rate-limit";
+import { checkEntitlement } from "@/server/billing";
 
 export const maxDuration = 60;
 
 const chatRequestSchema = z.object({
   prompt: z.string().min(1, "Prompt cannot be empty").max(4000, "Prompt is too long"),
   conversationId: z.string().optional(),
-  context: z.record(z.string(), z.any()).optional(),
+  context: z.record(z.string(), z.unknown()).optional(),
+  provider: z.enum(["auto", "openai", "gemini", "claude", "demo"]).optional(),
 });
-
-function authorizationErrorResponse(error: any) {
-  if (error?.name === "UnauthorizedError") {
-    return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-  }
-  if (error?.name === "ForbiddenError") {
-    return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-  }
-  return null;
-}
 
 export async function POST(request: NextRequest) {
   try {
     // AI calls cost money: require a verified, non-suspended session and bind
     // all conversation writes to that user.
     const { user } = await requireUser();
+    const { blockedResponse, state } = await applyRateLimitShared(request, {
+      keyPrefix: "ai:chat",
+      userId: user.id,
+      maxRequests: 30,
+      windowMs: 60_000,
+    });
+    if (blockedResponse) return blockedResponse;
+
+    const entitlement = await checkEntitlement(user.id, "ai_chat", { userRole: user.role });
+    if (!entitlement.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: entitlement.reason,
+          upgradeRequired: true,
+          entitlement,
+        },
+        { status: 402 }
+      );
+    }
 
     const body = await request.json();
     const validated = chatRequestSchema.parse(body);
@@ -63,7 +76,7 @@ export async function POST(request: NextRequest) {
         .orderBy(asc(schema.aiMessages.createdAt))
         .limit(20);
 
-      conversationHistory = pastMessages.map((m: any) => ({
+      conversationHistory = pastMessages.map((m: typeof schema.aiMessages.$inferSelect) => ({
         role: m.role as "user" | "assistant" | "system",
         content: m.content,
       }));
@@ -91,10 +104,11 @@ export async function POST(request: NextRequest) {
       createdAt: new Date(),
     });
 
-    const response = await generateAIResponse({
+    const response = await AIProviderFactory.generateChatWithFallback({
       prompt: validated.prompt,
       conversationHistory,
-      context: validated.context,
+      context: { ...(validated.context || {}), userId: user.id, userName: user.name },
+      preferredProvider: validated.provider,
     });
 
     await db.insert(schema.aiMessages).values({
@@ -105,29 +119,25 @@ export async function POST(request: NextRequest) {
       createdAt: new Date(),
     });
 
-    return NextResponse.json({
-      success: true,
-      conversationId,
-      data: {
-        role: "assistant",
-        content: response.content,
-        model: response.model,
-        configured: response.configured,
-        providerStatus: response.providerStatus,
-        timestamp: new Date().toISOString(),
-      },
-    });
-  } catch (error: any) {
-    const authResponse = authorizationErrorResponse(error);
-    if (authResponse) return authResponse;
-
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: error.errors[0]?.message || "Validation failed" },
-        { status: 400 }
-      );
-    }
-    return internalErrorResponse(error, "/api/ai/chat");
+    return attachRateLimitHeaders(
+      NextResponse.json({
+        success: true,
+        conversationId,
+        data: {
+          role: "assistant",
+          content: response.content,
+          model: response.model,
+          configured: response.configured,
+          fallbackUsed: response.fallbackUsed,
+          suggestedFollowUps: response.suggestedFollowUps,
+          providers: AIProviderFactory.getAvailableProviders(),
+          timestamp: new Date().toISOString(),
+        },
+      }),
+      state
+    );
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/ai/chat POST");
   }
 }
 
@@ -173,11 +183,8 @@ export async function GET(request: NextRequest) {
       .limit(20);
 
     return NextResponse.json({ success: true, data: conversations });
-  } catch (error: any) {
-    const authResponse = authorizationErrorResponse(error);
-    if (authResponse) return authResponse;
-
-    return internalErrorResponse(error, "/api/ai/chat");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/ai/chat GET");
   }
 }
 
@@ -204,10 +211,7 @@ export async function DELETE(request: NextRequest) {
       );
 
     return NextResponse.json({ success: true, message: "Conversation deleted" });
-  } catch (error: any) {
-    const authResponse = authorizationErrorResponse(error);
-    if (authResponse) return authResponse;
-
-    return internalErrorResponse(error, "/api/ai/chat");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/ai/chat DELETE");
   }
 }

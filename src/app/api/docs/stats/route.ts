@@ -1,10 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getDb } from "@/server/db";
 import { schema } from "@/server/db";
 import { eq, sql } from "drizzle-orm";
 import { LiveSystemMetrics } from "@/types/docs";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   const startTime = Date.now();
   try {
     const db = getDb();
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
       success: true,
       data: metrics,
     });
-  } catch (error: any) {
+  } catch {
     // Graceful fallback metrics if DB is in disconnected dev state
     const fallbackMetrics: LiveSystemMetrics = {
       totalStudents: 840,

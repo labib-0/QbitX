@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
-import { eq, or, and, ilike, sql, desc } from "drizzle-orm";
+import { eq, or, and, ilike, desc } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 const updateUserSchema = z.object({
   userId: z.string().min(1, "User ID is required"),
@@ -56,14 +56,8 @@ export async function GET(request: NextRequest) {
       data: usersList,
       total: usersList.length,
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    return internalErrorResponse(error, "/api/admin/users");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/admin/users");
   }
 }
 
@@ -104,7 +98,9 @@ export async function PATCH(request: NextRequest) {
     }
 
     // 3. Perform update
-    const updateFields: any = { updatedAt: new Date() };
+    const updateFields: { updatedAt: Date; role?: string; status?: string } = {
+      updatedAt: new Date(),
+    };
     if (validated.role) updateFields.role = validated.role;
     if (validated.status) updateFields.status = validated.status;
 
@@ -141,19 +137,7 @@ export async function PATCH(request: NextRequest) {
         status: updated.status,
       },
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: error.errors[0]?.message || "Validation failed", details: error.errors },
-        { status: 400 }
-      );
-    }
-    return internalErrorResponse(error, "/api/admin/users");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/admin/users");
   }
 }

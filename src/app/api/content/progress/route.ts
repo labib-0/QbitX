@@ -3,7 +3,8 @@ import { requireUser } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
+import { dispatchAutomationEvent } from "@/services/automation/AutomationPersistence";
 
 const progressSchema = z.object({
   lessonId: z.string().min(1, "lessonId is required"),
@@ -41,12 +42,13 @@ export async function POST(request: NextRequest) {
       );
 
     if (existingProgress.length > 0) {
+      const nextCompleted = isCompleted || existingProgress[0].isCompleted;
       await db
         .update(schema.lessonProgress)
         .set({
-          isCompleted,
+          isCompleted: nextCompleted,
           watchTimeSeconds: Math.max(existingProgress[0].watchTimeSeconds || 0, watchTimeSeconds),
-          completedAt: isCompleted ? new Date() : null,
+          completedAt: nextCompleted ? existingProgress[0].completedAt ?? new Date() : null,
         })
         .where(eq(schema.lessonProgress.id, existingProgress[0].id));
     } else {
@@ -98,6 +100,18 @@ export async function POST(request: NextRequest) {
         )
       );
 
+    // Fire automation pipeline for lesson completion
+    if (isCompleted) {
+      await dispatchAutomationEvent({
+        eventType: "lesson.completed",
+        actorId: user.id,
+        targetUserId: user.id,
+        targetType: "lesson",
+        targetId: lessonId,
+        payload: { courseId, progressPercent, isCourseFinished },
+      });
+    }
+
     // If finished course, trigger celebration notification
     if (isCourseFinished) {
       const course = await db.select().from(schema.courses).where(eq(schema.courses.id, courseId));
@@ -125,17 +139,8 @@ export async function POST(request: NextRequest) {
         isCourseCompleted: isCourseFinished,
       },
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ZodError") {
-      return NextResponse.json(
-        { success: false, error: "Validation failed", details: error.errors },
-        { status: 400 }
-      );
-    }
-    return internalErrorResponse(error, "/api/content/progress");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/content/progress POST");
   }
 }
 
@@ -160,10 +165,7 @@ export async function GET(request: NextRequest) {
       count: records.length,
       data: records,
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    return internalErrorResponse(error, "/api/content/progress");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/content/progress GET");
   }
 }

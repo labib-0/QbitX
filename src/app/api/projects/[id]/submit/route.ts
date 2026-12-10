@@ -3,7 +3,7 @@ import { requireUser } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq, or, and, desc } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 const githubRepoRegex = /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(\/)?$/;
 
@@ -101,20 +101,8 @@ export async function POST(
       },
       { status: 201 }
     );
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: error.errors[0]?.message || "Validation failed", details: error.errors },
-        { status: 400 }
-      );
-    }
-    return internalErrorResponse(error, "/api/projects/[id]/submit");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/projects/[id]/submit POST");
   }
 }
 
@@ -175,13 +163,7 @@ export async function GET(
       success: true,
       data: submissionsWithReviews,
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    return internalErrorResponse(error, "/api/projects/[id]/submit");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/projects/[id]/submit GET");
   }
 }

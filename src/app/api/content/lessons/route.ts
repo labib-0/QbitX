@@ -1,15 +1,11 @@
-// GET  /api/content/lessons -> List lessons for a module OR get detailed lesson with activities/resources
-// POST /api/content/lessons -> Create/update lesson in database with strict YouTube validation
-
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession, requireRole } from "@/server/auth/session";
-import { resolveContentRole } from "@/server/auth/content-role";
+import { getServerSession, requireMentor } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq, asc } from "drizzle-orm";
 import { z } from "zod";
 import { extractYouTubeId } from "@/components/workspace/YouTubeVideoPlayer";
-import { ContentRetrievalService } from "@/services/content/ContentRetrievalService";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
+import { requireCourseOwnership } from "@/server/auth/course-ownership";
 
 const createLessonSchema = z.object({
   id: z.string().optional(),
@@ -24,6 +20,16 @@ const createLessonSchema = z.object({
   contentMarkdown: z.string().optional(),
   starterCode: z.string().optional(),
   solutionCode: z.string().optional(),
+  testCases: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        input: z.string(),
+        expected: z.string(),
+      })
+    )
+    .optional(),
   isPublished: z.boolean().default(true),
 });
 
@@ -32,52 +38,53 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const moduleId = searchParams.get("moduleId");
     const lessonId = searchParams.get("id");
-    // Role comes from the verified session, not from a client-supplied query param.
-    const role = resolveContentRole(await getServerSession());
+    const session = await getServerSession();
+    const isStaff =
+      session?.user?.role === "mentor" ||
+      session?.user?.role === "admin" ||
+      session?.user?.role === "super_admin";
 
     if (lessonId) {
-      // 1. Check DB first
-      const dbLessons = await db.select().from(schema.lessons).where(eq(schema.lessons.id, lessonId));
-      if (dbLessons.length > 0) {
-        return NextResponse.json({ success: true, data: dbLessons[0] });
-      }
+      const dbLessons = await db
+        .select()
+        .from(schema.lessons)
+        .where(eq(schema.lessons.id, lessonId))
+        .limit(1);
 
-      const details = ContentRetrievalService.getLessonById(lessonId, role);
-      if (!details) {
+      const lesson = dbLessons[0];
+      if (!lesson || (!lesson.isPublished && !isStaff)) {
         return NextResponse.json({ success: false, error: "Lesson not found or access denied" }, { status: 404 });
       }
-      return NextResponse.json({ success: true, data: details });
+      return NextResponse.json({ success: true, data: lesson });
     }
 
     if (moduleId) {
-      const dbLessons = await db
+      const rows = await db
         .select()
         .from(schema.lessons)
         .where(eq(schema.lessons.moduleId, moduleId))
         .orderBy(asc(schema.lessons.orderIndex));
 
-      if (dbLessons.length > 0) {
-        return NextResponse.json({ success: true, count: dbLessons.length, data: dbLessons });
-      }
-
-      const lessons = ContentRetrievalService.getLessonsForModule(moduleId, role);
-      return NextResponse.json({ success: true, count: lessons.length, data: lessons });
+      const filtered = isStaff
+        ? rows
+        : rows.filter((l: typeof schema.lessons.$inferSelect) => l.isPublished);
+      return NextResponse.json({ success: true, count: filtered.length, data: filtered });
     }
 
-    return NextResponse.json({ success: false, error: "Must specify moduleId or lessonId" }, { status: 400 });
-  } catch (error: any) {
-    return internalErrorResponse(error, "/api/content/lessons");
+    return NextResponse.json({ success: false, error: "Must specify moduleId or id" }, { status: 400 });
+  } catch (error) {
+    return handleApiError(error, "/api/content/lessons GET");
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    // 1. Role Authorization
-    const context = await requireRole(["mentor", "admin", "super_admin"]);
+    const { user } = await requireMentor();
     const body = await request.json();
     const data = createLessonSchema.parse(body);
 
-    // 2. Validate YouTube Video ID if video type or provided
+    const ownedCourse = await requireCourseOwnership(data.courseId, user);
+
     let cleanYoutubeId: string | null = null;
     if (data.youtubeVideoId && data.youtubeVideoId.trim().length > 0) {
       cleanYoutubeId = extractYouTubeId(data.youtubeVideoId);
@@ -85,60 +92,53 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            error: "Invalid YouTube URL or Video ID. Please provide a valid 11-character YouTube video ID or URL.",
+            error: "Invalid YouTube URL or Video ID. Provide a valid 11-character YouTube video ID or URL.",
           },
           { status: 400 }
         );
       }
     }
 
-    // 3. Insert or Update Lesson in Database
+    const existingInMod = await db
+      .select({ id: schema.lessons.id })
+      .from(schema.lessons)
+      .where(eq(schema.lessons.moduleId, data.moduleId));
+
     const lessonId = data.id || `les-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
     const [lesson] = await db
       .insert(schema.lessons)
       .values({
         id: lessonId,
-        courseId: data.courseId,
+        courseId: ownedCourse.id,
         moduleId: data.moduleId,
         title: data.title,
         description: data.description || null,
         lessonType: data.lessonType,
         youtubeVideoId: cleanYoutubeId,
         durationMinutes: data.durationMinutes,
-        orderIndex: data.orderIndex,
+        orderIndex: data.orderIndex || existingInMod.length + 1,
         contentMarkdown: data.contentMarkdown || null,
         starterCode: data.starterCode || null,
         solutionCode: data.solutionCode || null,
+        testCases: data.testCases || [],
         isPublished: data.isPublished,
       })
       .returning();
 
-    // 4. Log Audit Event
     await db.insert(schema.auditLogs).values({
-      id: `audit-les-${Date.now()}`,
-      actorId: context.user.id,
-      actorName: context.user.name,
-      actorRole: context.user.role,
+      id: `audit-les-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: user.role,
       actionType: "LESSON_CREATED",
+      action: "LESSON_CREATED",
       targetId: lesson.id,
       targetType: "lesson",
       details: { title: lesson.title, courseId: lesson.courseId, moduleId: lesson.moduleId },
     });
 
     return NextResponse.json({ success: true, data: lesson }, { status: 201 });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: error.errors[0]?.message || "Validation failed", details: error.errors },
-        { status: 400 }
-      );
-    }
-    return internalErrorResponse(error, "/api/content/lessons");
+  } catch (error) {
+    return handleApiError(error, "/api/content/lessons POST");
   }
 }

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession, requireMentor } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
-import { eq, and, ilike, desc, or } from "drizzle-orm";
+import { eq, and, ilike, desc, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError, internalErrorResponse } from "@/server/http/api-error";
 
 const createCourseSchema = z.object({
   title: z.string().min(3).max(150),
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
         sessionContext.user.role === "admin" ||
         sessionContext.user.role === "super_admin");
 
-    const conditions: any[] = [];
+    const conditions: Array<SQL | undefined> = [];
 
     // Unauthenticated or student users ONLY see published courses
     if (!isElevated) {
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
       count: courses.length,
       data: courses,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return internalErrorResponse(error, "/api/content/courses");
   }
 }
@@ -94,6 +94,7 @@ export async function POST(request: NextRequest) {
         id: courseId,
         slug,
         ...data,
+        status: data.isPublished ? "published" : "draft",
         instructorId: user.id,
         instructorName: user.name,
       })
@@ -112,19 +113,7 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true, data: newCourse }, { status: 201 });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    if (error.name === "ZodError") {
-      return NextResponse.json(
-        { success: false, error: "Validation failed", details: error.errors },
-        { status: 400 }
-      );
-    }
-    return internalErrorResponse(error, "/api/content/courses");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/content/courses POST");
   }
 }

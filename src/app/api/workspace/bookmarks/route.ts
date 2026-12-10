@@ -3,7 +3,7 @@ import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { workspaceBookmarks } from "@/server/db/schema";
 import { eq, and, desc } from "drizzle-orm";
-import { internalErrorResponse, badRequestResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 export async function GET(request: NextRequest) {
   try {
@@ -23,11 +23,8 @@ export async function GET(request: NextRequest) {
       .orderBy(desc(workspaceBookmarks.createdAt));
 
     return NextResponse.json({ success: true, count: bookmarks.length, data: bookmarks });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    return internalErrorResponse(error, "/api/workspace/bookmarks");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/workspace/bookmarks GET");
   }
 }
 
@@ -59,11 +56,8 @@ export async function POST(request: NextRequest) {
     await db.insert(workspaceBookmarks).values(newBookmark);
 
     return NextResponse.json({ success: true, data: newBookmark });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    return badRequestResponse(error, "/api/workspace/bookmarks");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/workspace/bookmarks POST");
   }
 }
 
@@ -86,10 +80,7 @@ export async function DELETE(request: NextRequest) {
       .where(and(eq(workspaceBookmarks.id, id), eq(workspaceBookmarks.userId, context.user.id)));
 
     return NextResponse.json({ success: true, message: "Bookmark removed successfully" });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    return internalErrorResponse(error, "/api/workspace/bookmarks");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/workspace/bookmarks GET");
   }
 }

@@ -1,6 +1,10 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db, schema } from "../db";
+import {
+  sendPasswordResetEmail,
+  sendVerificationEmail as dispatchVerificationEmail,
+} from "../email";
 
 // Vercel exposes the stable production hostname and the per-deployment hostname.
 // Without these, a deployment without BETTER_AUTH_URL would sign sessions for
@@ -75,59 +79,15 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,
-    sendResetPassword: async ({ user, url, token }) => {
-      if (process.env.RESEND_API_KEY) {
-        try {
-          await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              from: process.env.EMAIL_FROM || "QbitX <no-reply@qbitx.com>",
-              to: user.email,
-              subject: "Reset your QbitX password",
-              html: `<p>Click here to reset your password: <a href="${url}">${url}</a></p>`,
-            }),
-          });
-        } catch (err) {
-          console.error("Failed to send reset password email via Resend:", err);
-        }
-      } else if (!isProduction) {
-        console.log(`[QbitX Auth] Password reset link generated for ${user.email}: ${url}`);
-      } else {
-        console.warn(`[QbitX Auth] Password reset requested for ${user.email}, but RESEND_API_KEY is not configured.`);
-      }
+    sendResetPassword: async ({ user, url }) => {
+      await sendPasswordResetEmail(user.email, url, user.name);
     },
   },
   emailVerification: {
-    sendVerificationEmail: async ({ user, url, token }) => {
-      if (process.env.RESEND_API_KEY) {
-        try {
-          await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              from: process.env.EMAIL_FROM || "QbitX <no-reply@qbitx.com>",
-              to: user.email,
-              subject: "Verify your QbitX email",
-              html: `<p>Click here to verify your email address: <a href="${url}">${url}</a></p>`,
-            }),
-          });
-        } catch (err) {
-          console.error("Failed to send email verification via Resend:", err);
-        }
-      } else if (!isProduction) {
-        console.log(`[QbitX Auth] Email verification link generated for ${user.email}: ${url}`);
-      } else {
-        console.warn(`[QbitX Auth] Email verification requested for ${user.email}, but RESEND_API_KEY is not configured.`);
-      }
+    sendVerificationEmail: async ({ user, url }) => {
+      await dispatchVerificationEmail(user.email, url, user.name);
     },
-    sendOnSignUp: false,
+    sendOnSignUp: process.env.REQUIRE_EMAIL_VERIFICATION_ON_SIGNUP === "true",
   },
   socialProviders: {
     google: {

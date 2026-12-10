@@ -4,7 +4,7 @@ import { getDb } from "@/server/db";
 import { users, notifications, auditLogs } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse, badRequestResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 const broadcastSchema = z.object({
   title: z.string().optional().default("System Announcement"),
@@ -58,9 +58,13 @@ export async function POST(request: NextRequest) {
     // 2. Audit log entry
     await db.insert(auditLogs).values({
       id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      userId: adminContext.user.id,
+      actorId: adminContext.user.id,
+      actorName: adminContext.user.name,
+      actorRole: adminContext.user.role,
+      actionType: "BROADCAST_SENT",
       action: "BROADCAST_SENT",
-      details: `Dispatched broadcast to ${validated.audience} (${targetUsers.length} users): "${validated.message.slice(0, 50)}..."`,
+      targetType: "broadcast",
+      details: `Dispatched broadcast to ${validated.audience} (${targetUsers.length} users): "${validated.message.slice(0, 80)}"`,
       ipAddress: request.headers.get("x-forwarded-for") || "internal",
       createdAt: new Date(),
     });
@@ -70,16 +74,7 @@ export async function POST(request: NextRequest) {
       recipientsCount: targetUsers.length,
       message: `Announcement successfully dispatched to ${targetUsers.length} user(s).`,
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ success: false, error: error.errors[0]?.message }, { status: 400 });
-    }
-    return internalErrorResponse(error, "/api/admin/broadcasts");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/admin/broadcasts");
   }
 }

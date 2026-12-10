@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq, or, and } from "drizzle-orm";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 export async function POST(
   request: NextRequest,
@@ -81,13 +81,7 @@ export async function POST(
       },
       { status: 201 }
     );
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    return internalErrorResponse(error, "/api/projects/[id]/enroll");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/projects/[id]/enroll");
   }
 }

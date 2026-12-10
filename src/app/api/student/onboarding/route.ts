@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/server/auth/session";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 import { db, schema } from "@/server/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -52,14 +52,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, message: "Onboarding profile saved successfully." });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ error: error.message }, { status: 401 });
-    }
-    if (error.name === "ZodError") {
-      return NextResponse.json({ error: "Validation failed", details: error.errors }, { status: 400 });
-    }
-    return internalErrorResponse(error, "/api/student/onboarding");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/student/onboarding POST");
   }
 }
 
@@ -75,10 +69,7 @@ export async function GET() {
       success: true,
       data: profiles[0] || null,
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ error: error.message }, { status: 401 });
-    }
-    return internalErrorResponse(error, "/api/student/onboarding");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/student/onboarding GET");
   }
 }

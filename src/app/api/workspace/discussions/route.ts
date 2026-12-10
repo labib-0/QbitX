@@ -3,7 +3,8 @@ import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { workspaceDiscussions, workspaceDiscussionReplies } from "@/server/db/schema";
 import { eq, desc, asc, inArray } from "drizzle-orm";
-import { internalErrorResponse, badRequestResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
+import { publishRealtimeEvent } from "@/server/realtime/broker";
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
       .where(eq(workspaceDiscussions.lessonId, lessonId))
       .orderBy(desc(workspaceDiscussions.createdAt));
 
-    const threadIds = threads.map((t: any) => t.id);
+    const threadIds = threads.map((t: typeof workspaceDiscussions.$inferSelect) => t.id);
 
     const replies =
       threadIds.length > 0
@@ -28,8 +29,19 @@ export async function GET(request: NextRequest) {
             .orderBy(asc(workspaceDiscussionReplies.createdAt))
         : [];
 
-    const replyMap = new Map<string, any[]>();
-    for (const reply of replies as any[]) {
+    type DiscussionReplyDto = {
+      id: string;
+      threadId: string;
+      authorId: string;
+      authorName: string;
+      authorRole: "student";
+      content: string;
+      upvotesCount: number;
+      createdAt: string;
+    };
+
+    const replyMap = new Map<string, DiscussionReplyDto[]>();
+    for (const reply of replies as Array<typeof workspaceDiscussionReplies.$inferSelect>) {
       if (!replyMap.has(reply.discussionId)) {
         replyMap.set(reply.discussionId, []);
       }
@@ -45,7 +57,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const formatted = threads.map((t: any) => ({
+    const formatted = threads.map((t: typeof workspaceDiscussions.$inferSelect) => ({
       id: t.id,
       lessonId: t.lessonId,
       authorId: t.authorId,
@@ -63,8 +75,8 @@ export async function GET(request: NextRequest) {
     }));
 
     return NextResponse.json({ success: true, count: formatted.length, data: formatted });
-  } catch (error: any) {
-    return internalErrorResponse(error, "/api/workspace/discussions");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/workspace/discussions GET");
   }
 }
 
@@ -131,23 +143,28 @@ export async function POST(request: NextRequest) {
 
     await db.insert(workspaceDiscussions).values(newThread);
 
+    const payloadThread = {
+      ...newThread,
+      authorRole: context.user.role,
+      isPinned: false,
+      isResolved: false,
+      tags: body.tags || [],
+      comments: [],
+      createdAt: newThread.createdAt.toISOString(),
+      updatedAt: newThread.updatedAt.toISOString(),
+    };
+
+    publishRealtimeEvent({
+      type: "session:qa",
+      lessonId,
+      payload: payloadThread,
+    });
+
     return NextResponse.json({
       success: true,
-      data: {
-        ...newThread,
-        authorRole: context.user.role,
-        isPinned: false,
-        isResolved: false,
-        tags: body.tags || [],
-        comments: [],
-        createdAt: newThread.createdAt.toISOString(),
-        updatedAt: newThread.updatedAt.toISOString(),
-      },
+      data: payloadThread,
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    return badRequestResponse(error, "/api/workspace/discussions");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/workspace/discussions POST");
   }
 }

@@ -32,13 +32,13 @@ export interface EventPayload {
   targetId?: string;
   targetType?: "course" | "module" | "lesson" | "assignment" | "certificate" | "team" | "user";
   timestamp: string;
-  data?: Record<string, any>;
+  data?: Record<string, unknown>;
 }
 
 export interface WorkflowCondition {
   field: string;
   operator: "equals" | "not_equals" | "greater_than" | "less_than" | "contains";
-  value: any;
+  value: unknown;
 }
 
 export interface WorkflowAction {
@@ -51,7 +51,7 @@ export interface WorkflowAction {
     | "lock_assignment"
     | "log_audit"
     | "invoke_ai_hook";
-  params: Record<string, any>;
+  params: Record<string, unknown>;
 }
 
 export interface WorkflowRule {

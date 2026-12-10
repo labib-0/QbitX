@@ -68,8 +68,8 @@ export interface ApiEndpointItem {
   description: string;
   authRequired?: "None" | "Student" | "Mentor" | "Admin" | "Super Admin" | string;
   auth?: string;
-  sampleRequest?: Record<string, any>;
-  sampleResponse?: Record<string, any>;
-  requestBody?: Record<string, any>;
-  responseExample?: Record<string, any>;
+  sampleRequest?: Record<string, unknown>;
+  sampleResponse?: Record<string, unknown>;
+  requestBody?: Record<string, unknown>;
+  responseExample?: Record<string, unknown>;
 }

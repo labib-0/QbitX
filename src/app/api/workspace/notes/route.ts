@@ -3,7 +3,7 @@ import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { workspaceNotes } from "@/server/db/schema";
 import { eq, and, desc } from "drizzle-orm";
-import { internalErrorResponse, badRequestResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 export async function GET(request: NextRequest) {
   try {
@@ -23,11 +23,8 @@ export async function GET(request: NextRequest) {
       .orderBy(desc(workspaceNotes.createdAt));
 
     return NextResponse.json({ success: true, count: notes.length, data: notes });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    return internalErrorResponse(error, "/api/workspace/notes");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/workspace/notes GET");
   }
 }
 
@@ -62,11 +59,8 @@ export async function POST(request: NextRequest) {
     await db.insert(workspaceNotes).values(newNote);
 
     return NextResponse.json({ success: true, data: newNote });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    return badRequestResponse(error, "/api/workspace/notes");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/workspace/notes POST");
   }
 }
 
@@ -89,10 +83,7 @@ export async function DELETE(request: NextRequest) {
       .where(and(eq(workspaceNotes.id, id), eq(workspaceNotes.userId, context.user.id)));
 
     return NextResponse.json({ success: true, message: "Note deleted successfully" });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    return internalErrorResponse(error, "/api/workspace/notes");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/workspace/notes GET");
   }
 }

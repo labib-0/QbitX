@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession, requireMentor, requireAdmin } from "@/server/auth/session";
+import { getServerSession, requireMentor } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq, or, and, asc } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
+import { requireCourseOwnership } from "@/server/auth/course-ownership";
 
 const updateCourseSchema = z.object({
   title: z.string().min(3).max(150).optional(),
@@ -77,9 +78,9 @@ export async function GET(
       .orderBy(asc(schema.lessons.orderIndex));
 
     // Nest lessons under modules
-    const modulesWithLessons = courseModules.map((mod: any) => ({
+    const modulesWithLessons = courseModules.map((mod: typeof schema.modules.$inferSelect) => ({
       ...mod,
-      lessons: courseLessons.filter((l: any) => l.moduleId === mod.id),
+      lessons: courseLessons.filter((l: { moduleId: string }) => l.moduleId === mod.id),
     }));
 
     // 3. Check Enrollment Status for authenticated user
@@ -111,8 +112,8 @@ export async function GET(
         enrollmentProgress,
       },
     });
-  } catch (error: any) {
-    return internalErrorResponse(error, "/api/content/courses/[id]");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/content/courses/[id]");
   }
 }
 
@@ -123,6 +124,7 @@ export async function PATCH(
   try {
     const { user } = await requireMentor();
     const { id } = await params;
+    const ownedCourse = await requireCourseOwnership(id, user);
     const body = await request.json();
     const data = updateCourseSchema.parse(body);
 
@@ -130,35 +132,58 @@ export async function PATCH(
       .update(schema.courses)
       .set({
         ...data,
+        ...(data.isPublished !== undefined
+          ? { status: data.isPublished ? "published" : "draft" }
+          : {}),
         updatedAt: new Date(),
       })
-      .where(or(eq(schema.courses.id, id), eq(schema.courses.slug, id)))
+      .where(eq(schema.courses.id, ownedCourse.id))
       .returning();
-
-    if (!updated) {
-      return NextResponse.json({ success: false, error: "Course not found" }, { status: 404 });
-    }
 
     // Log audit event
     await db.insert(schema.auditLogs).values({
-      id: `log-${Date.now()}`,
+      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       actorId: user.id,
       actorName: user.name,
       actorRole: user.role,
       actionType: data.isPublished !== undefined ? "COURSE_STATUS_TOGGLED" : "COURSE_UPDATED",
+      action: data.isPublished !== undefined ? "COURSE_STATUS_TOGGLED" : "COURSE_UPDATED",
       targetId: updated.id,
       targetType: "course",
       details: `Updated course '${updated.title}' (Published: ${updated.isPublished})`,
     });
 
     return NextResponse.json({ success: true, data: updated });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    return internalErrorResponse(error, "/api/content/courses/[id]");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/content/courses/[id] PATCH");
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { user } = await requireMentor();
+    const { id } = await params;
+    const ownedCourse = await requireCourseOwnership(id, user);
+
+    await db.delete(schema.courses).where(eq(schema.courses.id, ownedCourse.id));
+
+    await db.insert(schema.auditLogs).values({
+      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: user.role,
+      actionType: "COURSE_DELETED",
+      action: "COURSE_DELETED",
+      targetId: ownedCourse.id,
+      targetType: "course",
+      details: `Deleted course '${ownedCourse.title}'`,
+    });
+
+    return NextResponse.json({ success: true, deletedId: ownedCourse.id });
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/content/courses/[id] DELETE");
   }
 }

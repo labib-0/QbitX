@@ -1,10 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { requireAdmin } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq, sql, desc } from "drizzle-orm";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     await requireAdmin();
 
@@ -48,22 +48,23 @@ export async function GET(request: NextRequest) {
       .orderBy(desc(schema.auditLogs.createdAt))
       .limit(8);
 
-    const safeRecentLogs = recentLogs.map((log: any) => {
+    const safeRecentLogs = recentLogs.map((log: typeof schema.auditLogs.$inferSelect) => {
       let detailsStr = "";
       if (typeof log.details === "string") {
         detailsStr = log.details;
       } else if (log.details && typeof log.details === "object") {
-        if ("score" in log.details && "studentName" in log.details) {
-          detailsStr = `Graded capstone for ${log.details.studentName} with score ${log.details.score}/100.`;
-        } else if ("location" in log.details) {
-          detailsStr = `Location: ${log.details.location}`;
-        } else if ("domain" in log.details) {
-          detailsStr = `Domain: ${log.details.domain} (${log.details.status || "active"})`;
-        } else if ("message" in log.details) {
-          detailsStr = String(log.details.message);
+        const d = log.details as Record<string, unknown>;
+        if ("score" in d && "studentName" in d) {
+          detailsStr = `Graded capstone for ${d.studentName} with score ${d.score}/100.`;
+        } else if ("location" in d) {
+          detailsStr = `Location: ${d.location}`;
+        } else if ("domain" in d) {
+          detailsStr = `Domain: ${d.domain} (${d.status || "active"})`;
+        } else if ("message" in d) {
+          detailsStr = String(d.message);
         } else {
           try {
-            detailsStr = JSON.stringify(log.details);
+            detailsStr = JSON.stringify(d);
           } catch {
             detailsStr = log.action || "Platform event recorded";
           }
@@ -90,13 +91,7 @@ export async function GET(request: NextRequest) {
         recentActivity: safeRecentLogs,
       },
     });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    return internalErrorResponse(error, "/api/admin/stats");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/admin/stats");
   }
 }

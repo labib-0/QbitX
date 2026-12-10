@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { DocsSettingsService } from "@/services/docs/DocsSettingsService";
 import { getServerSession } from "@/server/auth/session";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const session = await getServerSession();
     const userRole = session?.user?.role || null;
@@ -14,11 +14,12 @@ export async function GET(request: NextRequest) {
       ...accessStatus,
       userRole,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to evaluate documentation status",
+        error:
+          error instanceof Error ? error.message : "Failed to evaluate documentation status",
       },
       { status: 500 }
     );

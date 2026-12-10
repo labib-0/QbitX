@@ -3,7 +3,7 @@ import { getServerSession, requireRole } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq, or, and, ilike, sql } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 const createProjectSchema = z.object({
   title: z.string().min(3).max(150),
@@ -57,9 +57,10 @@ export async function GET(request: NextRequest) {
 
     // Filter by tech in memory if requested (since technologies is jsonb)
     const filteredProjects = tech
-      ? projectList.filter((p: any) =>
-          Array.isArray(p.technologies) &&
-          p.technologies.some((t: string) => t.toLowerCase() === tech.toLowerCase())
+      ? projectList.filter(
+          (p: typeof schema.projects.$inferSelect) =>
+            Array.isArray(p.technologies) &&
+            p.technologies.some((t: string) => t.toLowerCase() === tech.toLowerCase())
         )
       : projectList;
 
@@ -106,7 +107,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 4. Construct enriched response
-    const enrichedProjects = filteredProjects.map((p: any) => {
+    const enrichedProjects = filteredProjects.map((p: typeof schema.projects.$inferSelect) => {
       const enrollment = userEnrollmentsMap.get(p.id);
       return {
         id: p.id,
@@ -138,14 +139,14 @@ export async function GET(request: NextRequest) {
       data: enrichedProjects,
       total: enrichedProjects.length,
     });
-  } catch (error: any) {
-    return internalErrorResponse(error, "/api/projects");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/projects GET");
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireRole(["mentor", "admin", "super_admin"]);
+    await requireRole(["mentor", "admin", "super_admin"]);
     const body = await request.json();
     const validatedData = createProjectSchema.parse(body);
 
@@ -181,16 +182,7 @@ export async function POST(request: NextRequest) {
       .returning();
 
     return NextResponse.json({ success: true, data: newProject }, { status: 201 });
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ success: false, error: "Validation failed", details: error.errors }, { status: 400 });
-    }
-    return internalErrorResponse(error, "/api/projects");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/projects POST");
   }
 }

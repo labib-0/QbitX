@@ -60,8 +60,8 @@ export async function bootstrapAdmin() {
 
       console.log(`✅ Initial Super Admin '${email}' successfully created and promoted!`);
     }
-  } catch (err: any) {
-    console.error("Error creating super admin:", err.message || err);
+  } catch (err: unknown) {
+    console.error("Error creating super admin:", err instanceof Error ? err.message : err);
   }
 }
 

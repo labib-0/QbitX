@@ -3,7 +3,8 @@ import { requireRole } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq, and, sql } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
+import { dispatchAutomationEvent } from "@/services/automation/AutomationPersistence";
 
 const reviewSchema = z.object({
   submissionId: z.string().min(1, "Submission ID is required"),
@@ -19,7 +20,7 @@ export async function POST(
 ) {
   try {
     const context = await requireRole(["mentor", "admin", "super_admin"]);
-    const { id } = await params;
+    await params;
     const body = await request.json();
     const validatedData = reviewSchema.parse(body);
 
@@ -125,6 +126,17 @@ export async function POST(
       link: `/student/projects/${submission.projectId}`,
     });
 
+    if (isApproved) {
+      await dispatchAutomationEvent({
+        eventType: "project.approved",
+        actorId: context.user.id,
+        targetUserId: submission.userId,
+        targetType: "project_submission",
+        targetId: submission.id,
+        payload: { projectId: submission.projectId, score: validatedData.score },
+      });
+    }
+
     return NextResponse.json(
       {
         success: true,
@@ -133,19 +145,7 @@ export async function POST(
       },
       { status: 201 }
     );
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ForbiddenError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-    }
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: error.errors[0]?.message || "Validation failed", details: error.errors },
-        { status: 400 }
-      );
-    }
-    return internalErrorResponse(error, "/api/projects/[id]/review");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/projects/[id]/review");
   }
 }

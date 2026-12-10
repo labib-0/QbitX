@@ -31,7 +31,7 @@ export async function getServerSession(): Promise<AuthenticatedContext | null> {
     const result = await auth.api.getSession({ headers: reqHeaders });
     if (!result || !result.user) return null;
     return result as AuthenticatedContext;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -44,8 +44,12 @@ export async function requireUser(): Promise<AuthenticatedContext> {
   if (!context) {
     throw new UnauthorizedError();
   }
-  if (context.user.status === "suspended") {
-    throw new ForbiddenError("Your account has been suspended. Please contact platform administration.");
+  if (context.user.status === "suspended" || context.user.status === "deleted") {
+    throw new ForbiddenError(
+      context.user.status === "deleted"
+        ? "This account has been deleted."
+        : "Your account has been suspended. Please contact platform administration."
+    );
   }
   return context;
 }

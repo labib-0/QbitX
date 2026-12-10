@@ -69,9 +69,9 @@ export const DEFAULT_DOCS_SETTINGS: DocsSettings = {
 
 export class DocsSettingsService {
   private static getGlobalStore(): DocsSettings {
-    const g = globalThis as any;
+    const g = globalThis as { __qbitx_docs_settings?: DocsSettings };
     if (!g.__qbitx_docs_settings) {
-      g.__qbitx_docs_settings = JSON.parse(JSON.stringify(DEFAULT_DOCS_SETTINGS));
+      g.__qbitx_docs_settings = JSON.parse(JSON.stringify(DEFAULT_DOCS_SETTINGS)) as DocsSettings;
     }
     return g.__qbitx_docs_settings;
   }
@@ -199,8 +199,8 @@ export class DocsSettingsService {
   }
 
   static resetToDefaults(): DocsSettings {
-    const g = globalThis as any;
-    g.__qbitx_docs_settings = JSON.parse(JSON.stringify(DEFAULT_DOCS_SETTINGS));
+    const g = globalThis as { __qbitx_docs_settings?: DocsSettings };
+    g.__qbitx_docs_settings = JSON.parse(JSON.stringify(DEFAULT_DOCS_SETTINGS)) as DocsSettings;
     return g.__qbitx_docs_settings;
   }
 }

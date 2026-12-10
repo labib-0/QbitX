@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { DEMO_ACCOUNTS, ensureDemoAccounts } from "@/server/auth/demo-accounts";
+import { applyRateLimit } from "@/server/http/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
+    const limited = applyRateLimit(request, {
+      keyPrefix: "auth:demo-login",
+      maxRequests: 40,
+      windowMs: 60_000,
+    });
+    if (limited) return limited;
     let role = "student";
     let email = "";
     let password = "password123";
@@ -75,12 +82,15 @@ export async function POST(request: NextRequest) {
     }
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Demo Login Route Error]", error);
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Internal server error during demo authentication",
+        error:
+          error instanceof Error
+            ? error.message
+            : "Internal server error during demo authentication",
       },
       { status: 500 }
     );

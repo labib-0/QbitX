@@ -3,7 +3,7 @@ import { requireUser } from "@/server/auth/session";
 import { db, schema } from "@/server/db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
-import { internalErrorResponse } from "@/server/http/api-error";
+import { handleApiError } from "@/server/http/api-error";
 
 const enrollSchema = z.object({
   courseId: z.string().min(1, "courseId is required"),
@@ -79,16 +79,7 @@ export async function POST(request: NextRequest) {
       },
       { status: 201 }
     );
-  } catch (error: any) {
-    if (error.name === "UnauthorizedError") {
-      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
-    }
-    if (error.name === "ZodError") {
-      return NextResponse.json(
-        { success: false, error: "Invalid request payload", details: error.errors },
-        { status: 400 }
-      );
-    }
-    return internalErrorResponse(error, "/api/content/enroll");
+  } catch (error: unknown) {
+    return handleApiError(error, "/api/content/enroll");
   }
 }

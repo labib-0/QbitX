@@ -57,6 +57,13 @@
       "when": 1796853425285,
       "tag": "0007_public_catalog_and_cron",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796885187953,
+      "tag": "0008_connected_career_journey",
+      "breakpoints": true
     }
   ]
 }

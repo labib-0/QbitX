@@ -79,6 +79,10 @@ export const studentProfiles = pgTable("student_profiles", {
   careerInterests: jsonb("career_interests").$type<string[]>().default([]),
   weeklyHours: text("weekly_hours").default("10"),
   onboardingCompleted: boolean("onboarding_completed").notNull().default(false),
+  targetRoleSlug: text("target_role_slug"),
+  academicSubjects: jsonb("academic_subjects").$type<string[]>().default([]),
+  diagnosticScore: integer("diagnostic_score"),
+  diagnosticAnswers: jsonb("diagnostic_answers").$type<Record<string, unknown>>(),
   bio: text("bio"),
   githubUrl: text("github_url"),
   linkedinUrl: text("linkedin_url"),
@@ -645,6 +649,9 @@ export const skillAssessments = pgTable("skill_assessments", {
   targetScore: integer("target_score").notNull().default(90),
   endorsedBy: text("endorsed_by"),
   verifiedSource: text("verified_source"),
+  verificationStatus: text("verification_status").notNull().default("self_assessed"), // 'self_assessed' | 'quiz_verified' | 'project_verified' | 'mentor_endorsed'
+  evidenceSummary: text("evidence_summary"),
+  lastVerifiedAt: timestamp("last_verified_at"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
@@ -957,6 +964,101 @@ export const cronRuns = pgTable("cron_runs", {
   details: jsonb("details").$type<Record<string, unknown>>().default({}),
   startedAt: timestamp("started_at").notNull().defaultNow(),
   finishedAt: timestamp("finished_at").notNull().defaultNow(),
+});
+
+// ==========================================
+// 21. CONNECTED CAREER JOURNEY, MILESTONES & TEAMS (v1.7.0)
+// ==========================================
+
+export const careerRoleBlueprints = pgTable("career_role_blueprints", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  trackSlug: text("track_slug").notNull(),
+  requiredSkills: jsonb("required_skills")
+    .$type<Array<{ name: string; category: string; targetScore: number; courseId?: string; projectId?: string }>>()
+    .default([]),
+  academicPrerequisites: jsonb("academic_prerequisites")
+    .$type<Array<{ subject: string; industryBridge: string }>>()
+    .default([]),
+  recommendedCourseIds: jsonb("recommended_course_ids").$type<string[]>().default([]),
+  recommendedProjectIds: jsonb("recommended_project_ids").$type<string[]>().default([]),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const studentMilestoneProgress = pgTable(
+  "student_milestone_progress",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    milestoneId: text("milestone_id")
+      .notNull()
+      .references(() => projectMilestones.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("not_started"), // 'not_started' | 'in_progress' | 'submitted' | 'approved' | 'changes_requested'
+    checklistCompleted: jsonb("checklist_completed").$type<string[]>().default([]),
+    prUrl: text("pr_url"),
+    submissionNotes: text("submission_notes"),
+    mentorFeedback: text("mentor_feedback"),
+    reviewedBy: text("reviewed_by"),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("user_project_milestone_idx").on(table.userId, table.milestoneId)]
+);
+
+export const capstoneTeamMembers = pgTable(
+  "capstone_team_members",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => capstoneTeams.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default("Developer"),
+    joinedAt: timestamp("joined_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("capstone_team_member_idx").on(table.teamId, table.userId)]
+);
+
+export const capstoneTeamTasks = pgTable("capstone_team_tasks", {
+  id: text("id").primaryKey(),
+  teamId: text("team_id")
+    .notNull()
+    .references(() => capstoneTeams.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description"),
+  status: text("status").notNull().default("todo"), // 'todo' | 'in_progress' | 'in_review' | 'done'
+  assigneeId: text("assignee_id").references(() => users.id, { onDelete: "set null" }),
+  assigneeName: text("assignee_name"),
+  prUrl: text("pr_url"),
+  milestoneTag: text("milestone_tag"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const peerReviews = pgTable("peer_reviews", {
+  id: text("id").primaryKey(),
+  teamId: text("team_id")
+    .notNull()
+    .references(() => capstoneTeams.id, { onDelete: "cascade" }),
+  taskId: text("task_id").references(() => capstoneTeamTasks.id, { onDelete: "set null" }),
+  reviewerId: text("reviewer_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  reviewerName: text("reviewer_name").notNull(),
+  targetSubmissionUrl: text("target_submission_url"),
+  rating: integer("rating").notNull().default(5),
+  comment: text("comment").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 // ==========================================

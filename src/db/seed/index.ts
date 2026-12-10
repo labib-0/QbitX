@@ -328,6 +328,20 @@ export async function runSeed() {
     linkedinUrl: "https://linkedin.com/in/jeifer-gomes",
     portfolioUrl: "https://jeifer-gomes.dev",
     onboardingCompleted: true,
+    targetRoleSlug: "fullstack-engineer",
+    academicSubjects: [
+      "Data Structures & Algorithms",
+      "Database Management Systems (DBMS)",
+      "Object-Oriented Programming",
+      "Software Engineering",
+    ],
+    diagnosticScore: 84,
+    diagnosticAnswers: {
+      focusArea: "fullstack-engineer",
+      correctCount: 4,
+      totalQuestions: 4,
+      completedAt: new Date().toISOString(),
+    },
     xp: 6450,
     level: 14,
   };
@@ -1642,14 +1656,25 @@ export async function runSeed() {
     }
 
     const skills = [
-      { id: `sk-${uId}-1`, userId: uId, skillName: "TypeScript & Next.js 16", category: "Frontend & Full-Stack", score: 94, targetScore: 95, endorsedBy: "Dr. Tariqul Islam", verifiedSource: "Verified Capstone & Quiz" },
-      { id: `sk-${uId}-2`, userId: uId, skillName: "PostgreSQL & Drizzle ORM", category: "Data Engineering", score: 91, targetScore: 92, endorsedBy: "Dr. Tariqul Islam", verifiedSource: "Schema Architecture Audit" },
-      { id: `sk-${uId}-3`, userId: uId, skillName: "Algorithms & System Design", category: "Computer Science", score: 88, targetScore: 95, endorsedBy: "Eng. Mahbubur Rahman", verifiedSource: "DSA Lab #4 (95%)" },
-      { id: `sk-${uId}-4`, userId: uId, skillName: "LLM Orchestration & RAG", category: "Applied AI", score: 86, targetScore: 92, endorsedBy: "QbitX AI Evaluator", verifiedSource: "Project Review" },
-      { id: `sk-${uId}-5`, userId: uId, skillName: "Cloud Microservices & Security", category: "Cloud Systems", score: 84, targetScore: 90, endorsedBy: "Nusrat Jahan", verifiedSource: "Webhook Lab (92%)" },
+      { id: `sk-${uId}-1`, userId: uId, skillName: "TypeScript & Next.js 16", category: "Frontend & Full-Stack", score: 94, targetScore: 95, endorsedBy: "Dr. Tariqul Islam", verifiedSource: "Verified Capstone & Quiz", verificationStatus: "mentor_endorsed", evidenceSummary: "Endorsed after AI Code Reviewer capstone architecture review (96/100)", lastVerifiedAt: new Date(nowMs - 2 * 86400 * 1000) },
+      { id: `sk-${uId}-2`, userId: uId, skillName: "PostgreSQL & Drizzle ORM", category: "Data Engineering", score: 91, targetScore: 92, endorsedBy: "Dr. Tariqul Islam", verifiedSource: "Schema Architecture Audit", verificationStatus: "project_verified", evidenceSummary: "Passed ACID double-entry ledger schema verification on bKash simulator", lastVerifiedAt: new Date(nowMs - 4 * 86400 * 1000) },
+      { id: `sk-${uId}-3`, userId: uId, skillName: "Algorithms & System Design", category: "Computer Science", score: 88, targetScore: 95, endorsedBy: "Eng. Mahbubur Rahman", verifiedSource: "DSA Lab #4 (95%)", verificationStatus: "quiz_verified", evidenceSummary: "Scored 95% on Timed Graph & Shortest-Path Assessment", lastVerifiedAt: new Date(nowMs - 6 * 86400 * 1000) },
+      { id: `sk-${uId}-4`, userId: uId, skillName: "LLM Orchestration & RAG", category: "Applied AI", score: 86, targetScore: 92, endorsedBy: "QbitX AI Evaluator", verifiedSource: "Project Review", verificationStatus: "project_verified", evidenceSummary: "Shipped Gemini AST review pipeline in Autonomous AI Code Reviewer", lastVerifiedAt: new Date(nowMs - 3 * 86400 * 1000) },
+      { id: `sk-${uId}-5`, userId: uId, skillName: "Cloud Microservices & Security", category: "Cloud Systems", score: 84, targetScore: 90, endorsedBy: "Nusrat Jahan", verifiedSource: "Webhook Lab (92%)", verificationStatus: "self_assessed", evidenceSummary: "Practicing HMAC replay defense and horizontal Docker worker scaling", lastVerifiedAt: null },
     ];
     for (const sk of skills) {
-      await db.insert(schema.skillAssessments).values(sk).onConflictDoNothing();
+      await db
+        .insert(schema.skillAssessments)
+        .values(sk)
+        .onConflictDoUpdate({
+          target: schema.skillAssessments.id,
+          set: {
+            verificationStatus: sk.verificationStatus,
+            evidenceSummary: sk.evidenceSummary,
+            lastVerifiedAt: sk.lastVerifiedAt,
+            endorsedBy: sk.endorsedBy,
+          },
+        });
     }
 
     const internships = [
@@ -2109,6 +2134,234 @@ export async function runSeed() {
       startedAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
       finishedAt: new Date(Date.now() - 3 * 60 * 60 * 1000 + 420),
     })
+    .onConflictDoNothing();
+
+  // v1.7.0 Career Role Blueprints, Student Milestone Progress & Collaborative Squads
+  const blueprints = [
+    {
+      id: "bp-fullstack-eng",
+      slug: "fullstack-engineer",
+      title: "Full-Stack Software Engineer",
+      description: "Design end-to-end TypeScript web apps with Next.js App Router, Drizzle ORM, PostgreSQL, and production REST/SSE APIs.",
+      trackSlug: "web-ai-engineering",
+      requiredSkills: [
+        { name: "TypeScript & Next.js 16", category: "Frontend & Full-Stack", targetScore: 90, courseId: "crs-ai-web-eng", projectId: "proj-ai-code-reviewer" },
+        { name: "PostgreSQL & Drizzle ORM", category: "Data Engineering", targetScore: 88, courseId: "crs-ai-web-eng", projectId: "proj-bkash-ledger" },
+        { name: "Algorithms & System Design", category: "Computer Science", targetScore: 85, courseId: "crs-dsa-mastery", projectId: "proj-dhaka-traffic" },
+        { name: "LLM Orchestration & RAG", category: "Applied AI", targetScore: 80, courseId: "crs-ai-web-eng", projectId: "proj-ai-code-reviewer" },
+      ],
+      academicPrerequisites: [
+        { subject: "Object-Oriented Programming", industryBridge: "Clean TypeScript service interfaces, domain modeling, and dependency injection" },
+        { subject: "Database Management Systems (DBMS)", industryBridge: "PostgreSQL 3NF schemas, composite indexes, and ACID transactions in Drizzle ORM" },
+        { subject: "Software Engineering", industryBridge: "Automated testing pyramids, PR reviews, CI/CD pipelines, and observability" },
+      ],
+      recommendedCourseIds: ["crs-ai-web-eng", "crs-dsa-mastery"],
+      recommendedProjectIds: ["proj-ai-code-reviewer", "proj-bkash-ledger"],
+      isActive: true,
+    },
+    {
+      id: "bp-backend-sys",
+      slug: "backend-systems-engineer",
+      title: "Backend Systems Engineer",
+      description: "Architect resilient APIs, distributed caches, idempotent fintech ledgers, and high-concurrency relational databases.",
+      trackSlug: "cloud-systems",
+      requiredSkills: [
+        { name: "PostgreSQL & Drizzle ORM", category: "Data Engineering", targetScore: 92, courseId: "crs-cloud-backend", projectId: "proj-bkash-ledger" },
+        { name: "Cloud Microservices & Security", category: "Cloud Systems", targetScore: 90, courseId: "crs-cloud-backend", projectId: "proj-bkash-ledger" },
+        { name: "Algorithms & System Design", category: "Computer Science", targetScore: 90, courseId: "crs-dsa-mastery", projectId: "proj-distributed-kv-cache" },
+        { name: "Concurrency & Distributed Systems", category: "Cloud Systems", targetScore: 85, courseId: "crs-cloud-backend", projectId: "proj-distributed-kv-cache" },
+      ],
+      academicPrerequisites: [
+        { subject: "Operating Systems", industryBridge: "Worker processes, thread pools, memory pressure, and Docker container scheduling" },
+        { subject: "Computer Networks", industryBridge: "HTTP/2, SSE streams, rate limiting, TLS termination, and webhook HMAC verification" },
+        { subject: "Database Management Systems (DBMS)", industryBridge: "Row-level locking, MVCC isolation levels, and query plan tuning" },
+      ],
+      recommendedCourseIds: ["crs-cloud-backend", "crs-dsa-mastery"],
+      recommendedProjectIds: ["proj-bkash-ledger", "proj-distributed-kv-cache"],
+      isActive: true,
+    },
+    {
+      id: "bp-ai-ml-eng",
+      slug: "ai-ml-engineer",
+      title: "AI & ML Engineer",
+      description: "Build production LLM workflows, structured RAG pipelines, NLP tokenizers, and intelligent evaluation harnesses.",
+      trackSlug: "web-ai-engineering",
+      requiredSkills: [
+        { name: "LLM Orchestration & RAG", category: "Applied AI", targetScore: 92, courseId: "crs-bengali-nlp", projectId: "proj-bangla-ocr" },
+        { name: "Python & NLP Engineering", category: "Applied AI", targetScore: 88, courseId: "crs-bengali-nlp", projectId: "proj-bangla-ocr" },
+        { name: "Algorithms & System Design", category: "Computer Science", targetScore: 85, courseId: "crs-dsa-mastery", projectId: "proj-dhaka-traffic" },
+        { name: "TypeScript & Next.js 16", category: "Frontend & Full-Stack", targetScore: 80, courseId: "crs-ai-web-eng", projectId: "proj-ai-code-reviewer" },
+      ],
+      academicPrerequisites: [
+        { subject: "Linear Algebra & Probability", industryBridge: "Vector embeddings, cosine similarity search, and transformer attention scoring" },
+        { subject: "Data Structures & Algorithms", industryBridge: "Beam search, graph traversal for GraphRAG, and tokenizer prefix trees" },
+        { subject: "Artificial Intelligence", industryBridge: "Prompt evaluation rubrics, grounded context retrieval, and hallucination checks" },
+      ],
+      recommendedCourseIds: ["crs-bengali-nlp", "crs-ai-web-eng"],
+      recommendedProjectIds: ["proj-bangla-ocr", "proj-ai-code-reviewer"],
+      isActive: true,
+    },
+    {
+      id: "bp-frontend-eng",
+      slug: "frontend-engineer",
+      title: "Frontend Engineer",
+      description: "Craft responsive, accessible, real-time React 19 + Next.js interfaces with strong state architecture and performance discipline.",
+      trackSlug: "web-ai-engineering",
+      requiredSkills: [
+        { name: "TypeScript & Next.js 16", category: "Frontend & Full-Stack", targetScore: 94, courseId: "crs-ai-web-eng", projectId: "proj-chaldal-inventory" },
+        { name: "UI Architecture & Accessibility", category: "Frontend & Full-Stack", targetScore: 88, courseId: "crs-ai-web-eng", projectId: "proj-chaldal-inventory" },
+        { name: "State Sync & Realtime UX", category: "Frontend & Full-Stack", targetScore: 86, courseId: "crs-ai-web-eng", projectId: "proj-ai-code-reviewer" },
+        { name: "Algorithms & System Design", category: "Computer Science", targetScore: 80, courseId: "crs-dsa-mastery", projectId: "proj-dhaka-traffic" },
+      ],
+      academicPrerequisites: [
+        { subject: "Human-Computer Interaction", industryBridge: "WCAG keyboard navigation, focus trapping, skeleton states, and perceived latency" },
+        { subject: "Data Structures & Algorithms", industryBridge: "Tree reconciliation, graph visualization state, and search debouncing" },
+      ],
+      recommendedCourseIds: ["crs-ai-web-eng", "crs-dsa-mastery"],
+      recommendedProjectIds: ["proj-chaldal-inventory", "proj-ai-code-reviewer"],
+      isActive: true,
+    },
+    {
+      id: "bp-devops-cloud",
+      slug: "devops-cloud-engineer",
+      title: "DevOps & Cloud Engineer",
+      description: "Automate containerized CI/CD workflows, PostgreSQL failover parity, zero-downtime builds, and production observability.",
+      trackSlug: "cloud-systems",
+      requiredSkills: [
+        { name: "Cloud Microservices & Security", category: "Cloud Systems", targetScore: 92, courseId: "crs-cloud-backend", projectId: "proj-bkash-ledger" },
+        { name: "Docker, CI/CD & Linux", category: "Cloud Systems", targetScore: 90, courseId: "crs-cloud-backend", projectId: "proj-distributed-kv-cache" },
+        { name: "PostgreSQL & Drizzle ORM", category: "Data Engineering", targetScore: 86, courseId: "crs-cloud-backend", projectId: "proj-bkash-ledger" },
+        { name: "Observability & Reliability", category: "Cloud Systems", targetScore: 85, courseId: "crs-cloud-backend", projectId: "proj-distributed-kv-cache" },
+      ],
+      academicPrerequisites: [
+        { subject: "Operating Systems", industryBridge: "Multi-stage container images, process signals, cron daemons, and filesystem mounts" },
+        { subject: "Computer Networks", industryBridge: "Reverse proxies, CSP headers, rate limiting, and health probes" },
+      ],
+      recommendedCourseIds: ["crs-cloud-backend", "crs-dsa-mastery"],
+      recommendedProjectIds: ["proj-distributed-kv-cache", "proj-bkash-ledger"],
+      isActive: true,
+    },
+  ];
+  for (const bp of blueprints) {
+    await db.insert(schema.careerRoleBlueprints).values(bp).onConflictDoNothing();
+  }
+
+  for (const uId of [student1Id, jeiferId]) {
+    const msProgressSeeds = [
+      {
+        id: `msp-${uId}-p1-1`,
+        userId: uId,
+        projectId: proj1.id,
+        milestoneId: "ms-p1-1",
+        status: "approved",
+        checklistCompleted: ["Validate github.com/:owner/:repo URLs", "Create submission record in PostgreSQL with pending status"],
+        prUrl: "https://github.com/jeifer-gomes/ai-code-reviewer-platform/pull/1",
+        submissionNotes: "Implemented Zod GitHub regex validator and Drizzle submissions schema.",
+        mentorFeedback: "Clean regex edge-case handling and indexed foreign keys.",
+        reviewedBy: "Dr. Tariqul Islam",
+      },
+      {
+        id: `msp-${uId}-p1-2`,
+        userId: uId,
+        projectId: proj1.id,
+        milestoneId: "ms-p1-2",
+        status: "approved",
+        checklistCompleted: ["Define Zod schema for code review findings", "Enforce timeout and error handling"],
+        prUrl: "https://github.com/jeifer-gomes/ai-code-reviewer-platform/pull/2",
+        submissionNotes: "Integrated multi-provider review pipeline with AbortSignal timeout and DemoAI fallback.",
+        mentorFeedback: "Verified deterministic fallback works offline too.",
+        reviewedBy: "Dr. Tariqul Islam",
+      },
+      {
+        id: `msp-${uId}-bkash-1`,
+        userId: uId,
+        projectId: proj3.id,
+        milestoneId: "ms-bkash-1",
+        status: "in_progress",
+        checklistCompleted: ["Design atomic transfer transaction in PostgreSQL"],
+        prUrl: "https://github.com/jeifer-gomes/bkash-ledger-simulator/pull/1",
+        submissionNotes: "Transactional ledger entries in place; adding non-negative constraint test next.",
+      },
+    ];
+    for (const msp of msProgressSeeds) {
+      await db.insert(schema.studentMilestoneProgress).values(msp).onConflictDoNothing();
+    }
+  }
+
+  // Link relational team members, Kanban tasks & peer reviews for seeded capstone teams
+  await db
+    .insert(schema.capstoneTeamMembers)
+    .values([
+      { id: "ctm-padma-jeifer", teamId: "team-padma-mesh", userId: student1Id, role: "Systems Lead" },
+      { id: "ctm-padma-jeifer-dir", teamId: "team-padma-mesh", userId: jeiferId, role: "Systems Lead" },
+      { id: "ctm-padma-anika", teamId: "team-padma-mesh", userId: "usr-student-anika", role: "AI & Routing" },
+      { id: "ctm-meghna-nafis", teamId: "team-meghna-fintech", userId: "usr-student-nafis", role: "Backend Engineer" },
+      { id: "ctm-meghna-sumaiya", teamId: "team-meghna-fintech", userId: "usr-student-sumaiya", role: "ML Risk Analyst" },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(schema.capstoneTeamTasks)
+    .values([
+      {
+        id: "ctt-padma-1",
+        teamId: "team-padma-mesh",
+        title: "Index GTFS Metro stop edges in PostgreSQL",
+        description: "Add composite btree index for fast Dijkstra transfer adjacency lookups.",
+        status: "done",
+        assigneeId: jeiferId,
+        assigneeName: "Jeifer Gomes",
+        prUrl: "https://github.com/jeifer-gomes/padma-transit-mesh/pull/14",
+        milestoneTag: "Milestone 1",
+      },
+      {
+        id: "ctt-padma-2",
+        teamId: "team-padma-mesh",
+        title: "Add fare matrix API response caching",
+        description: "Reduce peak-hour latency across Motijheel–Uttara station queries.",
+        status: "in_review",
+        assigneeId: "usr-student-anika",
+        assigneeName: "Anika Tabassum",
+        prUrl: "https://github.com/jeifer-gomes/padma-transit-mesh/pull/19",
+        milestoneTag: "Milestone 2",
+      },
+      {
+        id: "ctt-padma-3",
+        teamId: "team-padma-mesh",
+        title: "Verify SSE live congestion alerts under load",
+        description: "Test reconnect backoff and stale event deduplication on mobile viewport.",
+        status: "in_progress",
+        assigneeId: jeiferId,
+        assigneeName: "Jeifer Gomes",
+        milestoneTag: "Milestone 3",
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(schema.peerReviews)
+    .values([
+      {
+        id: "pr-padma-1",
+        teamId: "team-padma-mesh",
+        taskId: "ctt-padma-2",
+        reviewerId: jeiferId,
+        reviewerName: "Jeifer Gomes",
+        targetSubmissionUrl: "https://github.com/jeifer-gomes/padma-transit-mesh/pull/19",
+        rating: 5,
+        comment: "Great cache key normalization by station pair! Suggest adding TTL jitter to avoid synchronized cache stampedes.",
+      },
+      {
+        id: "pr-padma-2",
+        teamId: "team-padma-mesh",
+        taskId: "ctt-padma-1",
+        reviewerId: "usr-student-anika",
+        reviewerName: "Anika Tabassum",
+        targetSubmissionUrl: "https://github.com/jeifer-gomes/padma-transit-mesh/pull/14",
+        rating: 5,
+        comment: "Query latency dropped from 140ms to 11ms on 20k edge dataset after the composite index.",
+      },
+    ])
     .onConflictDoNothing();
 
   console.log("✅ QbitX database seed completed successfully!");

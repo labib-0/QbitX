@@ -4,8 +4,15 @@ import { db, getRawClient, schema } from "./index";
 
 export async function ensureDbSchema() {
   try {
-    // Fast short-circuit when latest schema migration is already applied (e.g. Postgres 16 via drizzle-kit)
-    await db.select({ id: schema.cronRuns.id }).from(schema.cronRuns).limit(1);
+    // Fast short-circuit when latest schema migration (0008) is already applied
+    await db
+      .select({ id: schema.careerRoleBlueprints.id })
+      .from(schema.careerRoleBlueprints)
+      .limit(1);
+    await db
+      .select({ targetRoleSlug: schema.studentProfiles.targetRoleSlug })
+      .from(schema.studentProfiles)
+      .limit(1);
     return;
   } catch {
     // Schema not initialized yet; fall through to apply SQL migrations cleanly

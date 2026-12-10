@@ -16,12 +16,12 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
   });
 
   describe("Drizzle Journal & Migration Metadata Verification", () => {
-    it("ensures _journal.json registers all migration files up to 0007", () => {
+    it("ensures _journal.json registers all migration files up to 0008", () => {
       const journalPath = path.join(process.cwd(), "src/server/db/migrations/meta/_journal.json");
       expect(fs.existsSync(journalPath)).toBe(true);
 
       const journal = JSON.parse(fs.readFileSync(journalPath, "utf-8"));
-      expect(journal.entries.length).toBeGreaterThanOrEqual(8);
+      expect(journal.entries.length).toBeGreaterThanOrEqual(9);
 
       const tags = journal.entries.map((e: { tag: string }) => e.tag);
       expect(tags).toContain("0000_unique_solo");
@@ -32,6 +32,7 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
       expect(tags).toContain("0005_phase3_community_career_uploads");
       expect(tags).toContain("0006_billing_and_entitlements");
       expect(tags).toContain("0007_public_catalog_and_cron");
+      expect(tags).toContain("0008_connected_career_journey");
 
       // Verify corresponding SQL and snapshot files exist on disk
       for (const entry of journal.entries) {
@@ -50,11 +51,11 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
       const migrationsFolder = path.join(process.cwd(), "src/server/db/migrations");
       await migrate(db, { migrationsFolder });
 
-      // Verify __drizzle_migrations table has all 8 migrations recorded
+      // Verify __drizzle_migrations table has all 9 migrations recorded
       const migHistory = await client.query<{ id: number; hash: string; created_at: string }>(
         "SELECT * FROM drizzle.__drizzle_migrations ORDER BY id ASC;"
       );
-      expect(migHistory.rows.length).toBe(8);
+      expect(migHistory.rows.length).toBe(9);
 
       // Verify all tables exist
       const tableCheck = await client.query<{ table_name: string }>(
@@ -102,6 +103,11 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
       expect(tables).toContain("billing_invoices");
       expect(tables).toContain("billing_events");
       expect(tables).toContain("cron_runs");
+      expect(tables).toContain("career_role_blueprints");
+      expect(tables).toContain("student_milestone_progress");
+      expect(tables).toContain("capstone_team_members");
+      expect(tables).toContain("capstone_team_tasks");
+      expect(tables).toContain("peer_reviews");
     });
   });
 

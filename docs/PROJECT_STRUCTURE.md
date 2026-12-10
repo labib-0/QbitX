@@ -1,46 +1,34 @@
-# QbitX Project Structure & Directory Mapping (RC-1)
+# QbitX Project Structure & Flat Documentation Layout
 
-```
+```text
 QbitX/
-├── docs/                        # Complete technical documentation suite
-│   ├── README.md                # Documentation Hub Index
-│   ├── SYSTEM_ARCHITECTURE.md   # Architecture & Mermaid flows
-│   ├── DATABASE_SCHEMA.md       # Schemas & ER Diagram
-│   ├── API_DOCUMENTATION.md     # API Endpoint Catalog
-│   ├── COMPONENT_GUIDE.md       # UI Components Guide
-│   ├── RBAC.md                  # Role Matrix & Guards
-│   ├── DEPLOYMENT_GUIDE.md      # Vercel Deployment Guide
-│   ├── CONTRIBUTING.md          # Coding & Git Standards
-│   ├── PROJECT_STRUCTURE.md     # Directory Tree Mapping
-│   ├── CHANGELOG.md             # Complete Release Log
-│   ├── TESTING.md               # Test Suite & Verification Report
-│   └── ROADMAP.md               # Completed vs. Future Roadmap
-├── public/                      # Static assets & transparent logos
-├── src/
-│   ├── app/                     # Next.js 16 App Router pages & API handlers
-│   │   ├── admin/               # Admin Portal routes (/admin/*)
-│   │   ├── api/                 # Serverless API routes (/api/*)
-│   │   ├── mentor/              # Mentor Portal routes (/mentor/*)
-│   │   ├── portfolio/           # Shareable public portfolio routes (/portfolio/[username])
-│   │   └── student/             # Student Portal routes (/student/*)
-│   ├── components/              # Modular UI components
-│   │   ├── admin-dashboard/     # Admin Management Widgets
-│   │   ├── career/              # Career Development & Portfolio Components
-│   │   ├── mentor-dashboard/    # Mentor Operations & Builder Components
-│   │   ├── onboarding/          # Guided Onboarding Tour
-│   │   ├── search/              # Global Ctrl+K Omnibox Search
-│   │   ├── student-dashboard/   # Student Workspace Components
-│   │   ├── ui/                  # Skeleton Loaders & Core Controls
-│   │   └── workspace/           # Learning Workspace Renderers & Panels
-│   ├── context/                 # Auth & Theme Context Providers
-│   ├── lib/                     # Supabase & Data Helpers
-│   ├── services/                # Decoupled Core Services
-│   │   ├── admin/               # Admin & Permission Services
-│   │   ├── ai/                  # AI Provider Layer (Demo & Extension Hooks)
-│   │   ├── automation/          # EventBus, WorkflowEngine, JobScheduler, QueueManager
-│   │   ├── career/              # Career & Resume Services
-│   │   ├── content/             # Content Hierarchy & Builder Services
-│   │   └── mentor/              # Mentor Success & Audit Services
-│   └── types/                   # TypeScript interfaces & domain models
-└── package.json                 # Project dependencies & npm scripts
+├── .github/workflows/ci.yml    # GitHub Actions CI quality & E2E gate
+├── Dockerfile                  # Multi-stage Next.js standalone image
+├── docker-compose.yml          # PostgreSQL 16 + auto-migrate + app stack
+├── next.config.ts              # Conditional standalone output, image hosts, security headers
+├── docs/                       # Strictly flat platform documentation (no subdirectories)
+│   ├── README.md
+│   ├── SYSTEM_ARCHITECTURE.md
+│   ├── ARCHITECTURE_DECISIONS.md
+│   ├── DATABASE_SCHEMA.md
+│   ├── DATABASE_OPERATIONS.md
+│   ├── API_DOCUMENTATION.md
+│   ├── DEPLOYMENT_GUIDE.md
+│   ├── FEATURE_MATRIX.md
+│   ├── RBAC.md
+│   ├── SECURITY.md
+│   ├── TESTING.md
+│   ├── CHANGELOG.md
+│   ├── RELEASE_HISTORY.md
+│   └── ROADMAP.md
+├── e2e/                        # Playwright Desktop Chrome & Mobile E2E tests
+├── public/                     # Compressed brand logos & gitkept local upload store
+└── src/
+    ├── proxy.ts                # Next.js 16 edge proxy (auth redirects, security headers, x-request-id)
+    ├── hooks/                  # Client React hooks (useRealtimeEvents SSE client)
+    ├── app/                    # App Router pages, global-error, portal loading skeletons & API routes
+    ├── components/             # Student, Mentor, Admin dashboards, Workspace, Career & Search UI
+    ├── server/                 # Server-only modules: auth, billing, db, email, http, observability, realtime, storage
+    ├── services/               # AI multi-provider adapters & domain automation engine
+    └── tests/                  # Vitest unit & integration test suites
 ```

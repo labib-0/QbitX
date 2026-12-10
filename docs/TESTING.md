@@ -1,32 +1,28 @@
-# QbitX Testing & Verification Report (Release Candidate RC-1)
+# QbitX Automated Testing & Verification Strategy
 
-## 1. Route Verification Matrix (64/64 Routes Passing)
-
-| Portal Area | Route | Status | Type | Verification Notes |
-| :--- | :--- | :---: | :---: | :--- |
-| **Landing & Auth** | `/` | ✅ | Static | Prerendered landing page & brand overview. |
-| **Landing & Auth** | `/login/student` | ✅ | Static | Student authentication login portal. |
-| **Landing & Auth** | `/login/mentor` | ✅ | Static | Verified mentor login portal. |
-| **Landing & Auth** | `/register/student` | ✅ | Static | Student registration onboarding. |
-| **Student Portal** | `/student/dashboard` | ✅ | Static | Master student dashboard. |
-| **Student Portal** | `/student/workspace` | ✅ | Static | Distraction-free learning course player. |
-| **Mentor Portal** | `/mentor/dashboard` | ✅ | Static | Master mentor operations dashboard. |
-| **Mentor Portal** | `/mentor/students` | ✅ | Static | Student roster & early intervention. |
-| **Mentor Portal** | `/mentor/builder` | ✅ | Static | Course builder studio canvas. |
-| **Mentor Portal** | `/mentor/assignments` | ✅ | Static | Assessment inbox & rubric grading. |
-| **Admin Portal** | `/admin/dashboard` | ✅ | Static | Executive metrics & uptime control. |
-| **Admin Portal** | `/admin/users` | ✅ | Static | Unified platform user management. |
-| **Admin Portal** | `/admin/mentors` | ✅ | Static | Senior mentor approval hub. |
-| **Admin Portal** | `/admin/courses` | ✅ | Static | Course quality oversight & governance. |
-| **Admin Portal** | `/admin/audit` | ✅ | Static | System audit log stream inspector. |
-| **Admin Portal** | `/admin/health` | ✅ | Static | Infrastructure & API health monitor. |
-| **Public Portfolio**| `/portfolio/[username]`| ✅ | Dynamic | Shareable public portfolio profile. |
-| **API Handlers** | `/api/*` (23 routes) | ✅ | Dynamic | Serverless API routes. |
+Comprehensive multi-layer verification suite covering Drizzle PostgreSQL migrations, API security & RBAC guards, commercial billing, real-time SSE streams, storage/rate-limit infrastructure, production compilation, and Desktop + Mobile Playwright journeys.
 
 ---
 
-## 2. Build Verification Summary
+## 1. Automated Verification Stack
 
-- **TypeScript Compilation**: Passed (0 errors).
-- **Next.js Turbopack Build**: 64/64 pages compiled cleanly in 910ms.
-- **Console Errors**: 0 critical runtime errors.
+| Layer | Runner | Scope |
+| :--- | :--- | :--- |
+| **Type Safety** | `npx tsc --noEmit` | Full-project strict TypeScript check (`0` errors) |
+| **Code Quality** | `npm run lint` | ESLint across Next.js 16 + React 19 (`0` errors, `0` warnings) |
+| **Unit & Integration** | `npx vitest run` | **18 test files / 145 assertions** against isolated PGlite, PostgreSQL 16 (CI), & route handlers |
+| **Database Seed** | `npx tsx scripts/bootstrap-demo.ts` | Idempotent bootstrap of demo accounts, curriculum, guilds, billing tiers, and cron seed |
+| **Production Build** | `node scripts/vercel-build.js` | Next.js 16.2.10 Turbopack build (**124 routes compiled**, `0` NFT warnings) |
+| **Browser E2E** | `npm run test:e2e` | **44 Playwright checks** across `Desktop Chrome` and `Mobile Responsive` (`Pixel 5`) |
+| **Post-Deploy Smoke** | `npm run smoke-test` | Verifies public HTML/SEO (`200`), health/billing JSON, security/CSP headers, and `401` enforcement |
+| **CI Release Gate** | `.github/workflows/ci.yml` | Runs full `verify`, `postgres-parity` (`postgres:16-alpine`), and `docker-build` jobs on `main` |
+
+---
+
+## 2. Key Test Suites (`src/tests/` & `e2e/`)
+
+- **Database & Migrations (`migrations.test.ts`, `database.test.ts`)**: Verifies `_journal.json` entries `0000`–`0007` (**64 PostgreSQL tables**), clean schema upgrades, FK cascades, and production `DATABASE_URL` enforcement.
+- **Security, RBAC & Uploads (`api-security.test.ts`, `auth-security.test.ts`, `phase3-security-authoring.test.ts`)**: Verifies unauthenticated `401` rejections, IDOR ownership protection (`requireCourseOwnership`), upload MIME & magic-byte validation, >5 MB / path-traversal rejections, security/CSP headers, `/robots.txt`, and dynamic `/sitemap.xml`.
+- **Billing, Real-Time SSE & Infra (`phase4-billing-realtime-infra.test.ts`)**: Verifies Demo Checkout upgrades, downloadable receipts, Stripe HMAC signature verification & event deduplication, HTTP `402` plan quota enforcement, Admin MRR KPIs, authenticated SSE handshake/filtering, S3 SigV4 & local `StorageProvider`, and Upstash Redis rate-limit headers.
+- **Public Catalog, Scheduled Cron & Privacy (`phase5-public-cron-privacy.test.ts`)**: Verifies public syllabus isolation (zero answer/content leaks), `/api/cron/run` bearer secret & idempotent interventions/reminders/cleanup, active session management, password rotation, secret-free JSON data export, and safe demo-protected account deletion.
+- **Playwright Browser Journeys (`e2e/student.spec.ts`, `e2e/mentor.spec.ts`, `e2e/admin.spec.ts`)**: End-to-end verification across public `/courses` & `/courses/[id]` syllabus preview, `/mentors` directory, registration, onboarding, YouTube workspace, Coding Playground sandbox & AI code review, Community Guilds, Learning Family, Career Resume Builder & Mock Interviews, Pricing -> Demo Checkout -> Billing Settings -> Security & Privacy controls -> SSE stream, Mentor Authoring Studio & Direct Messaging, and Admin User search, Oversight, Billing MRR, Runtime Health & Maintenance Cron trigger.

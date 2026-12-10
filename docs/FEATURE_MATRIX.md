@@ -1,24 +1,31 @@
-# QbitX Platform Feature & Role Permission Matrix (RC-1)
+# QbitX Platform Feature & Role Permission Matrix
 
-Comprehensive comparison matrix of platform features across Student, Mentor, and Admin roles.
+Synchronized against server-side route guards in `src/server/auth/session.ts`, `src/server/auth/course-ownership.ts`, and plan quotas in `src/server/billing/index.ts`.
 
----
-
-| Platform Feature | Student (`student`) | Mentor (`mentor`) | Admin (`super_admin`) |
-| :--- | :---: | :---: | :---: |
-| **View Courses & Lessons** | ✅ | ✅ | ✅ |
-| **Interactive Code Editor Playground** | ✅ | ✅ | ✅ |
-| **24/7 AI Code Mentor Chat** | ✅ | ✅ | ✅ |
-| **Submit Assignments & Coding Labs** | ✅ | ❌ | ❌ |
-| **View Student Digital Portfolio** | ✅ | ✅ | ✅ |
-| **Export ATS Resume PDF** | ✅ | ❌ | ❌ |
-| **Author & Edit Courses in Studio** | ❌ | ✅ | ✅ |
-| **Publish Courses to Students** | ❌ | ✅ | ✅ |
-| **Grade Assignments with Rubrics** | ❌ | ✅ | ✅ |
-| **Early Student Risk Intervention** | ❌ | ✅ | ✅ |
-| **Approve Senior Mentor Applications** | ❌ | ❌ | ✅ |
-| **Manage Platform User Accounts** | ❌ | ❌ | ✅ |
-| **Manage Multi-Tenant Organizations** | ❌ | ❌ | ✅ |
-| **Configure System Feature Flags** | ❌ | ❌ | ✅ |
-| **Inspect System Audit Logs Stream** | ❌ | ❌ | ✅ |
-| **Dispatch Global Broadcast Alerts** | ❌ | ❌ | ✅ |
+| Platform Capability | Public / Guest | Student (`student`) | Mentor (`mentor`) | Admin (`admin` / `super_admin`) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Public Course Catalog, Syllabus & Mentor Directory** | ✅ (`/courses`, `/courses/[id]`, `/mentors`) | ✅ | ✅ | ✅ |
+| **View `/docs` Pitch Deck & Whitepaper** | Scheduled Window / Override | Scheduled Window / Override | Scheduled Window / Override | Always (Admin Override) |
+| **Account Sessions, Password Rotation, JSON Export & Safe Deletion** | ❌ | ✅ (`Settings`) | ✅ | ✅ (Protected in Demo) |
+| **Export Public LaTeX CV & View `/portfolio/[username]`** | ✅ | ✅ | ✅ | ✅ |
+| **View Public Subscription Pricing Plans (`/api/billing/plans`)** | ✅ | ✅ | ✅ | ✅ |
+| **Self-Serve Plan Checkout, Portal & Invoice Receipts** | ❌ | ✅ | ✅ | ✅ |
+| **Real-Time Notifications, DMs, Announcements & Q&A (SSE)** | ❌ | ✅ | ✅ | ✅ |
+| **Browse & Search Published Courses (`Ctrl+K`)** | Partial | ✅ | ✅ | ✅ |
+| **Interactive Video Resume & Live Session RSVP/Q&A** | ❌ | ✅ | ✅ | ✅ |
+| **Sandboxed JS/TS & Python Coding Playground + AI Code Review** | ❌ | ✅ (Tier Quota) | ✅ | ✅ (Unlimited) |
+| **24/7 Multi-Provider Socratic AI Mentor & Mock Interviews** | ❌ | ✅ (Tier Quota) | ✅ | ✅ (Unlimited) |
+| **Join Guilds, Publish Posts & Cohort Check-Ins** | ❌ | ✅ | ✅ | ✅ |
+| **Flag Content to Moderation Queue** | ❌ | ✅ | ✅ | ✅ |
+| **Career Suite: Roadmaps, Skills, Internships, Resume Builder** | ❌ | ✅ | ✅ | ✅ |
+| **GitHub Repo Sync & Portfolio Import** | ❌ | ✅ | ✅ | ✅ |
+| **Upload Profile Pictures & Course Media (`S3` or `Local`)** | ❌ | ✅ | ✅ | ✅ |
+| **Author Courses, Modules, Lessons, Quizzes & Rubrics (Owned Only)** | ❌ | ❌ | ✅ (`requireCourseOwnership`) | ✅ (Global) |
+| **Validate & Publish/Unpublish Courses (Audit-Logged)** | ❌ | ❌ | ✅ (`requireCourseOwnership`) | ✅ (Global) |
+| **Grade Capstone Submissions & Issue Verified Certificates** | ❌ | ❌ | ✅ | ✅ |
+| **Office Hours Calendar, Direct Messages & PASS Early Interventions** | ❌ | Book / Reply Only | ✅ Full Schedule | ✅ |
+| **Approve Mentors & Manage Partner Organizations** | ❌ | ❌ | ❌ | ✅ |
+| **Manage All User Accounts, Courses & Moderation Queue** | ❌ | ❌ | ❌ | ✅ |
+| **Inspect Commercial Revenue (MRR/Invoices) & Runtime Health** | ❌ | ❌ | ❌ | ✅ |
+| **Schedule `/docs` Visibility Window & Feature Flags** | ❌ | ❌ | ❌ | ✅ |
+| **Trigger Automation Rules, Scheduled Jobs & Maintenance Cron** | ❌ | ❌ | ❌ | ✅ (`/api/cron/run`) |

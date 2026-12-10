@@ -1,4 +1,4 @@
-# QbitX — Next-Generation Interactive Learning & Engineering Platform (Release Candidate RC-1)
+# QbitX — Next-Generation Interactive Learning & Engineering Platform (v1.5.0)
 
 [![Next.js 16](https://img.shields.io/badge/Next.js-16.2.10-black?logo=next.js)](https://nextjs.org/)
 [![React 19](https://img.shields.io/badge/React-19.0.0-blue?logo=react)](https://react.dev/)
@@ -33,7 +33,7 @@ Complete technical documentation is located under the [`/docs`](./docs) director
 - 🤝 **[Contribution & Git Guidelines](./docs/CONTRIBUTING.md)**
 - 📁 **[Project Directory Structure](./docs/PROJECT_STRUCTURE.md)**
 - 📜 **[Phase Changelog](./docs/CHANGELOG.md)**
-- 🧪 **[Testing & 64/64 Route Verification](./docs/TESTING.md)**
+- 🧪 **[Testing & Verification Report](./docs/TESTING.md)**
 - 🗺️ **[Product Roadmap](./docs/ROADMAP.md)**
 
 ---

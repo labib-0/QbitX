@@ -1,41 +1,146 @@
-# QbitX API Endpoint Catalog (RC-1)
+# QbitX API Endpoint Catalog
 
-Complete documentation of all 23 server-side API routes under `src/app/api/`.
-
----
-
-## 1. Content Architecture APIs (`/api/content/*`)
-
-| Endpoint | Method | Role Required | Description |
-| :--- | :--- | :--- | :--- |
-| `/api/content/tracks` | GET | All Roles | Fetch learning tracks hierarchy. |
-| `/api/content/courses` | GET | All Roles | Retrieve course list or single course by ID/slug. |
-| `/api/content/modules` | GET | All Roles | Retrieve modules for a course. |
-| `/api/content/lessons` | GET | All Roles | Retrieve lesson activities. |
-| `/api/content/activities` | GET | All Roles | Retrieve activity details (video, coding lab, reading). |
-| `/api/content/progress` | GET / POST | Student / Mentor | Fetch or update student progress. |
-| `/api/content/resources` | GET | All Roles | Fetch downloadable lab resources & code starters. |
-| `/api/content/search` | GET | All Roles | Search course content. |
-| `/api/content/builder` | POST / PUT | Mentor / Admin | Author, update, or publish course content. |
+Complete catalog of all **87 Next.js App Router API routes** under `src/app/api/`, verified against live RBAC guards (`src/server/auth/session.ts` and `src/server/auth/course-ownership.ts`), Zod schemas, billing entitlement checks (`src/server/billing/index.ts`), and sliding-window rate limits (`src/server/http/rate-limit.ts`).
 
 ---
 
-## 2. Workspace & AI APIs (`/api/workspace/*`, `/api/ai/*`)
+## 1. Authentication & Mentorship Discovery (`/api/auth/*`, `/api/mentors/*`, `/api/mentorship/*`)
 
-| Endpoint | Method | Role Required | Description |
+| Endpoint | Methods | Auth Guard | Notes |
 | :--- | :--- | :--- | :--- |
-| `/api/ai/chat` | POST | Student / Mentor | Stream AI Mentor chat response with simulated multi-stage thinking. |
-| `/api/workspace/notes` | GET / POST | Student | Manage student private notes. |
-| `/api/workspace/bookmarks` | GET / POST | Student | Manage workspace lesson bookmarks. |
-| `/api/workspace/discussions` | GET / POST | Student / Mentor | Post & view class discussion threads. |
-| `/api/workspace/events` | GET | Student | Fetch upcoming live coding sessions & office hours. |
+| `/api/auth/[...all]` | GET, POST | Public / Better-Auth | Email/password signup/login, session issue/refresh, verification & password reset flows. |
+| `/api/auth/demo-login` | GET, POST | Public (Rate Limited) | 1-click evaluator login for Student, Mentor, and Super Admin accounts. |
+| `/api/mentors` | GET, POST | Public / Logged-in | Search public approved mentor directory; submit mentor application (sets pending approval). |
+| `/api/mentors/me` | GET | `requireUser` | Fetch current mentor application and approval status. |
+| `/api/mentorship/request` | GET, POST | `requireUser` | Create or list 1:1 mentorship requests. |
+| `/api/mentorship/request/[id]` | PATCH | `requireMentor` / Owner | Accept, decline, or update mentorship request status. |
 
 ---
 
-## 3. Automation Engine APIs (`/api/automation/*`)
+## 2. Student Dashboard, Profile & Career Suite (`/api/student/*`, `/api/career/*`, `/api/github`, `/api/support`, `/api/portfolio/*`)
 
-| Endpoint | Method | Role Required | Description |
+| Endpoint | Methods | Auth Guard | Notes |
 | :--- | :--- | :--- | :--- |
-| `/api/automation/events` | POST | System / Admin | Publish platform events to Central EventBus. |
-| `/api/automation/jobs` | GET / POST | System / Admin | Fetch scheduled cron job statuses or trigger manual execution. |
-| `/api/automation/rules` | GET | Admin | Retrieve active workflow rules and execution audit logs. |
+| `/api/student/dashboard` | GET | `requireUser` | Aggregated enrollments, XP/level, active projects, unread alerts, GitHub sync state. |
+| `/api/student/profile` | GET, PATCH | `requireUser` | Read and update student academic/social profile. |
+| `/api/student/notifications` | GET, POST | `requireUser` | Fetch notifications; mark individual or all notifications read. |
+| `/api/student/certificates` | GET | `requireUser` | Retrieve student certificates and verification codes. |
+| `/api/student/onboarding` | GET, POST | `requireUser` | Read/persist onboarding tour and profile setup progress. |
+| `/api/student/settings/theme` | POST | `requireUser` | Persist theme preference. |
+| `/api/student/sessions` | GET, DELETE | `requireUser` (Rate Limited) | List active signed-in devices (`isCurrent`, IP, user-agent, expiry) and revoke single or other sessions. |
+| `/api/student/account/password` | POST | `requireUser` (Rate Limited) | Verify current password via Better-Auth crypto, update hash, and optionally revoke other sessions. |
+| `/api/student/account/export` | GET | `requireUser` (Rate Limited) | Download portable JSON archive of user profile, enrollments, progress, certificates, career data, and invoices (never exports secrets). |
+| `/api/student/account` | DELETE | `requireUser` (Rate Limited) | Confirmation-guarded (`confirmText: "DELETE"`) account termination, demo-account protection (`403`), subscription cancellation, and PII anonymization. |
+| `/api/github` | GET, POST | `requireUser` | Connect GitHub username, cache/sync repositories, and import repos into `portfolioItems`. |
+| `/api/support` | GET, POST, PATCH | `requireUser` / Staff | Create support tickets & view user or staff queue. |
+| `/api/career` | GET, POST, PATCH | `requireUser` | Persist career roadmap goals, endorsed/self-tracked skills, and internship pipeline. |
+| `/api/career/interviews` | GET, POST | `requireUser` (Rate Limited) | Track mock interview question banks + AI rubric scoring persisted to `mockInterviews`. |
+| `/api/career/resume` | GET, PUT | `requireUser` | Hydrate and persist structured ATS resume summary, experience, and education JSON. |
+| `/api/portfolio/cv/latex` | GET | Public / Rate Limited | Generate downloadable `.tex` LaTeX source hydrated from profile, projects, certificates, and `resumeProfiles`. |
+
+---
+
+## 3. Interactive Workspace & Community (`/api/workspace/*`, `/api/community/*`, `/api/projects/*`)
+
+| Endpoint | Methods | Auth Guard | Notes |
+| :--- | :--- | :--- | :--- |
+| `/api/workspace/notes` | GET, POST, DELETE | `requireUser` | Private student notes per lesson/course. |
+| `/api/workspace/bookmarks` | GET, POST, DELETE | `requireUser` | Lesson timestamp bookmarks. |
+| `/api/workspace/discussions` | GET, POST | `requireUser` | Threaded lesson discussions and live session Q&A. |
+| `/api/workspace/events` | GET, POST | `requireUser` | Upcoming office hours/events & telemetry event ingestion. |
+| `/api/workspace/code` | GET, POST | `requireUser` | Persist sandboxed CodingPlayground drafts and test run pass/fail telemetry (`codeSubmissions`). |
+| `/api/community/guilds` | GET, POST, PATCH, DELETE | `requireUser` | Join/leave developer guilds, publish posts/replies, delete own posts, escalate reports to moderation. |
+| `/api/community/family` | GET, POST, PATCH, DELETE | `requireUser` | Cohort mentor/peer roster and persisted student study check-ins. |
+| `/api/projects` | GET, POST | `requireUser` | List capstone projects or author new projects (Mentor/Admin). |
+| `/api/projects/[id]` | GET, PATCH, DELETE | `requireUser` / Mentor | Inspect project details, milestones, and submissions; edit/delete project. |
+| `/api/projects/[id]/enroll` | POST | `requireUser` | Enroll current student in a capstone project. |
+| `/api/projects/[id]/submit` | GET, POST | `requireUser` | Submit GitHub repo + live demo URL for review or fetch submissions. |
+| `/api/projects/[id]/review` | POST | `requireMentor` | Grade student project submission and issue score + feedback. |
+
+---
+
+## 4. Content Hierarchy & Mentor Authoring Studio (`/api/content/*`)
+
+| Endpoint | Methods | Auth Guard | Notes |
+| :--- | :--- | :--- | :--- |
+| `/api/content/tracks` | GET, POST, PATCH, DELETE | Public GET / `requireMentor` | Manage learning pathway tracks. |
+| `/api/content/courses` | GET, POST | Optional GET / `requireMentor` | List published/owned courses or create a draft course. |
+| `/api/content/courses/[id]` | GET, PATCH, DELETE | Optional GET / `requireCourseOwnership` | Fetch full module/lesson hierarchy, update metadata, or delete owned course. |
+| `/api/content/modules` | GET, POST, PATCH, DELETE | `requireMentor` + `requireCourseOwnership` | CRUD modules and transactional drag-and-drop `orderedIds` sort updates. |
+| `/api/content/lessons` | GET, POST | `requireMentor` + `requireCourseOwnership` | List or create reading, video, coding lab, quiz, or live session lessons. |
+| `/api/content/lessons/[id]` | GET, PATCH, DELETE | `requireUser` / `requireCourseOwnership` | Fetch lesson detail or edit Markdown, video ID, starter/solution code, test cases. |
+| `/api/content/assessments` | GET, POST | `requireUser` / `requireCourseOwnership` | Author visual quizzes (multiple choice) and rubric assignments. |
+| `/api/content/assessments/[id]` | GET, PATCH, DELETE | `requireUser` / `requireCourseOwnership` | Answers stay hidden unless staff owner requests `?includeAnswers=true`. |
+| `/api/content/assessments/[id]/submit` | POST | `requireUser` | Evaluate quiz attempt and compute completion credit. |
+| `/api/content/activities` | GET, POST | `requireUser` / `requireMentor` | Fetch or create lesson activities backed by `lessons` and `assessments`. |
+| `/api/content/resources` | GET, POST, DELETE | `requireUser` / `requireCourseOwnership` | Manage lesson media resources (`learningResources`). |
+| `/api/content/enroll` | POST | `requireUser` | Enroll student in a published course. |
+| `/api/content/progress` | GET, POST | `requireUser` | Persist lesson completion and periodic video watch time without resetting completed state. |
+| `/api/content/search` | GET | `requireUser` (Rate Limited) | Full-text PostgreSQL `ilike` search over courses, lessons, and tracks. |
+| `/api/content/builder` | POST | `requireMentor` + `requireCourseOwnership` | Validate pre-publish checklist (`validate_publishing`), toggle live state (`publish_course`), save module/lesson, log to `auditLogs`. |
+
+---
+
+## 5. Mentor Success Center (`/api/mentor/*`)
+
+| Endpoint | Methods | Auth Guard | Notes |
+| :--- | :--- | :--- | :--- |
+| `/api/mentor/stats` | GET | `requireMentor` | Cohort aggregate stats, pending reviews, and active metrics. |
+| `/api/mentor/students` | GET | `requireMentor` | Student roster with progress, quiz averages, and risk status. |
+| `/api/mentor/submissions` | GET | `requireMentor` | Pending and graded project submissions queue. |
+| `/api/mentor/teams` | GET, PATCH | `requireMentor` | Supervise capstone squads, sprint stage, risk status, and mentor feedback. |
+| `/api/mentor/messages` | GET, POST | `requireMentor` / `requireUser` | Persistent direct messaging threads between mentors and students. |
+| `/api/mentor/calendar` | GET, POST, PATCH, DELETE | `requireUser` / `requireMentor` | Office hours creation, student booking/RSVP, status completion, and cancellation. |
+| `/api/mentor/certificates` | GET, POST | `requireMentor` | Review eligible graduates and issue/approve/revoke verifiable certificates. |
+| `/api/mentor/announcements` | GET, POST, PATCH | `requireUser` / `requireMentor` | Publish/pin cohort announcements surfacing in student notifications. |
+| `/api/mentor/interventions` | GET, POST, PATCH | `requireMentor` | Detect at-risk students (PASS engine), dispatch interventions, and mark resolved. |
+
+---
+
+## 6. AI Engine, Uploads, Search & Automation (`/api/ai/*`, `/api/uploads`, `/api/search`, `/api/automation/*`)
+
+| Endpoint | Methods | Auth Guard | Notes |
+| :--- | :--- | :--- | :--- |
+| `/api/ai/chat` | GET, POST, DELETE | `requireUser` (Rate Limited) | Socratic tutoring & authoring AI via Gemini/OpenAI/Anthropic or DemoAI fallback. |
+| `/api/ai/code-review` | GET, POST | `requireUser` (Rate Limited) | Structured AI code review feedback persisted in `aiCodeReviews`. |
+| `/api/search` | GET | `requireUser` (Rate Limited) | Global `Ctrl+K` omnibox search across courses, lessons, projects, mentors, and docs. |
+| `/api/uploads` | GET, POST, DELETE | `requireUser` | Magic-byte + MIME-validated (`png/jpeg/webp/gif/pdf`) file uploads tracked in `uploadedAssets`. |
+| `/api/automation/events` | POST | `requireUser` / Admin | Dispatch domain events into PostgreSQL workflow triggers and `automationLogs`. |
+| `/api/automation/jobs` | GET, POST | `requireAdmin` | Inspect scheduled automation jobs or execute due automation rules. |
+| `/api/automation/rules` | GET, PATCH | `requireAdmin` | Inspect or toggle automated workflow rules. |
+
+---
+
+## 7. Admin Governance, Docs Showcase & System Health (`/api/admin/*`, `/api/docs/*`, `/api/health/*`)
+
+| Endpoint | Methods | Auth Guard | Notes |
+| :--- | :--- | :--- | :--- |
+| `/api/admin/stats` | GET | `requireAdmin` | Platform-wide KPI telemetry and recent audit events. |
+| `/api/admin/users` | GET, PATCH | `requireAdmin` | List accounts, filter roles, suspend/activate accounts, or adjust roles. |
+| `/api/admin/mentors` | GET, PATCH | `requireAdmin` | Review pending mentor applications and approve/reject. |
+| `/api/admin/courses` | GET, PATCH | `requireAdmin` | Platform-wide publish, unpublish, feature, or archive course oversight. |
+| `/api/admin/organizations` | GET, POST, PATCH | `requireAdmin` | Manage partner universities, bootcamps, corporate seats, and status. |
+| `/api/admin/moderation` | GET, PATCH | `requireAdmin` | Review reported discussions/guilds/projects and approve/hide/warn/dismiss. |
+| `/api/admin/broadcasts` | POST | `requireAdmin` | Send global or audience-scoped announcements to active users. |
+| `/api/admin/settings` | GET, PATCH | `requireAdmin` | Toggle platform-wide runtime feature flags. |
+| `/api/admin/audit` | GET | `requireAdmin` | Paginated, searchable security audit log stream (`auditLogs`). |
+| `/api/admin/billing` | GET | `requireAdmin` | Revenue telemetry (MRR, ARR, active paid seats, plan distribution, recent invoices). |
+| `/api/admin/health` | GET | `requireAdmin` | Live DB latency, migration count, AI mode, storage mode, billing mode, rate-limit backend, SSE count & memory/uptime. |
+| `/api/admin/docs/settings` | GET, PATCH | Public GET / `requireAdmin` PATCH | Retrieve/modify `/docs` visibility window schedule (`June 10–14` default) and showcase team roster. |
+| `/api/docs/status` | GET | Public / Session-Aware | Evaluate current `/docs` visibility and return countdown / admin preview flags. |
+| `/api/docs/stats` | GET | Public | Live PostgreSQL metrics for students, mentors, courses, submissions, and DB latency. |
+| `/api/health/db` | GET | Public | Database connectivity and migration readiness probe. |
+
+---
+
+## 8. Commercial Billing & Real-Time Streaming (`/api/billing/*`, `/api/realtime/*`)
+
+| Endpoint | Methods | Auth Guard | Notes |
+| :--- | :--- | :--- | :--- |
+| `/api/billing/plans` | GET | Public | Lists active pricing tiers (`free`, `pro`, `institution`), features, and entitlements. |
+| `/api/billing/subscription` | GET | `requireUser` | Fetches active plan, usage meters, invoices, or downloads receipt (`?receiptId=`). |
+| `/api/billing/checkout` | POST | `requireUser` (Rate Limited) | Launches Stripe Checkout session or completes deterministic Demo Checkout immediately. |
+| `/api/billing/portal` | POST | `requireUser` (Rate Limited) | Cancels, resumes, or switches subscriptions (and opens Stripe Customer Portal when configured). |
+| `/api/billing/webhook` | POST | HMAC `Stripe-Signature` | Verifies Stripe webhook signatures and processes billing events idempotently via `billingEvents`. |
+| `/api/realtime/stream` | GET | `requireUser` | Authenticated SSE (`text/event-stream`) emitting `notification:new`, `message:new`, `announcement:new`, and `session:qa` with keep-alive heartbeats. |
+| `/api/cron/run` | GET, POST | `Bearer <CRON_SECRET>` or `requireAdmin` | Idempotent scheduled maintenance worker: processes queued jobs, creates inactivity interventions, dispatches 24h office-hour reminders, prunes expired tokens/sessions, and logs `cronRuns`. |

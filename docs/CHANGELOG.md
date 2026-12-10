@@ -1,46 +1,62 @@
-# QbitX Changelog & Implementation Log (RC-1)
+# QbitX Changelog & Implementation Log
 
-Summary of all implemented platform development phases leading to **Release Candidate 1 (RC-1)**.
+Complete engineering changelog from Baseline (RC-1) through **Public Launch Readiness (v1.6.0)**.
 
 ---
 
-## 🚀 Release Candidate 1 (RC-1) — August 2026
+## v1.6.0 — December 2026 (Public Catalog, Scheduled Cron Worker, Account Privacy, CI Parity & Smoke Suite)
 
-### Phase 1: Dashboard Foundation & Navigation
-- Functional Student Dashboard with typed data layer, instant search (`Ctrl+K`), notifications popover, achievements widget.
+### Public Discovery & SEO Conversion Funnel
+- Launched server-rendered `/courses` (search, track, difficulty filters, featured badges), `/courses/[id]` (expandable syllabus preview without gated lesson content/answers, dynamic `generateMetadata()`, JSON-LD `Course` structured data, smart enroll/register CTA), and `/mentors` (approved mentors directory + 1:1 request modal).
+- Updated `Navbar`, `Footer`, `LearningTracksSection`, `/robots.txt`, and dynamic database-backed `/sitemap.xml` plus internal `?redirect=` support across student auth flows.
 
-### Phase 2: Business Logic & Interactivity
-- Removed browser `alert()` popups; replaced with expandable grade panel, course outline modal, clipboard integration, `window.print()` PDF trigger, real `logout()` + redirect.
+### Scheduled Cron Automation Worker (`0007_public_catalog_and_cron.sql`)
+- Expanded Drizzle PostgreSQL schema to **64 tables**, adding `cronRuns`, `courses.requiredTier`, and `officeHourSessions.reminderSentAt`.
+- Implemented idempotent `runScheduledMaintenance()` (`src/server/automation/cron-runner.ts`) and `/api/cron/run` (`Bearer <CRON_SECRET>` or Admin session) for queued job processing, PASS inactivity interventions, 24-hour office-hour email/in-app reminders, and expired token/session hygiene.
+- Added `vercel.json` cron schedule and Admin `SystemHealthWidget` **Maintenance & Cron Jobs** telemetry + **Run Maintenance Now** trigger.
 
-### Phase 5: Unified Learning Content Architecture
-- Created `Track → Course → Module → Lesson → Activity` hierarchy models, `ContentRetrievalService`, 6 content services, and 8 scalable API endpoints under `/api/content/*`.
+### Account Security & Data Privacy Controls
+- Added `GET / DELETE /api/student/sessions`, `POST /api/student/account/password`, `GET /api/student/account/export` (portable JSON archive excluding credential secrets), and hardened `DELETE /api/student/account` (confirmed `"DELETE"`, demo showcase protection, subscription cancellation, FK-safe anonymization, cookie clearing).
+- Wired complete **Security & Privacy** UI panel inside `SettingsWidget.tsx`.
 
-### Phase 6: Learning Workspace (Course Player)
-- Full-screen distraction-free workspace route `/student/workspace`, 7 multi-format renderers, NotesPanel, BookmarksPanel, DiscussionsPanel, ResourceSidebar, AIWorkspaceAssistant.
+### CSP Hardening, PostgreSQL 16 CI Parity & Smoke Testing
+- Enabled scoped `Content-Security-Policy` headers in `next.config.ts` and `src/proxy.ts` compatible with Blob Web Workers, YouTube embeds, SSE, and Stripe.
+- Added native `pg` (`drizzle-orm/node-postgres`) TCP support alongside Neon HTTP and PGlite, expanded `.github/workflows/ci.yml` with `postgres-parity` (`postgres:16-alpine`) and `docker-build` jobs, and added `scripts/smoke-test.ts` (`npm run smoke-test`).
 
-### Phase 7: AI Mentor (Interactive Demo Mode)
-- Built `IAIProvider` interface, `DemoAIProvider`, `DemoKnowledgeBase` (rich technical answers across Programming, DB/SQL, Java, Python, Web Dev, Software Engineering, Career, Interview, CV, Projects), `AIProviderFactory`, simulated multi-stage thinking, word-by-word streaming.
+---
 
-### Phase 8: Mentor Dashboard Foundation (Teacher Portal)
-- Role guard (`user.role === "mentor" || user.role === "admin"`), `/mentor/dashboard` route, `MentorLayout`, 16-module `MentorSidebar`, Student Management, Assignment Review Workspace, Team Health Monitor, Class Analytics.
+## v1.5.0 — December 2026 (Commercial Billing, SSE Real-Time, Pluggable S3/Redis, Observability & Docker)
 
-### Phase 9: Mentor Course Builder & Content Studio
-- Notion-style Markdown editor (`RichContentEditor`), Drag-and-drop module reordering, Multi-type lesson selector, Visual Quiz Builder, Visual Assignment Builder, Centralized Media Library, Pre-Publish Validation Engine.
+### Monetization, Subscriptions & Entitlements (`0006_billing_and_entitlements.sql`)
+- Expanded PostgreSQL Drizzle schema to **63 tables**, adding `subscriptionPlans`, `userSubscriptions`, `billingInvoices`, and `billingEvents`.
+- Implemented pluggable Stripe Checkout / Customer Portal / HMAC-SHA256 webhook processing with deterministic Demo Checkout fallback (`src/server/billing/index.ts`).
+- Exposed `/api/billing/plans`, `/subscription` (including downloadable receipts), `/checkout`, `/portal`, `/webhook`, and `/api/admin/billing`.
+- Enforced tier quotas (`checkEntitlement`) across AI chat, AI code reviews, and mock interviews while wiring Pricing CTAs (`src/sections/pricing.tsx`), Student Billing UI (`SettingsWidget.tsx`), signup `?plan=` carry-through, and Admin MRR KPIs (`PlatformOverviewWidget.tsx`).
 
-### Phase 10: Mentor Success Center (Assessment, Feedback & Student Growth)
-- Assessment Review Inbox, Rubric Grading Workspace with criteria sliders, Early Intervention At-Risk System (`InterventionService.ts`), Certificate Approval Hub, Calendar & Office Hours Scheduler, Team Supervision Kanban, Admin-ready Audit Logging Engine (`AuditLogService.ts`).
+### Real-Time Updates via Server-Sent Events (SSE)
+- Built pub/sub event broker (`src/server/realtime/broker.ts`) paired with authenticated `/api/realtime/stream` (`text/event-stream`, keep-alive heartbeats, DB poll consistency, `AbortSignal` cleanup).
+- Built `useRealtimeEvents` React hook with exponential backoff reconnect and tab-visibility polling fallback, wired into `TopNavbar`, `NoticePanel`, `MentorMessagingCenter`, and `LiveSessionViewer`.
 
-### Phase 11: Admin Dashboard & Platform Management
-- Centralized RBAC permission system (`PermissionService.ts`, `AdminLayout.tsx`), Platform Overview Dashboard (`/admin/dashboard`), Unified User Management (`/admin/users`), Mentor Approvals (`/admin/mentors`), Course Quality Oversight (`/admin/courses`), Multi-Tenant Organization Manager (`/admin/organizations`), Content Moderation (`/admin/moderation`), Global Broadcast Center (`/admin/broadcasts`), System Settings & Feature Flags (`/admin/settings`), System Audit Logs Inspector (`/admin/audit`), System Health Monitor (`/admin/health`).
+### Production Infrastructure, Observability, Assets & Accessibility
+- Refactored `/api/uploads` to use `StorageProvider` (`S3CompatibleStorageProvider` AWS SigV4 REST client + zero-NFT-warning `LocalStorageProvider`).
+- Upgraded rate limiting (`src/server/http/rate-limit.ts`) with optional Upstash Redis REST pipeline support and standard `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` headers.
+- Added structured JSON logger (`src/server/observability/logger.ts`), `x-request-id` proxy header injection (`src/proxy.ts`), expanded `/api/admin/health` & `SystemHealthWidget` telemetry, `src/app/global-error.tsx`, portal `loading.tsx` skeletons, 97%+ logo compression (`public/logo_transparent_low_res.png` & `.webp`), and Escape/focus-trap dialog accessibility.
 
-### Phase 12: Automation Engine & Workflow System
-- Centralized `EventBus` (18 platform events), Trigger-Condition-Action `WorkflowEngine`, Scheduled Job Framework (`JobScheduler`), Queue-ready abstraction (`QueueManager`), Gamification & Streak Automation (`GamificationAutomation`), Notification Bus, Overdue Assignment Detector, Summary Generator, and AI Extension Hooks.
+### Docker/VPS Packaging & Flat Documentation Consolidation
+- Added multi-stage `Dockerfile`, `.dockerignore`, and `docker-compose.yml` (PostgreSQL 16 + auto-migrate + standalone app).
+- Flattened `/docs/` completely (eliminating `docs/adr/`, `docs/database/`, and cluttered root audit Markdown reports).
 
-### Phase 13: Production Hardening, Polish & Launch Prep
-- Interactive `GuidedOnboardingTour` for Student, Mentor, and Admin roles, Global `Ctrl+K` Omnibox Search modal, Universal Glassmorphism Skeleton Loaders (`SkeletonLoaders.tsx`), Enhanced Settings, and 100% clean production build.
+---
 
-### Phase 14: Career Development & Portfolio Hub
-- Digital Portfolio, Automatic Capstone Project Showcase, Multi-template ATS Resume Builder with `window.print()` PDF export, Skill Matrix & Readiness Score (88/100), Guided Career Roadmaps, Internship Placement Tracker, Interview Question Bank, and Shareable Public Student Profile (`/portfolio/[username]`).
+## v1.4.0 — December 2026 (Interactive Closure, Course Studio & Security Hardening)
+- Expanded schema to 59 tables (`0005`), completed Community Guilds, Learning Family, CodingPlayground Web Worker sandbox, Video resume, Live Q&A, AI Mock Interviews, Resume Builder, End-to-End Mentor Authoring Studio (`requireCourseOwnership`), Resend/SMTP email, magic-byte uploads, ESLint warning cleanup (`634 -> 0`), and CI gate (`.github/workflows/ci.yml`).
 
-### Phase 15: Technical Documentation & Release Candidate (RC-1)
-- Generated complete `/docs` directory with 12 technical guides, Mermaid architecture diagrams, database ER diagrams, API catalogs, and final RC-1 validation report.
+---
+
+## v1.3.0 — November 2026 (Admin, Mentor Success & Multi-Provider AI Backend Wiring)
+- Replaced mock widgets with Drizzle persistence across Admin governance, Mentor success, GitHub sync, Support, Career, Global Search, and Gemini/OpenAI/Anthropic LLM adapters.
+
+---
+
+## v1.2.0 — June 2026 (Live `/docs` Showcase & Access Window Scheduler)
+- Launched `/docs` combining YC Pitch Deck, Technical Whitepaper, Live System Metrics, Team Showcase, and Admin visibility scheduling.

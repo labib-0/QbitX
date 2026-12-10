@@ -1,30 +1,18 @@
-# QbitX Product Engineering Roadmap (RC-1)
+# QbitX Product Engineering Roadmap
 
-## 1. Completed Deliverables (Release Candidate RC-1)
+## 1. Completed Platform Milestones
 
-- [x] **Phase 1–2**: Student Dashboard, Navigation, Interactivity, PDF Print Triggers
-- [x] **Phase 5**: Unified Learning Content Architecture (`Track → Course → Module → Lesson → Activity`)
-- [x] **Phase 6**: Distraction-Free Learning Workspace (Course Player) & Renderers
-- [x] **Phase 7**: AI Mentor (Interactive Demo Mode + Multi-Stage Thinking Simulation)
-- [x] **Phase 8**: Mentor Dashboard Foundation (Teacher Portal & RBAC)
-- [x] **Phase 9**: Mentor Course Builder & Notion-Style Content Studio
-- [x] **Phase 10**: Mentor Success Center (Rubric Grading, Early Intervention, Certificates, Office Hours)
-- [x] **Phase 11**: Admin Dashboard & Platform Management (User Roster, Organizations, Moderation, Audit Stream)
-- [x] **Phase 12**: Central Automation Engine (EventBus, WorkflowEngine, JobScheduler, Gamification Engine)
-- [x] **Phase 13**: Production Polish & Guided Onboarding Tours (`Ctrl+K` Omnibox, Skeletons)
-- [x] **Phase 14**: Career Development & Portfolio Hub (Digital Portfolio, Project Showcase, Multi-Template ATS Resume Builder with PDF export, Skill Matrix, Public Profile)
-- [x] **Phase 15**: Technical Documentation Hub (`/docs/`), Mermaid Architecture Diagrams & RC-1 Validation
+- [x] **Phases 1–15 (Baseline & `/docs` Showcase)**: Multi-role Auth (Better-Auth + Demo Login), Distraction-Free Workspace, Mentor Success Center, Admin Console, LaTeX CV Export, Certificate Registry (`/verify-certificate`), Public Portfolios (`/portfolio/[username]`), and Scheduled `/docs` Showcase.
+- [x] **Phases 16–18 (Full-Stack Persistence, Authoring Studio & Security)**: 59-table PostgreSQL migrations (`0004`–`0005`), multi-provider LLM adapters (`AIProviderFactory`), Guilds & Learning Family, CodingPlayground Web Worker sandbox, AI Mock Interviews, End-to-End Mentor Course Authoring (`requireCourseOwnership`), Resend/SMTP email, magic-byte `/api/uploads`, HTTP 429 rate limiting, and GitHub Actions CI (`0` TypeScript/ESLint errors or warnings).
+- [x] **Phase 19 (Commercial Release Readiness — v1.5.0)**:
+  - Subscription plans, user subscriptions, invoices, webhook deduplication (`0006` -> **63 tables**), Stripe + Demo Checkout, and plan entitlement checks (`checkEntitlement`).
+  - Authenticated SSE real-time stream (`/api/realtime/stream`) + `useRealtimeEvents` hook across Notifications, Announcements, Direct Messaging, and Live Session Q&A.
+  - Pluggable S3/R2/MinIO + Local storage provider, optional Upstash Redis distributed rate limiting, structured JSON observability (`x-request-id`), `global-error.tsx` & portal `loading.tsx` boundaries, compressed brand logos, WCAG dialog/drawer focus handling, and VPS/Docker Compose deployment bundle.
 
 ---
 
-## 2. Future Production Roadmap (Post RC-1)
+## 2. Future Post-Launch Enhancements
 
-1. **Production LLM Provider Integration**:
-   - Swap `DemoAIProvider.ts` with live OpenAI GPT-4o / Gemini 1.5 Pro / Claude 3.5 Sonnet API adapters using `IAIProvider` interface.
-2. **Real-Time Webhook Integrations**:
-   - Connect live GitHub REST API for automated commit tracking on capstone teams.
-   - LinkedIn OAuth 2.0 export integration for verified certificates and badges.
-3. **Redis & BullMQ Infrastructure**:
-   - Replace `QueueManager.ts` in-memory queue with production Redis cluster and BullMQ workers.
-4. **Mobile Native App (iOS & Android)**:
-   - Package Next.js PWA / React Native client for mobile offline learning stream.
+1. **Multi-Seat Institution Self-Serve Invites**: Organization bulk CSV invite workflows tied to `University & Guild` plan seat quotas.
+2. **Automated Webhook-Driven GitHub Grading**: GitHub App PR webhooks triggering automated Vitest grading pipelines on capstone repos.
+3. **Mobile Progressive Web App (PWA)**: Offline lecture note caching and background push notifications.

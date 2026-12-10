@@ -21,6 +21,11 @@ import { HelpDeskModal } from "./HelpDeskModal";
 import { AchievementsWidget } from "./AchievementsWidget";
 import { ProjectsWidget } from "./ProjectsWidget";
 import { CareerCenterWidget } from "./CareerCenterWidget";
+import { JourneyHeroCard } from "./JourneyHeroCard";
+import { RecommendedMentorsCard } from "./RecommendedMentorsCard";
+import { AcademicEngine } from "./AcademicEngine";
+import { SkillEngine } from "./SkillEngine";
+import { TeamWorkspaceWidget } from "./TeamWorkspaceWidget";
 
 import { useAuth } from "@/context/authContext";
 import { useRouter } from "next/navigation";
@@ -100,6 +105,9 @@ export function StudentDashboardLayout() {
               
               {/* Main Workspace Segment */}
               <div className="flex-1 min-w-0 space-y-8 w-full">
+                {/* 0. Continuous Student-to-Industry Journey Hero */}
+                <JourneyHeroCard onSelectTab={(tab) => setActiveTab(tab)} />
+
                 {/* 1. Running Course Hero Card */}
                 <RunningCourseCard
                   onContinueCourse={() => setActiveTab("My Learning")}
@@ -112,7 +120,14 @@ export function StudentDashboardLayout() {
                 {/* 3. All Courses Grid */}
                 <AllCoursesGrid />
 
-                {/* 4. Quick Action Tiles */}
+                {/* 4. Intelligent Mentor Matching */}
+                <RecommendedMentorsCard />
+
+                {/* 5. Academic-to-Industry Bridge & Verified Skills */}
+                <AcademicEngine />
+                <SkillEngine />
+
+                {/* 6. Quick Action Tiles */}
                 <QuickTilesGrid onSelectTab={(tab) => setActiveTab(tab)} />
               </div>
 
@@ -136,6 +151,7 @@ export function StudentDashboardLayout() {
 
           {activeTab === "Learning Families" && (
             <div className="space-y-8">
+              <TeamWorkspaceWidget />
               <LearningFamilyWidget />
               <GuildsWidget />
             </div>

@@ -1,13 +1,45 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Target, ShieldCheck } from "lucide-react";
+import { Target, ShieldCheck, Award, CheckCircle2 } from "lucide-react";
 
 interface VerifiedSkillItem {
   id: string;
   skillName: string;
   score: number;
+  targetScore?: number;
   endorsedBy?: string | null;
+  verificationStatus?: string | null;
+  evidenceSummary?: string | null;
+}
+
+function getVerificationBadge(status?: string | null) {
+  switch (status) {
+    case "mentor_endorsed":
+      return {
+        label: "Mentor-Endorsed",
+        className: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+        Icon: Award,
+      };
+    case "project_verified":
+      return {
+        label: "Project-Verified",
+        className: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+        Icon: ShieldCheck,
+      };
+    case "quiz_verified":
+      return {
+        label: "Quiz-Verified",
+        className: "bg-purple-500/15 text-purple-600 dark:text-purple-400",
+        Icon: CheckCircle2,
+      };
+    default:
+      return {
+        label: "Self-Assessed",
+        className: "bg-muted text-muted-foreground",
+        Icon: Target,
+      };
+  }
 }
 
 export function SkillEngine() {
@@ -48,27 +80,39 @@ export function SkillEngine() {
 
       {skills.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          Complete lessons, assessments, or add skills in Career Center to populate your verified skill matrix.
+          Complete lessons, assessments, or capstones to unlock verified skill badges.
         </p>
       ) : (
-        <div className="space-y-3">
-          {skills.slice(0, 5).map((sk) => (
-            <div key={sk.id} className="space-y-1">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="flex items-center gap-1.5">
-                  <span>{sk.skillName}</span>
-                  {sk.endorsedBy && <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />}
-                </span>
-                <span className="text-sky-500">{sk.score}%</span>
+        <div className="space-y-3.5">
+          {skills.slice(0, 5).map((sk) => {
+            const badge = getVerificationBadge(sk.verificationStatus);
+            const BadgeIcon = badge.Icon;
+            return (
+              <div key={sk.id} className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span className="truncate">{sk.skillName}</span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${badge.className}`}
+                    >
+                      <BadgeIcon className="h-3 w-3" />
+                      <span>{badge.label}</span>
+                    </span>
+                  </span>
+                  <span className="text-sky-500 shrink-0">{sk.score}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-muted overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500"
+                    style={{ width: `${Math.min(100, sk.score)}%` }}
+                  />
+                </div>
+                {sk.evidenceSummary && (
+                  <p className="text-[10px] text-muted-foreground line-clamp-1">{sk.evidenceSummary}</p>
+                )}
               </div>
-              <div className="h-2 rounded-full bg-muted overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500"
-                  style={{ width: `${Math.min(100, sk.score)}%` }}
-                />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

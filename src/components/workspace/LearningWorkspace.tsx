@@ -62,6 +62,8 @@ export function LearningWorkspace({
   const [activePanel, setActivePanel] = useState<"notes" | "bookmarks" | "discussions" | "ai" | null>(null);
   const [completedLessonIds, setCompletedLessonIds] = useState<Set<string>>(new Set());
   const [progressPercent, setProgressPercent] = useState<number>(0);
+  const [workspaceCodeCtx, setWorkspaceCodeCtx] = useState<{ code?: string; testError?: string }>({});
+  const [aiInitialMode, setAiInitialMode] = useState<"explain_concept" | "socratic_debug" | "code_review" | "career_coach">("explain_concept");
 
   // 1. Fetch Course Data
   const loadCourse = useCallback(async () => {
@@ -306,6 +308,12 @@ export function LearningWorkspace({
                   solutionCode={currentLesson.solutionCode}
                   testCases={Array.isArray(currentLesson.testCases) ? currentLesson.testCases : []}
                   onCompleteLesson={() => void handleCompleteLesson(false)}
+                  onCodeContextChange={(payload) => setWorkspaceCodeCtx(payload)}
+                  onAskTutorDebug={(payload) => {
+                    setWorkspaceCodeCtx(payload);
+                    setAiInitialMode("socratic_debug");
+                    setActivePanel("ai");
+                  }}
                 />
               )}
 
@@ -477,6 +485,10 @@ export function LearningWorkspace({
         {activePanel === "ai" && (
           <AIWorkspaceAssistant
             lessonTitle={currentLesson?.title || "Current Lesson"}
+            courseTitle={course.title}
+            codeSnippet={workspaceCodeCtx.code || currentLesson?.starterCode || undefined}
+            testError={workspaceCodeCtx.testError}
+            initialMode={aiInitialMode}
             onClose={() => setActivePanel(null)}
           />
         )}

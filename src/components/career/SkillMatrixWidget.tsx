@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Target, Plus, ShieldCheck } from "lucide-react";
+import { Target, Plus, ShieldCheck, Award, CheckCircle2 } from "lucide-react";
 
 interface SkillMatrixItem {
   id?: string;
@@ -10,6 +10,37 @@ interface SkillMatrixItem {
   source: string;
   proficiencyScore: number;
   endorsedBy?: string | null;
+  verificationStatus?: string | null;
+  evidenceSummary?: string | null;
+}
+
+function getVerificationBadge(status?: string | null) {
+  switch (status) {
+    case "mentor_endorsed":
+      return {
+        label: "Mentor-Endorsed",
+        className: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+        Icon: Award,
+      };
+    case "project_verified":
+      return {
+        label: "Project-Verified",
+        className: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+        Icon: ShieldCheck,
+      };
+    case "quiz_verified":
+      return {
+        label: "Quiz-Verified",
+        className: "bg-purple-500/15 text-purple-600 dark:text-purple-400",
+        Icon: CheckCircle2,
+      };
+    default:
+      return {
+        label: "Self-Assessed",
+        className: "bg-muted text-muted-foreground",
+        Icon: Target,
+      };
+  }
 }
 
 interface SkillMatrixWidgetProps {
@@ -86,9 +117,21 @@ export function SkillMatrixWidget({ portfolio, onRefresh }: SkillMatrixWidgetPro
             <div key={sk.id || idx} className="p-4 rounded-3xl bg-card border border-border space-y-2.5 shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <Target className="h-4 w-4 text-sky-500" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Target className="h-4 w-4 text-sky-500 shrink-0" />
                     <span className="text-sm font-extrabold">{sk.skillName}</span>
+                    {(() => {
+                      const badge = getVerificationBadge(sk.verificationStatus);
+                      const BadgeIcon = badge.Icon;
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.className}`}
+                        >
+                          <BadgeIcon className="h-3 w-3" />
+                          <span>{badge.label}</span>
+                        </span>
+                      );
+                    })()}
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-0.5">
                     {sk.category} • {sk.source}
@@ -103,6 +146,10 @@ export function SkillMatrixWidget({ portfolio, onRefresh }: SkillMatrixWidgetPro
                   style={{ width: `${Math.min(100, sk.proficiencyScore || 0)}%` }}
                 />
               </div>
+
+              {sk.evidenceSummary && (
+                <p className="text-[11px] text-muted-foreground leading-relaxed">{sk.evidenceSummary}</p>
+              )}
 
               {sk.endorsedBy && (
                 <div className="flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">

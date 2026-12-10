@@ -15,6 +15,9 @@ import { Footer } from "@/components/footer";
 import { Badge } from "@/components/ui/badge";
 import { MentorRequestButton } from "@/components/public/MentorRequestButton";
 import { getPublicMentorDirectory } from "@/server/catalog/public-catalog";
+import { getServerSession } from "@/server/auth/session";
+import { getRecommendedMentorsForUser } from "@/server/mentorship/matcher";
+import { Sparkles, CheckCircle2 as CheckCircleIcon } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -39,8 +42,35 @@ export default async function PublicMentorsPage({ searchParams }: MentorsPagePro
   const q = params.q || "";
   const expertise = params.expertise || "all";
 
-  const { mentors, allExpertise } = await getPublicMentorDirectory({ q, expertise });
+  const [{ mentors, allExpertise }, session] = await Promise.all([
+    getPublicMentorDirectory({ q, expertise }),
+    getServerSession().catch(() => null),
+  ]);
   const hasFilters = Boolean(q.trim() || (expertise && expertise !== "all"));
+
+  let matchMap = new Map<string, { matchScore: number; matchReasons: string[] }>();
+  let targetRoleTitle: string | null = null;
+  if (session?.user?.id) {
+    try {
+      const rec = await getRecommendedMentorsForUser(session.user.id);
+      targetRoleTitle = rec.targetRoleTitle;
+      matchMap = new Map(
+        rec.recommendations.map((r) => [
+          r.userId,
+          { matchScore: r.matchScore, matchReasons: r.matchReasons },
+        ])
+      );
+    } catch {
+      // Non-fatal fallback to unranked directory
+    }
+  }
+
+  const orderedMentors =
+    matchMap.size > 0
+      ? [...mentors].sort(
+          (a, b) => (matchMap.get(b.userId)?.matchScore || 0) - (matchMap.get(a.userId)?.matchScore || 0)
+        )
+      : mentors;
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -141,7 +171,7 @@ export default async function PublicMentorsPage({ searchParams }: MentorsPagePro
         </form>
 
         {/* Mentors Grid */}
-        {mentors.length === 0 ? (
+        {orderedMentors.length === 0 ? (
           <div className="rounded-3xl border border-dashed bg-card/50 p-12 text-center space-y-3">
             <Users className="h-10 w-10 text-muted-foreground mx-auto" />
             <h2 className="text-xl font-bold font-heading">No mentors match your filter</h2>
@@ -157,11 +187,27 @@ export default async function PublicMentorsPage({ searchParams }: MentorsPagePro
           </div>
         ) : (
           <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {mentors.map((mentor) => (
+            {orderedMentors.map((mentor) => {
+              const matchInfo = matchMap.get(mentor.userId);
+              return (
               <article
                 key={mentor.id}
                 className="flex flex-col rounded-2xl border bg-card p-6 space-y-5 shadow-sm hover:border-sky-500/40 transition-all"
               >
+                {matchInfo && (
+                  <div className="rounded-xl bg-indigo-500/10 border border-indigo-500/20 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1 font-extrabold text-indigo-600 dark:text-indigo-400">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>{matchInfo.matchScore}% Match for {targetRoleTitle}</span>
+                    </span>
+                    {matchInfo.matchReasons[0] && (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground truncate">
+                        <CheckCircleIcon className="h-3 w-3 text-emerald-500 shrink-0" />
+                        <span className="truncate">{matchInfo.matchReasons[0]}</span>
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="flex items-start gap-4">
                   <div className="relative h-16 w-16 rounded-2xl overflow-hidden border bg-muted shrink-0">
                     {mentor.image ? (
@@ -242,7 +288,8 @@ export default async function PublicMentorsPage({ searchParams }: MentorsPagePro
                   <MentorRequestButton mentorUserId={mentor.userId} mentorName={mentor.name} />
                 </div>
               </article>
-            ))}
+              );
+            })}
           </section>
         )}
       </main>

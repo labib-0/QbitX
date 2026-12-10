@@ -41,11 +41,13 @@ interface HydratedResumeData {
     experienceJson: ExperienceEntry[];
     educationJson: EducationEntry[];
   };
-  skills: Array<{ id: string; skillName: string; score: number }>;
+  skills: Array<{ id: string; skillName: string; score: number; verificationStatus?: string | null }>;
   certificates: Array<{ id: string; title: string; grade: string; verificationCode: string }>;
   portfolioItems: Array<{ id: string; title: string; description: string | null; techStack: string[] }>;
   enrollments: Array<{ courseId: string; title: string; status: string; progressPercent: number }>;
   githubUsername: string | null;
+  teamContributions?: Array<{ teamName: string; projectTitle: string; role: string }>;
+  verifiedMilestonesCount?: number;
 }
 
 type PortfolioInput = StudentPortfolio & {
@@ -135,11 +137,29 @@ export function ResumeBuilder({ portfolio }: { portfolio?: PortfolioInput }) {
   const email = hydrated?.user.email || `${portfolio?.username || "student"}@qbitx.com`;
   const skillNames =
     hydrated?.skills && hydrated.skills.length > 0
-      ? hydrated.skills.map((s) => `${s.skillName} (${s.score}%)`)
+      ? hydrated.skills.map((s) => {
+          const badge =
+            s.verificationStatus === "mentor_endorsed"
+              ? " [Mentor-Endorsed]"
+              : s.verificationStatus === "project_verified"
+              ? " [Project-Verified]"
+              : s.verificationStatus === "quiz_verified"
+              ? " [Quiz-Verified]"
+              : "";
+          return `${s.skillName} (${s.score}%${badge})`;
+        })
       : portfolio?.skills.map((s) => `${s.skillName} (${s.proficiencyScore}%)`) || [];
   const projects =
     hydrated?.portfolioItems && hydrated.portfolioItems.length > 0
-      ? hydrated.portfolioItems
+      ? [
+          ...hydrated.portfolioItems,
+          ...(hydrated.teamContributions || []).map((tc, i) => ({
+            id: `team-contrib-${i}`,
+            title: `${tc.projectTitle} (${tc.role} — ${tc.teamName})`,
+            description: `Collaborative team capstone deliverable (${tc.teamName}).`,
+            techStack: ["Team Collaboration", "Peer Review"],
+          })),
+        ]
       : (portfolio?.projects || []).map((p) => ({
           id: p.id,
           title: p.title,

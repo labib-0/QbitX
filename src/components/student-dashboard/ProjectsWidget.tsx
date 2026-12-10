@@ -27,6 +27,14 @@ interface Milestone {
   description: string;
   orderIndex: number;
   requirements: string[];
+  progress?: {
+    status: "not_started" | "in_progress" | "submitted" | "approved" | "changes_requested";
+    checklistCompleted: string[];
+    prUrl?: string | null;
+    submissionNotes?: string | null;
+    mentorFeedback?: string | null;
+    reviewedBy?: string | null;
+  };
 }
 
 interface ProjectReview {
@@ -69,91 +77,6 @@ interface ProjectItem {
   submissionsCount: number;
 }
 
-const FALLBACK_PROJECT_ITEMS: ProjectItem[] = [
-  {
-    id: "proj-bkash-ledger",
-    slug: "bkash-nagad-payment-ledger",
-    title: "bKash/Nagad Real-Time Payment Gateway & Ledger Simulator",
-    description: "High-concurrency digital wallet ledger simulating instant mobile financial services (MFS), idempotent webhook callbacks, and double-entry accounting reconciliation.",
-    difficulty: "intermediate",
-    technologies: ["Next.js", "TypeScript", "Neon PostgreSQL", "ACID Transactions", "Webhooks"],
-    learningObjectives: [
-      "Implement double-entry bookkeeping ledger with transactional row-level locks",
-      "Author idempotent webhook dispatchers with SHA-256 HMAC signature verification",
-      "Build merchant settlement workflows and real-time transaction reconciliation dashboards",
-    ],
-    starterRepoUrl: "https://github.com/tanvir-ahmed-buet/bkash-ledger-simulator",
-    estimatedHours: 30,
-    milestonesCount: 3,
-    enrollment: {
-      id: "penr-tanvir-bkash",
-      status: "submitted",
-      currentMilestone: 3,
-      startedAt: new Date(Date.now() - 15 * 86400000).toISOString(),
-    },
-    submissionsCount: 1,
-  },
-  {
-    id: "proj-dhaka-traffic",
-    slug: "dhaka-traffic-flow-optimizer",
-    title: "Dhaka Smart Traffic Flow Optimizer & Route Planning Engine",
-    description: "Real-time traffic congestion analysis and shortest-path routing optimization engine modeled on Dhaka's arterial road networks, flyovers, and elevated expressways.",
-    difficulty: "advanced",
-    technologies: ["Python", "FastAPI", "Graph Theory", "A* Search", "Next.js"],
-    learningObjectives: [
-      "Model multi-modal urban transit networks with weighted directed graphs",
-      "Implement Dijkstra and A* pathfinding with real-time bottleneck weights",
-      "Visualize route congestion heatmaps and simulated transit travel times",
-    ],
-    starterRepoUrl: "https://github.com/tanvir-ahmed-buet/dhaka-traffic-optimizer",
-    estimatedHours: 40,
-    milestonesCount: 3,
-    enrollment: {
-      id: "penr-tanvir-traffic",
-      status: "in_progress",
-      currentMilestone: 2,
-      startedAt: new Date(Date.now() - 7 * 86400000).toISOString(),
-    },
-    submissionsCount: 0,
-  },
-  {
-    id: "proj-bangla-ocr",
-    slug: "bangla-ocr-document-digitizer",
-    title: "AI-Powered Bangla OCR & Document Digitizer Platform",
-    description: "Computer vision and LLM-powered document intelligence platform for converting scanned Bengali academic textbooks, government circulars, and manuscripts into searchable text.",
-    difficulty: "intermediate",
-    technologies: ["Next.js", "TypeScript", "Google Gemini", "Tesseract", "Tailwind CSS"],
-    learningObjectives: [
-      "Process high-resolution Bengali document scans and apply adaptive thresholding",
-      "Integrate Gemini Vision models for nuanced Bengali grammatical correction",
-      "Export structured searchable PDF and Markdown outputs with citation anchors",
-    ],
-    starterRepoUrl: "https://github.com/qbitx/bangla-ocr-starter",
-    estimatedHours: 28,
-    milestonesCount: 3,
-    enrollment: null,
-    submissionsCount: 0,
-  },
-  {
-    id: "proj-chaldal-inventory",
-    slug: "chaldal-grocery-logistics-hub",
-    title: "Chaldal-Style Real-Time Grocery Inventory & Cold-Chain Logistics Hub",
-    description: "Full-stack warehousing inventory system featuring live stock reservation, FIFO warehouse dispatching, cold-chain temperature alerts, and delivery route tracking.",
-    difficulty: "beginner",
-    technologies: ["React", "TypeScript", "Neon PostgreSQL", "Drizzle ORM"],
-    learningObjectives: [
-      "Design normalized inventory tables with atomic reservation decrements",
-      "Build batch packing lists and micro-fulfillment dispatch pipelines",
-      "Implement real-time delivery status dashboards with driver assignment",
-    ],
-    starterRepoUrl: "https://github.com/qbitx/chaldal-inventory-starter",
-    estimatedHours: 20,
-    milestonesCount: 2,
-    enrollment: null,
-    submissionsCount: 0,
-  },
-];
-
 export function ProjectsWidget() {
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [filter, setFilter] = useState<"all" | "beginner" | "intermediate" | "advanced">("all");
@@ -164,6 +87,9 @@ export function ProjectsWidget() {
   const [selectedProject, setSelectedProject] = useState<
     (ProjectItem & { milestones?: Milestone[]; submissions?: ProjectSubmission[] }) | null
   >(null);
+  const [milestoneProgressState, setMilestoneProgressState] = useState<
+    Record<string, { checked: string[]; prUrl: string; notes: string; busy?: boolean; message?: string }>
+  >({});
 
   // Submission Form State
   const [githubRepoUrl, setGithubRepoUrl] = useState("");
@@ -183,14 +109,10 @@ export function ProjectsWidget() {
       if (!data.success) {
         throw new Error(data.error || "Failed to load projects");
       }
-      if (Array.isArray(data.data) && data.data.length > 0) {
-        setProjects(data.data);
-      } else {
-        setProjects(FALLBACK_PROJECT_ITEMS);
-      }
+      setProjects(Array.isArray(data.data) ? data.data : []);
     } catch (err: unknown) {
-      console.warn("Using fallback projects:", err);
-      setProjects(FALLBACK_PROJECT_ITEMS);
+      setError(err instanceof Error ? err.message : "Failed to load projects");
+      setProjects([]);
     } finally {
       setLoading(false);
     }
@@ -206,19 +128,77 @@ export function ProjectsWidget() {
     };
   }, []);
 
-  // Fetch full details when opening modal
+  // Fetch full details when opening modal (including live milestone progress)
   const handleOpenProject = async (p: ProjectItem) => {
     try {
       setSubmitError(null);
       setSubmitSuccess(null);
-      const res = await fetch(`/api/projects/${p.id}`);
-      const data = await res.json();
+      const [projRes, msRes] = await Promise.all([
+        fetch(`/api/projects/${p.id}`),
+        fetch(`/api/projects/${p.id}/milestones`),
+      ]);
+      const data = await projRes.json();
+      const msJson = await msRes.json().catch(() => ({ success: false }));
       if (!data.success) {
         throw new Error(data.error || "Failed to load project details");
       }
-      setSelectedProject(data.data);
+      const enrichedMilestones: Milestone[] =
+        msJson.success && Array.isArray(msJson.data)
+          ? msJson.data
+          : data.data?.milestones || [];
+
+      const initialDrafts: Record<string, { checked: string[]; prUrl: string; notes: string }> = {};
+      for (const m of enrichedMilestones) {
+        initialDrafts[m.id] = {
+          checked: m.progress?.checklistCompleted || [],
+          prUrl: m.progress?.prUrl || "",
+          notes: m.progress?.submissionNotes || "",
+        };
+      }
+      setMilestoneProgressState(initialDrafts);
+      setSelectedProject({
+        ...data.data,
+        milestones: enrichedMilestones,
+      });
     } catch (err: unknown) {
       setSubmitError((err instanceof Error ? err.message : "") || "Could not fetch project details");
+    }
+  };
+
+  const handleSaveMilestone = async (milestoneId: string, submitForReview: boolean) => {
+    if (!selectedProject) return;
+    const draft = milestoneProgressState[milestoneId] || { checked: [], prUrl: "", notes: "" };
+    setMilestoneProgressState((prev) => ({
+      ...prev,
+      [milestoneId]: { ...draft, busy: true, message: undefined },
+    }));
+
+    try {
+      const res = await fetch(`/api/projects/${selectedProject.id}/milestones`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          milestoneId,
+          checklistCompleted: draft.checked,
+          prUrl: draft.prUrl.trim(),
+          submissionNotes: draft.notes.trim() || undefined,
+          submitForReview,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Could not save milestone");
+      }
+      await handleOpenProject(selectedProject);
+    } catch (err: unknown) {
+      setMilestoneProgressState((prev) => ({
+        ...prev,
+        [milestoneId]: {
+          ...draft,
+          busy: false,
+          message: err instanceof Error ? err.message : "Failed to save milestone",
+        },
+      }));
     }
   };
 
@@ -501,39 +481,121 @@ export function ProjectsWidget() {
               )}
             </div>
 
-            {/* Milestones List */}
+            {/* Interactive Guided Milestones */}
             <div className="space-y-3">
               <h3 className="text-sm font-extrabold text-foreground font-heading flex items-center gap-1.5">
                 <GitBranch className="h-4 w-4 text-purple-500" />
-                <span>Project Milestones & Deliverables</span>
+                <span>Guided Milestones &amp; PR Deliverables</span>
               </h3>
 
-              <div className="space-y-2.5">
-                {selectedProject.milestones?.map((m: Milestone, idx: number) => (
-                  <div
-                    key={m.id || idx}
-                    className="rounded-2xl border border-border bg-muted/30 p-4 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-foreground">
-                        {m.title}
-                      </span>
-                      <span className="text-[10px] font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded">
-                        Phase {m.orderIndex}
-                      </span>
+              <div className="space-y-3">
+                {selectedProject.milestones?.map((m: Milestone, idx: number) => {
+                  const status = m.progress?.status || "not_started";
+                  const draft = milestoneProgressState[m.id] || {
+                    checked: m.progress?.checklistCompleted || [],
+                    prUrl: m.progress?.prUrl || "",
+                    notes: m.progress?.submissionNotes || "",
+                  };
+
+                  return (
+                    <div
+                      key={m.id || idx}
+                      className="rounded-2xl border border-border bg-muted/30 p-4 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-foreground">{m.title}</span>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                              status === "approved"
+                                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                : status === "submitted"
+                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                : status === "changes_requested"
+                                ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                                : "bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {status.replace("_", " ")}
+                          </span>
+                          <span className="text-[10px] font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                            Phase {m.orderIndex}
+                          </span>
+                        </div>
+                      </div>
+
+                      {m.description && (
+                        <p className="text-xs text-muted-foreground">{m.description}</p>
+                      )}
+
+                      {m.requirements && m.requirements.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          {m.requirements.map((reqText, rIdx) => {
+                            const isChecked = draft.checked.includes(reqText);
+                            return (
+                              <label
+                                key={rIdx}
+                                className="flex items-center gap-2 text-[11px] text-foreground cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => {
+                                    const nextChecked = isChecked
+                                      ? draft.checked.filter((item) => item !== reqText)
+                                      : [...draft.checked, reqText];
+                                    setMilestoneProgressState((prev) => ({
+                                      ...prev,
+                                      [m.id]: { ...draft, checked: nextChecked },
+                                    }));
+                                  }}
+                                  className="rounded border-border text-sky-500"
+                                />
+                                <span className={isChecked ? "line-through text-muted-foreground" : ""}>
+                                  {reqText}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                        <input
+                          type="url"
+                          placeholder="GitHub PR / Commit URL (e.g. https://github.com/org/repo/pull/1)"
+                          value={draft.prUrl}
+                          onChange={(e) =>
+                            setMilestoneProgressState((prev) => ({
+                              ...prev,
+                              [m.id]: { ...draft, prUrl: e.target.value },
+                            }))
+                          }
+                          className="flex-1 px-3 py-1.5 rounded-xl bg-background border border-border text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={draft.busy}
+                          onClick={() => void handleSaveMilestone(m.id, true)}
+                          className="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shrink-0 disabled:opacity-50"
+                        >
+                          {draft.busy ? "Saving..." : "Submit Milestone"}
+                        </button>
+                      </div>
+
+                      {draft.message && (
+                        <p className="text-[11px] text-rose-500 font-semibold">{draft.message}</p>
+                      )}
+
+                      {m.progress?.mentorFeedback && (
+                        <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-700 dark:text-emerald-300">
+                          <strong>Mentor Rubric Feedback ({m.progress.reviewedBy || "Mentor"}):</strong>{" "}
+                          {m.progress.mentorFeedback}
+                        </div>
+                      )}
                     </div>
-                    {m.description && (
-                      <p className="text-xs text-muted-foreground">{m.description}</p>
-                    )}
-                    {m.requirements && m.requirements.length > 0 && (
-                      <ul className="list-disc pl-4 text-[11px] text-muted-foreground space-y-0.5 pt-1">
-                        {m.requirements.map((r, rIdx) => (
-                          <li key={rIdx}>{r}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

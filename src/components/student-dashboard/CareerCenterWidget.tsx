@@ -42,6 +42,8 @@ interface CareerSkillRecord {
   targetScore?: number;
   endorsedBy?: string | null;
   verifiedSource?: string | null;
+  verificationStatus?: string | null;
+  evidenceSummary?: string | null;
 }
 
 interface CareerCertificateRecord {
@@ -188,6 +190,8 @@ export function CareerCenterWidget() {
       proficiencyScore: s.score,
       targetScore: s.targetScore,
       endorsedBy: s.endorsedBy,
+      verificationStatus: s.verificationStatus || "self_assessed",
+      evidenceSummary: s.evidenceSummary || null,
       source: (s.verifiedSource || "projects") as "projects" | "courses" | "labs",
       level: (s.score >= 85 ? "Expert" : s.score >= 70 ? "Advanced" : "Intermediate") as
         | "Beginner"

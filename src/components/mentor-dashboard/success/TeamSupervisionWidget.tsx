@@ -14,6 +14,9 @@ interface CapstoneTeamRow {
   status: "on_track" | "at_risk" | "blocked" | "completed";
   repoUrl: string | null;
   mentorFeedback: string | null;
+  taskCount?: number;
+  doneTaskCount?: number;
+  peerReviewsCount?: number;
 }
 
 export function TeamSupervisionWidget() {
@@ -169,6 +172,16 @@ export function TeamSupervisionWidget() {
                     {m.name} <span className="text-muted-foreground">• {m.role}</span>
                   </span>
                 ))}
+                {typeof team.taskCount === "number" && (
+                  <span className="px-2.5 py-1 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[11px] font-bold">
+                    Tasks: {team.doneTaskCount ?? 0}/{team.taskCount} done
+                  </span>
+                )}
+                {typeof team.peerReviewsCount === "number" && (
+                  <span className="px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
+                    {team.peerReviewsCount} Peer Reviews
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-2">

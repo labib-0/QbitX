@@ -124,6 +124,8 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
     university: "Computer Science & Engineering",
     graduationYear: 2027,
     bio: "Undergraduate student passionate about building real-world applications and mastering modern software architecture.",
+    track: "Full-Stack Web & AI Engineering",
+    targetRoleSlug: null as string | null,
     skills: ["TypeScript", "Next.js", "PostgreSQL", "React", "Git"],
     githubUrl: null,
     linkedinUrl: null,
@@ -166,24 +168,79 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
     .innerJoin(schema.courses, eq(schema.enrollments.courseId, schema.courses.id))
     .where(eq(schema.enrollments.userId, user.id));
 
-  // 5. Fetch custom portfolio items (including synced GitHub repositories), issued certificates, & endorsed skills
-  const [customItems, issuedCerts, skillMatrixRows] = await Promise.all([
+  // 5. Fetch custom portfolio items, issued certificates, verified skills, team roles & verified milestones
+  const [customItems, issuedCerts, skillMatrixRows, teamRoles, approvedMilestoneRows, blueprints] = await Promise.all([
     db.select().from(schema.portfolioItems).where(eq(schema.portfolioItems.userId, user.id)),
     db
       .select()
       .from(schema.certificates)
       .where(and(eq(schema.certificates.studentId, user.id), eq(schema.certificates.status, "issued"))),
     db.select().from(schema.skillAssessments).where(eq(schema.skillAssessments.userId, user.id)),
+    db
+      .select({
+        teamName: schema.capstoneTeams.name,
+        projectTitle: schema.capstoneTeams.projectTitle,
+        role: schema.capstoneTeamMembers.role,
+      })
+      .from(schema.capstoneTeamMembers)
+      .innerJoin(schema.capstoneTeams, eq(schema.capstoneTeamMembers.teamId, schema.capstoneTeams.id))
+      .where(eq(schema.capstoneTeamMembers.userId, user.id)),
+    db
+      .select({ projectId: schema.studentMilestoneProgress.projectId })
+      .from(schema.studentMilestoneProgress)
+      .where(
+        and(
+          eq(schema.studentMilestoneProgress.userId, user.id),
+          eq(schema.studentMilestoneProgress.status, "approved")
+        )
+      ),
+    profile.targetRoleSlug
+      ? db
+          .select({ title: schema.careerRoleBlueprints.title })
+          .from(schema.careerRoleBlueprints)
+          .where(eq(schema.careerRoleBlueprints.slug, profile.targetRoleSlug))
+          .limit(1)
+      : Promise.resolve([]),
   ]);
 
-  const combinedSkills: string[] = Array.from(
-    new Set([
-      ...(Array.isArray(profile.skills) ? profile.skills : []),
-      ...skillMatrixRows.map(
-        (s: typeof schema.skillAssessments.$inferSelect) => `${s.skillName} (${s.score}%)`
-      ),
-    ])
+  const targetRoleDisplay =
+    blueprints[0]?.title || profile.track || "Full-Stack Software Engineer";
+
+  const milestoneCountByProject = new Map<string, number>();
+  for (const row of approvedMilestoneRows) {
+    milestoneCountByProject.set(
+      row.projectId,
+      (milestoneCountByProject.get(row.projectId) || 0) + 1
+    );
+  }
+
+  const verifiedSkillMap = new Map(
+    skillMatrixRows.map((s) => [s.skillName.toLowerCase(), s])
   );
+
+  const combinedSkills: Array<{
+    label: string;
+    verificationStatus: string;
+    endorsedBy?: string | null;
+  }> = [];
+
+  const seenSkillNames = new Set<string>();
+  for (const s of skillMatrixRows) {
+    seenSkillNames.add(s.skillName.toLowerCase());
+    combinedSkills.push({
+      label: `${s.skillName} (${s.score}%)`,
+      verificationStatus: s.verificationStatus || "self_assessed",
+      endorsedBy: s.endorsedBy,
+    });
+  }
+  for (const rawSkill of Array.isArray(profile.skills) ? profile.skills : []) {
+    if (!seenSkillNames.has(rawSkill.toLowerCase()) && !verifiedSkillMap.has(rawSkill.toLowerCase())) {
+      combinedSkills.push({
+        label: rawSkill,
+        verificationStatus: "self_assessed",
+      });
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground py-10 px-4 sm:px-6 lg:px-8 font-sans">
@@ -238,8 +295,16 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
 
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
               <span className="text-[11px] font-extrabold bg-sky-500/15 text-sky-600 dark:text-sky-400 px-3 py-1 rounded-xl border border-sky-500/20">
-                Full-Stack Web & AI Engineering
+                {targetRoleDisplay}
               </span>
+              {teamRoles.slice(0, 2).map((tr, i) => (
+                <span
+                  key={i}
+                  className="text-[11px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-3 py-1 rounded-xl border border-indigo-500/20"
+                >
+                  {tr.role} • {tr.teamName}
+                </span>
+              ))}
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed pt-1">
@@ -285,15 +350,30 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
 
           <div className="flex flex-wrap gap-2">
             {combinedSkills.length > 0 ? (
-              combinedSkills.map((skill: string, idx: number) => (
-                <span
-                  key={idx}
-                  className="px-3 py-1.5 rounded-xl bg-muted text-foreground text-xs font-bold border border-border flex items-center gap-1.5"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-sky-500" />
-                  <span>{skill}</span>
-                </span>
-              ))
+              combinedSkills.map((skill, idx: number) => {
+                const badgeLabel =
+                  skill.verificationStatus === "mentor_endorsed"
+                    ? "Mentor-Endorsed"
+                    : skill.verificationStatus === "project_verified"
+                    ? "Project-Verified"
+                    : skill.verificationStatus === "quiz_verified"
+                    ? "Quiz-Verified"
+                    : null;
+                return (
+                  <span
+                    key={idx}
+                    className="px-3 py-1.5 rounded-xl bg-muted text-foreground text-xs font-bold border border-border flex items-center gap-1.5"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 text-sky-500" />
+                    <span>{skill.label}</span>
+                    {badgeLabel && (
+                      <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                        {badgeLabel}
+                      </span>
+                    )}
+                  </span>
+                );
+              })
             ) : (
               <span className="text-xs text-muted-foreground">General Software Engineering</span>
             )}
@@ -333,9 +413,16 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
                       <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-sky-500/10 text-sky-500">
                         {p.difficulty}
                       </span>
-                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500">
-                        {p.status}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {(milestoneCountByProject.get(p.id) || 0) > 0 && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400">
+                            {milestoneCountByProject.get(p.id)} Verified Milestones
+                          </span>
+                        )}
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500">
+                          {p.status}
+                        </span>
+                      </div>
                     </div>
 
                     <h4 className="font-extrabold text-base text-foreground font-heading">

@@ -31,6 +31,8 @@ interface CodingPlaygroundProps {
   solutionCode?: string | null;
   testCases?: LessonTestCase[];
   onCompleteLesson?: () => void;
+  onCodeContextChange?: (payload: { code: string; testError?: string }) => void;
+  onAskTutorDebug?: (payload: { code: string; testError?: string }) => void;
 }
 
 interface SandboxTestResult {
@@ -244,6 +246,8 @@ export function CodingPlayground({
   solutionCode,
   testCases = [],
   onCompleteLesson,
+  onCodeContextChange,
+  onAskTutorDebug,
 }: CodingPlaygroundProps) {
   const initialSource = starterCode && starterCode.trim() ? starterCode : DEFAULT_JS_STARTER;
   const [language, setLanguage] = useState<"javascript" | "typescript" | "python">(() =>
@@ -337,6 +341,10 @@ export function CodingPlayground({
     const runResult = await executeInSandboxedWorker(code, language, testCases);
     setOutput(runResult.stdout);
     setPassed(runResult.ok);
+    onCodeContextChange?.({
+      code,
+      testError: runResult.ok ? undefined : runResult.stdout,
+    });
 
     await persistCodeState({
       passed: runResult.ok,
@@ -488,6 +496,22 @@ export function CodingPlayground({
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
 
+            {onAskTutorDebug && (
+              <button
+                type="button"
+                onClick={() =>
+                  onAskTutorDebug({
+                    code,
+                    testError: passed ? undefined : output || undefined,
+                  })
+                }
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-600 text-white font-bold transition-colors"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Socratic Debug</span>
+              </button>
+            )}
+
             <button
               type="button"
               disabled={isReviewing}
@@ -542,7 +566,11 @@ export function CodingPlayground({
         <textarea
           aria-label="Code editor"
           value={code}
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => {
+            const nextVal = e.target.value;
+            setCode(nextVal);
+            onCodeContextChange?.({ code: nextVal, testError: passed ? undefined : output || undefined });
+          }}
           spellCheck={false}
           rows={13}
           className="w-full bg-slate-950 p-4 font-mono text-xs sm:text-sm text-sky-200 leading-relaxed focus:outline-none resize-y"

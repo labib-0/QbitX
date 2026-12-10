@@ -1,0 +1,116 @@
+name: QbitX CI Quality & Release Gate
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Integration Tests, Build & E2E
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint code quality check
+        run: npm run lint
+
+      - name: Run unit & integration test suites
+        run: npx vitest run
+
+      - name: Bootstrap demo database seed
+        run: npx tsx scripts/bootstrap-demo.ts
+
+      - name: Run Next.js production build
+        run: node scripts/vercel-build.js
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright Desktop & Mobile E2E tests
+        run: npm run test:e2e
+
+  postgres-parity:
+    name: PostgreSQL 16 Migration & Integration Parity
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: qbitx
+          POSTGRES_PASSWORD: qbitx_ci_password
+          POSTGRES_DB: qbitx_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U qbitx -d qbitx_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://qbitx:qbitx_ci_password@localhost:5432/qbitx_ci
+      DATABASE_URL_UNPOOLED: postgresql://qbitx:qbitx_ci_password@localhost:5432/qbitx_ci
+      ALLOW_PGLITE_TEST: "false"
+      BETTER_AUTH_SECRET: ci-postgres-parity-secret-key-min-32-chars
+      CRON_SECRET: ci-postgres-parity-cron-secret
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Apply Drizzle migrations to PostgreSQL 16
+        run: npx drizzle-kit migrate
+
+      - name: Bootstrap demo database seed on PostgreSQL 16
+        run: npx tsx scripts/bootstrap-demo.ts
+
+      - name: Run database & migration integration tests against PostgreSQL 16
+        run: npx vitest run src/tests/integration/migrations.test.ts src/tests/integration/phase5-public-cron-privacy.test.ts
+
+  docker-build:
+    name: Production Docker Image Build Verification
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production runner stage
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: runner
+          push: false
+          tags: qbitx:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

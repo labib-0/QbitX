@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.local-db
+.env
+.env.*
+!.env.example
+playwright-report
+test-results
+public/uploads/*
+!public/uploads/.gitkeep
+*.tsbuildinfo
+npm-debug.log*

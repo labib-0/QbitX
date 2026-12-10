@@ -71,6 +71,15 @@ async function runSmokeTests() {
   results.push(await checkEndpoint("GET /courses (Catalog)", "/courses"));
   results.push(await checkEndpoint("GET /mentors (Directory)", "/mentors"));
   results.push(await checkEndpoint("GET /docs (Live Docs)", "/docs"));
+  results.push(await checkEndpoint("GET /favicon.ico", "/favicon.ico"));
+  results.push(
+    await checkEndpoint("GET /opengraph-image", "/opengraph-image", {
+      validate: (res) =>
+        (res.headers.get("content-type") || "").includes("image/png")
+          ? null
+          : "Expected image/png content-type for OpenGraph image",
+    })
+  );
   results.push(
     await checkEndpoint("GET /robots.txt", "/robots.txt", {
       validate: (_res, body) =>

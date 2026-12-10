@@ -34,10 +34,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const isLoginPage = pathname?.includes("/login");
   const isRegisterPage = pathname?.includes("/register");
 
-  const [currentQuote] = useState(() => {
-    const randomIndex = Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length);
-    return MOTIVATIONAL_QUOTES[randomIndex] || MOTIVATIONAL_QUOTES[0];
-  });
+  const [currentQuote] = useState(MOTIVATIONAL_QUOTES[0]);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-foreground flex flex-col justify-between relative font-sans antialiased">

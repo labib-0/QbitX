@@ -1,16 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { DEMO_ACCOUNTS, ensureDemoAccounts } from "@/server/auth/demo-accounts";
+import { isDemoModeEnabled } from "@/server/config/demo-mode";
 import { applyRateLimit } from "@/server/http/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
+    if (!isDemoModeEnabled()) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Demo authentication is disabled in production mode (QBITX_DEMO_MODE=false).",
+        },
+        { status: 403 }
+      );
+    }
+
     const limited = applyRateLimit(request, {
       keyPrefix: "auth:demo-login",
       maxRequests: 40,
       windowMs: 60_000,
     });
     if (limited) return limited;
+
     let role = "student";
     let email = "";
     let password = "password123";
@@ -33,14 +45,12 @@ export async function POST(request: NextRequest) {
       // Use defaults
     }
 
-    // 1. Ensure all demo accounts exist in database
     await ensureDemoAccounts();
 
     const account = DEMO_ACCOUNTS[role] || DEMO_ACCOUNTS.student;
     const targetEmail = email || account.email;
     const targetPassword = password || account.password;
 
-    // 2. Authenticate through Better Auth engine
     const origin = request.nextUrl.origin || "http://localhost:3000";
     const signInReq = new Request(`${origin}/api/auth/sign-in/email`, {
       method: "POST",
@@ -99,6 +109,23 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
+  if (searchParams.get("status") === "1" || searchParams.get("mode") === "status") {
+    return NextResponse.json(
+      { success: true, demoMode: isDemoModeEnabled() },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  if (!isDemoModeEnabled()) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Demo authentication is disabled in production mode (QBITX_DEMO_MODE=false).",
+      },
+      { status: 403 }
+    );
+  }
+
   const role = searchParams.get("role") || "student";
   const account = DEMO_ACCOUNTS[role] || DEMO_ACCOUNTS.student;
 

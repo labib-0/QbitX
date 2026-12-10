@@ -1,9 +1,33 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { db, schema } from "@/server/db";
 import { eq, or } from "drizzle-orm";
 import { ShieldCheck, ShieldAlert, Search, Award, ArrowLeft, CheckCircle2, Clock } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ id?: string }>;
+}): Promise<Metadata> {
+  const { id } = await searchParams;
+  const title = id?.trim()
+    ? `Verify Certificate ${id.trim()}`
+    : "Certificate Verification Registry";
+  const description =
+    "Verify authentic QbitX course and capstone completion credentials directly against the PostgreSQL registry.";
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title: `${title} | QbitX`,
+      description,
+      type: "website",
+    },
+  };
+}
 
 export default async function VerifyCertificatePage({
   searchParams,

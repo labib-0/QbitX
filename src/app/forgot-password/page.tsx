@@ -64,7 +64,7 @@ export default function ForgotPasswordPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="jeifer.gomes@qbitx.com"
+                placeholder="you@example.com"
                 required
                 className="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 pl-10 pr-4 py-3 text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 transition-colors"
               />
@@ -93,7 +93,7 @@ export default function ForgotPasswordPage() {
           </div>
           <h3 className="font-bold text-slate-900 dark:text-white text-xl">Reset Link Dispatched</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            If an account exists for <strong className="text-sky-600 dark:text-sky-400">{email}</strong>, a password reset link has been sent to your email address (or printed to the local dev server log when SMTP/Resend is unconfigured).
+            If an account exists for <strong className="text-sky-600 dark:text-sky-400">{email}</strong>, password reset instructions have been sent to your email address. Please check your inbox and spam folder.
           </p>
           <div className="pt-2">
             <Link

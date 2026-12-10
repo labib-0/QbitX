@@ -21,7 +21,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: builder
+      target: runner
     container_name: qbitx-migrate
     depends_on:
       postgres:
@@ -29,7 +29,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-qbitx}:${POSTGRES_PASSWORD:-qbitx_secret_change_me}@postgres:5432/${POSTGRES_DB:-qbitx}
       DATABASE_URL_UNPOOLED: postgresql://${POSTGRES_USER:-qbitx}:${POSTGRES_PASSWORD:-qbitx_secret_change_me}@postgres:5432/${POSTGRES_DB:-qbitx}
-    command: npx --no-install drizzle-kit migrate
+    command: ["node", "scripts/migrate-standalone.mjs"]
     restart: "no"
 
   app:
@@ -52,6 +52,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-replace-with-secure-32-char-secret-for-vps-deployment}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      QBITX_DEMO_MODE: ${QBITX_DEMO_MODE:-false}
       AI_PROVIDER: ${AI_PROVIDER:-auto}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-}

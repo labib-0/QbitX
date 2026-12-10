@@ -11,6 +11,8 @@ Configure in Vercel Project Settings (see [.env.example](../.env.example)):
 - `DATABASE_URL` & `DATABASE_URL_UNPOOLED` — Neon PostgreSQL connection strings (`?sslmode=require`)
 - `BETTER_AUTH_SECRET` — Random 32+ character cryptographic secret
 - `BETTER_AUTH_URL` & `NEXT_PUBLIC_APP_URL` — Public HTTPS origin (e.g., `https://qbitx.vercel.app`)
+- `QBITX_DEMO_MODE` — Set `"false"` in production for real users (hides 1-click demo buttons, blocks `/api/auth/demo-login`, disables demo paid checkout fallback, and skips demo seeding during build). Keep `"true"` only for judge/staging previews.
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` — Operator credentials for initial real-user Super Admin provisioning via `npm run db:bootstrap-admin` without seeding demo students.
 
 ### 2. Optional Production Integrations
 - **Commercial Billing**: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_PRO`, `STRIPE_PRICE_ID_INSTITUTION` (falls back cleanly to Demo Checkout when unset)
@@ -40,13 +42,16 @@ docker compose up -d --build
 ```
 `docker-compose.yml` orchestrates three services:
 1. **`postgres`**: PostgreSQL 16 Alpine with `qbitx_pgdata` persistent volume and `pg_isready` healthcheck.
-2. **`migrate`**: Executes `drizzle-kit migrate` once `postgres` is healthy.
-3. **`app`**: Multi-stage Next.js standalone production server (`node server.js`, `NEXT_OUTPUT_STANDALONE=true`) listening on port `3000` with container `HEALTHCHECK` against `/api/health/db` and persistent `qbitx_uploads` volume.
+2. **`migrate`**: Standalone `runner` stage executing `node scripts/migrate-standalone.mjs` (zero `devDependencies` required) once `postgres` is healthy.
+3. **`app`**: Multi-stage Next.js standalone production server (`node server.js`, `NEXT_OUTPUT_STANDALONE=true`, defaulting to `QBITX_DEMO_MODE=false`) listening on port `3000` with container `HEALTHCHECK` against `/api/health/db` and persistent `qbitx_uploads` volume.
 
-### 3. Optional Post-Deploy Seed & Reverse Proxy
+### 3. Production Operator Bootstrap & Reverse Proxy
 ```bash
-# Optional: seed initial plans and showcase accounts
-docker compose exec app node -e "fetch('http://127.0.0.1:3000/api/billing/plans').then(r=>r.json()).then(console.log)"
+# Provision an initial real Super Admin without seeding demo showcase accounts:
+docker compose exec -e ADMIN_EMAIL="ops@company.com" -e ADMIN_PASSWORD="StrongRandomPassword!" app \
+  sh -c "node scripts/migrate-standalone.mjs"
+# Or from a checkout with tsx:
+ADMIN_EMAIL="ops@company.com" ADMIN_PASSWORD="StrongRandomPassword!" npm run db:bootstrap-admin
 ```
 Terminate TLS/HTTPS in front of port `3000` using Caddy, Nginx, or Cloudflare Tunnel, ensuring proxy buffering is disabled for SSE (`/api/realtime/stream` already sends `X-Accel-Buffering: no`).
 

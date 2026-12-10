@@ -1,6 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
+import { attachRuntimeAudit } from "./runtime-audit";
 
 test.describe("Administrator End-to-End Browser Journey", () => {
+  let assertRuntimeClean: (() => void) | null = null;
+
+  test.beforeEach(({ page }) => {
+    assertRuntimeClean = attachRuntimeAudit(page);
+  });
+
+  test.afterEach(() => {
+    assertRuntimeClean?.();
+  });
   const ensureAdminLoggedIn = async (page: Page) => {
     await page.goto("/admin/dashboard");
     await page.waitForLoadState("domcontentloaded");

@@ -1,10 +1,17 @@
 # QbitX Changelog & Implementation Log
 
-Complete engineering changelog from Baseline (RC-1) through **Public Launch Readiness (v1.6.0)**.
+Complete engineering changelog from Baseline (RC-1) through **Pre-Launch Verification & Polish (v1.6.1)**.
 
 ---
 
-## v1.6.0 — December 2026 (Public Catalog, Scheduled Cron Worker, Account Privacy, CI Parity & Smoke Suite)
+## v1.6.1 — December 2026 (CI Parity, Production Demo Switch & Metadata Polish)
+- **PostgreSQL 16 & Docker Parity**: Fixed `phase5-public-cron-privacy.test.ts` pre-migrated schema detection on PostgreSQL 16 CI, added SSL mode negotiation & clean `closeDb()` pool teardown across CLI scripts (`scripts/bootstrap-demo.ts`, `scripts/bootstrap-admin.ts`), and bundled dependency-free `scripts/migrate-standalone.mjs` in the `Dockerfile` `runner` stage.
+- **Production Demo Guardrails (`QBITX_DEMO_MODE=false`)**: Added `isDemoModeEnabled()` blocking `/api/auth/demo-login` (`403`), hiding 1-click demo buttons and hardcoded presets across `/login`, `/login/student`, and `/login/mentor`, suppressing dev outbox link previews, enforcing Stripe config for paid checkout/switches, and supporting operator `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` bootstrap via `npm run db:bootstrap-admin`.
+- **Metadata, Hydration & E2E Console Audit**: Fixed `AuthLayout` SSR hydration mismatch, added OpenGraph/favicon `<title>` & `<meta description>` across `/portfolio/[username]`, `/verify-certificate`, and `/docs`, tightened Playwright duplicate-alert locators against `#__next-route-announcer__`, and enforced zero uncaught `pageerror`/hydration/CSP/404 asset checks across all Playwright specs.
+
+---
+
+## v1.6.0 — December 2026 (Public Catalog, Scheduled Cron Worker, Account Privacy & CI Parity)
 
 ### Public Discovery & SEO Conversion Funnel
 - Launched server-rendered `/courses` (search, track, difficulty filters, featured badges), `/courses/[id]` (expandable syllabus preview without gated lesson content/answers, dynamic `generateMetadata()`, JSON-LD `Course` structured data, smart enroll/register CTA), and `/mentors` (approved mentors directory + 1:1 request modal).

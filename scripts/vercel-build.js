@@ -34,11 +34,17 @@ if (vercelEnv === "production" && isUsableDatabase) {
   console.log("[qbitx-build] Applying database migrations...");
   // Fails the deployment on error rather than shipping a schema-less app.
   run("npx --no-install drizzle-kit migrate");
-  console.log("[qbitx-build] Bootstrapping demo accounts and curriculum seed...");
-  try {
-    run("npx tsx scripts/bootstrap-demo.ts");
-  } catch (seedErr) {
-    console.warn("[qbitx-build] Warning: bootstrap demo seed encountered non-fatal error:", seedErr.message);
+  if (process.env.QBITX_DEMO_MODE === "false") {
+    console.log(
+      "[qbitx-build] QBITX_DEMO_MODE=false: skipping demo showcase seed (use db:bootstrap-admin for initial operator setup)."
+    );
+  } else {
+    console.log("[qbitx-build] Bootstrapping demo accounts and curriculum seed...");
+    try {
+      run("npx tsx scripts/bootstrap-demo.ts");
+    } catch (seedErr) {
+      console.warn("[qbitx-build] Warning: bootstrap demo seed encountered non-fatal error:", seedErr.message);
+    }
   }
 } else if (vercelEnv === "production") {
   console.error(

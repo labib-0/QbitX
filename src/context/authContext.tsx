@@ -172,25 +172,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (res.error) {
-      // Automatic fallback for demo accounts if direct sign-in had not yet provisioned
-      try {
-        const demoRes = await fetch("/api/auth/demo-login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
-        });
-        if (demoRes.ok) {
-          const demoData = await demoRes.json();
-          if (demoData.success && demoData.user) {
-            const userProfile = await withMentorStatus(
-              mapSessionUser({ ...demoData.user, email: demoData.user.email || email })
-            );
-            setProfile(userProfile);
-            return userProfile;
+      // Only attempt demo auto-provisioning for showcase accounts when demo login is active on server
+      const normalized = email.trim().toLowerCase();
+      if (
+        normalized === "student@qbitx.com" ||
+        normalized === "mentor@qbitx.com" ||
+        normalized === "admin@qbitx.com"
+      ) {
+        try {
+          const demoRes = await fetch("/api/auth/demo-login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+          });
+          if (demoRes.ok) {
+            const demoData = await demoRes.json();
+            if (demoData.success && demoData.user) {
+              const userProfile = await withMentorStatus(
+                mapSessionUser({ ...demoData.user, email: demoData.user.email || email })
+              );
+              setProfile(userProfile);
+              return userProfile;
+            }
           }
+        } catch {
+          // Fall through to error
         }
-      } catch {
-        // Fall through to error
       }
       throw new Error(res.error.message || "Invalid credentials. Please verify your email and password.");
     }

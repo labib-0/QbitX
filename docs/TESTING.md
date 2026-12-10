@@ -10,11 +10,11 @@ Comprehensive multi-layer verification suite covering Drizzle PostgreSQL migrati
 | :--- | :--- | :--- |
 | **Type Safety** | `npx tsc --noEmit` | Full-project strict TypeScript check (`0` errors) |
 | **Code Quality** | `npm run lint` | ESLint across Next.js 16 + React 19 (`0` errors, `0` warnings) |
-| **Unit & Integration** | `npx vitest run` | **18 test files / 145 assertions** against isolated PGlite, PostgreSQL 16 (CI), & route handlers |
+| **Unit & Integration** | `npx vitest run` | **18 test files / 146 assertions** against isolated PGlite, PostgreSQL 16 (CI), & route handlers |
 | **Database Seed** | `npx tsx scripts/bootstrap-demo.ts` | Idempotent bootstrap of demo accounts, curriculum, guilds, billing tiers, and cron seed |
 | **Production Build** | `node scripts/vercel-build.js` | Next.js 16.2.10 Turbopack build (**124 routes compiled**, `0` NFT warnings) |
-| **Browser E2E** | `npm run test:e2e` | **44 Playwright checks** across `Desktop Chrome` and `Mobile Responsive` (`Pixel 5`) |
-| **Post-Deploy Smoke** | `npm run smoke-test` | Verifies public HTML/SEO (`200`), health/billing JSON, security/CSP headers, and `401` enforcement |
+| **Browser E2E** | `npm run test:e2e` | **44 Playwright checks** across `Desktop Chrome` and `Mobile Responsive` (`Pixel 5`) with runtime error/CSP/404 audit |
+| **Post-Deploy Smoke** | `npm run smoke-test` | Verifies public HTML/SEO (`200`), favicon/OpenGraph image, health/billing JSON, security/CSP headers, and `401` enforcement |
 | **CI Release Gate** | `.github/workflows/ci.yml` | Runs full `verify`, `postgres-parity` (`postgres:16-alpine`), and `docker-build` jobs on `main` |
 
 ---

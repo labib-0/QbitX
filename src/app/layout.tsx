@@ -31,6 +31,10 @@ export const metadata: Metadata = {
     "Coding Roadmaps"
   ],
   authors: [{ name: "QbitX Team" }],
+  icons: {
+    icon: "/favicon.ico",
+    shortcut: "/favicon.ico",
+  },
   openGraph: {
     title: "QbitX | AI-Powered Project-Based EdTech Platform",
     description: "An AI-powered project-based learning platform that transforms curious students into confident software engineers through guided projects, mentorship, and industry-ready roadmaps.",

@@ -342,7 +342,7 @@ export function TopNavbar({
                   {/* User info */}
                   <div className="p-3 border-b border-border space-y-0.5">
                     <p className="font-bold text-sm text-foreground truncate">{user?.name || "Student"}</p>
-                    <p className="text-xs text-muted-foreground truncate">{user?.email || "student@qbitx.com"}</p>
+                    <p className="text-xs text-muted-foreground truncate">{user?.email || ""}</p>
                     <span className="inline-block text-[10px] font-bold bg-sky-500/10 text-sky-500 px-2 py-0.5 rounded-md mt-1">
                       Level 12 Student
                     </span>

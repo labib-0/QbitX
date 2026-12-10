@@ -1,6 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
+import { attachRuntimeAudit } from "./runtime-audit";
 
 test.describe("Mentor End-to-End Browser Journey", () => {
+  let assertRuntimeClean: (() => void) | null = null;
+
+  test.beforeEach(({ page }) => {
+    assertRuntimeClean = attachRuntimeAudit(page);
+  });
+
+  test.afterEach(() => {
+    assertRuntimeClean?.();
+  });
   const ensureMentorLoggedIn = async (page: Page) => {
     await page.goto("/mentor/dashboard");
     await page.waitForLoadState("domcontentloaded");

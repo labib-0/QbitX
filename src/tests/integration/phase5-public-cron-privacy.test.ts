@@ -18,7 +18,7 @@ vi.mock("@/server/auth/session", async (importOriginal) => {
   return { ...actual, ...authMocks };
 });
 
-import { getRawClient, db, schema } from "@/server/db";
+import { closeDb, getRawClient, db, schema } from "@/server/db";
 import { UnauthorizedError } from "@/server/auth/session";
 import {
   getPublicCatalog,
@@ -99,16 +99,26 @@ describe("Phase 5 Public Discovery, Scheduled Cron, Account Security & Privacy",
   const origCronSecret = process.env.CRON_SECRET;
 
   beforeAll(async () => {
-    const client = getRawClient();
-    const migDir = path.join(process.cwd(), "src/server/db/migrations");
-    for (const file of fs.readdirSync(migDir).filter((f) => f.endsWith(".sql")).sort()) {
-      const sqlContent = fs.readFileSync(path.join(migDir, file), "utf-8");
-      for (const stmt of sqlContent.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean)) {
-        try {
-          await client.exec(stmt);
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : "";
-          if (!msg.includes("already exists") && !msg.includes("duplicate")) throw err;
+    let alreadyMigrated = false;
+    try {
+      await db.select({ id: schema.cronRuns.id }).from(schema.cronRuns).limit(1);
+      alreadyMigrated = true;
+    } catch {
+      alreadyMigrated = false;
+    }
+
+    if (!alreadyMigrated) {
+      const client = getRawClient();
+      const migDir = path.join(process.cwd(), "src/server/db/migrations");
+      for (const file of fs.readdirSync(migDir).filter((f) => f.endsWith(".sql")).sort()) {
+        const sqlContent = fs.readFileSync(path.join(migDir, file), "utf-8");
+        for (const stmt of sqlContent.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean)) {
+          try {
+            await client.exec(stmt);
+          } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : "";
+            if (!msg.includes("already exists") && !msg.includes("duplicate")) throw err;
+          }
         }
       }
     }
@@ -330,8 +340,9 @@ describe("Phase 5 Public Discovery, Scheduled Cron, Account Security & Privacy",
       .onConflictDoNothing();
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     process.env.CRON_SECRET = origCronSecret;
+    await closeDb();
   });
 
   describe("Public Course Catalog, Syllabus Isolation & Mentor Directory", () => {

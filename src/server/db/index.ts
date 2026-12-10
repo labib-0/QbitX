@@ -8,10 +8,45 @@ export interface RawDbClient {
 
 type QbitxDbInstance = PgliteDatabase<typeof schema>;
 
+interface PgPoolLike {
+  query: (sql: string) => Promise<unknown>;
+  end: () => Promise<void>;
+}
+
 interface GlobalDbStore {
   __qbitx_raw_client?: RawDbClient;
   __qbitx_db_instance?: QbitxDbInstance;
   __qbitx_pglite_client?: RawDbClient;
+  __qbitx_pg_pool?: PgPoolLike;
+}
+
+function createRemoteOrTcpDb(databaseUrl: string, store: GlobalDbStore): QbitxDbInstance {
+  if (/\.neon\.tech\b/i.test(databaseUrl)) {
+    const { neon } = require("@neondatabase/serverless");
+    const { drizzle } = require("drizzle-orm/neon-http");
+    const sql = neon(databaseUrl);
+    store.__qbitx_raw_client = sql as unknown as RawDbClient;
+    const neonInstance = drizzle(sql, { schema }) as unknown as QbitxDbInstance;
+    store.__qbitx_db_instance = neonInstance;
+    return neonInstance;
+  }
+
+  const { Pool } = require("pg");
+  const { drizzle } = require("drizzle-orm/node-postgres");
+  const requiresSsl = /sslmode=(require|verify-ca|verify-full)/i.test(databaseUrl);
+  const pool = new Pool({
+    connectionString: databaseUrl,
+    ...(requiresSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  }) as PgPoolLike;
+
+  store.__qbitx_pg_pool = pool;
+  store.__qbitx_raw_client = {
+    exec: (statement: string) => pool.query(statement),
+    close: () => pool.end(),
+  };
+  const pgInstance = drizzle(pool, { schema }) as unknown as QbitxDbInstance;
+  store.__qbitx_db_instance = pgInstance;
+  return pgInstance;
 }
 
 export function getRawClient(): RawDbClient {
@@ -37,51 +72,12 @@ export function getDb(): QbitxDbInstance {
         "FATAL: Missing or invalid DATABASE_URL for production environment. Neon or PostgreSQL connection string is strictly required. Embedded PGlite fallback is prohibited in production."
       );
     }
-
-    if (/\.neon\.tech\b/i.test(databaseUrl)) {
-      const { neon } = require("@neondatabase/serverless");
-      const { drizzle } = require("drizzle-orm/neon-http");
-      const sql = neon(databaseUrl);
-      g.__qbitx_raw_client = sql as unknown as RawDbClient;
-      const prodInstance = drizzle(sql, { schema }) as unknown as QbitxDbInstance;
-      g.__qbitx_db_instance = prodInstance;
-      return prodInstance;
-    }
-
-    const { Pool } = require("pg");
-    const { drizzle } = require("drizzle-orm/node-postgres");
-    const pool = new Pool({ connectionString: databaseUrl });
-    g.__qbitx_raw_client = {
-      exec: (statement: string) => pool.query(statement),
-      close: () => pool.end(),
-    };
-    const pgInstance = drizzle(pool, { schema }) as unknown as QbitxDbInstance;
-    g.__qbitx_db_instance = pgInstance;
-    return pgInstance;
+    return createRemoteOrTcpDb(databaseUrl, g);
   }
 
-  // Development / Test Environments: Use remote Neon or local TCP PostgreSQL if configured
+  // Development / Test Environments: Use Neon HTTP or local TCP PostgreSQL if configured
   if (databaseUrl && !databaseUrl.includes("sample-pooler")) {
-    if (/\.neon\.tech\b/i.test(databaseUrl)) {
-      const { neon } = require("@neondatabase/serverless");
-      const { drizzle } = require("drizzle-orm/neon-http");
-      const sql = neon(databaseUrl);
-      g.__qbitx_raw_client = sql as unknown as RawDbClient;
-      const devInstance = drizzle(sql, { schema }) as unknown as QbitxDbInstance;
-      g.__qbitx_db_instance = devInstance;
-      return devInstance;
-    }
-
-    const { Pool } = require("pg");
-    const { drizzle } = require("drizzle-orm/node-postgres");
-    const pool = new Pool({ connectionString: databaseUrl });
-    g.__qbitx_raw_client = {
-      exec: (statement: string) => pool.query(statement),
-      close: () => pool.end(),
-    };
-    const devPgInstance = drizzle(pool, { schema }) as unknown as QbitxDbInstance;
-    g.__qbitx_db_instance = devPgInstance;
-    return devPgInstance;
+    return createRemoteOrTcpDb(databaseUrl, g);
   }
 
   // Explicit Local Development & Test: Embedded PostgreSQL via PGlite
@@ -95,6 +91,22 @@ export function getDb(): QbitxDbInstance {
   const pgliteInstance = drizzle(g.__qbitx_pglite_client, { schema }) as unknown as QbitxDbInstance;
   g.__qbitx_db_instance = pgliteInstance;
   return pgliteInstance;
+}
+
+export async function closeDb(): Promise<void> {
+  const g = globalThis as unknown as GlobalDbStore;
+  try {
+    if (g.__qbitx_pg_pool) {
+      await g.__qbitx_pg_pool.end();
+    } else if (g.__qbitx_pglite_client && typeof g.__qbitx_pglite_client.close === "function") {
+      await g.__qbitx_pglite_client.close();
+    }
+  } finally {
+    delete g.__qbitx_pg_pool;
+    delete g.__qbitx_pglite_client;
+    delete g.__qbitx_raw_client;
+    delete g.__qbitx_db_instance;
+  }
 }
 
 export const db = new Proxy({} as QbitxDbInstance, {

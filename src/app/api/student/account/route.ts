@@ -3,6 +3,7 @@ import { and, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
 import { isDemoAccountEmail } from "@/server/auth/demo-accounts";
+import { isDemoModeEnabled } from "@/server/config/demo-mode";
 import { db, schema } from "@/server/db";
 import { handleApiError } from "@/server/http/api-error";
 import { applyRateLimitShared } from "@/server/http/rate-limit";
@@ -35,12 +36,12 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Protect seeded showcase accounts when Demo Mode is active
-    if (isDemoAccountEmail(user.email) && process.env.DEMO_MODE !== "false") {
+    if (isDemoAccountEmail(user.email) && isDemoModeEnabled()) {
       return NextResponse.json(
         {
           success: false,
           error:
-            "Seeded demo showcase accounts cannot be deleted while DEMO_MODE is active.",
+            "Seeded demo showcase accounts cannot be deleted while QBITX_DEMO_MODE is enabled.",
         },
         { status: 403 }
       );

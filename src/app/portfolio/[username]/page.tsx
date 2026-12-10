@@ -1,5 +1,7 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isDemoModeEnabled } from "@/server/config/demo-mode";
 import { db, schema } from "@/server/db";
 import { eq, or, ilike, and } from "drizzle-orm";
 import {
@@ -21,6 +23,43 @@ const Github = (props: React.SVGProps<SVGSVGElement>) => (
 
 interface PublicPortfolioProps {
   params: Promise<{ username: string }>;
+}
+
+export async function generateMetadata({
+  params,
+}: PublicPortfolioProps): Promise<Metadata> {
+  const { username } = await params;
+  const normalizedSlugName = username.replace(/-/g, " ");
+  const matchedUsers = await db
+    .select({ id: schema.users.id, name: schema.users.name })
+    .from(schema.users)
+    .where(
+      or(
+        eq(schema.users.id, username),
+        ilike(schema.users.email, `${username}@%`),
+        ilike(schema.users.name, normalizedSlugName)
+      )
+    )
+    .limit(1);
+
+  const displayName =
+    matchedUsers[0]?.name ||
+    (username.toLowerCase().includes("alex") || username.toLowerCase().includes("demo")
+      ? "Alex Rivera"
+      : username);
+
+  const title = `${displayName} — Engineering Portfolio`;
+  const description = `Verified software engineering portfolio, GitHub projects, and credentials for ${displayName} on QbitX.`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title: `${title} | QbitX`,
+      description,
+      type: "profile",
+    },
+  };
 }
 
 export default async function PublicPortfolioPage({ params }: PublicPortfolioProps) {
@@ -53,7 +92,11 @@ export default async function PublicPortfolioPage({ params }: PublicPortfolioPro
     }
   }
 
-  if (!user && (username.toLowerCase().includes("alex") || username.toLowerCase().includes("demo"))) {
+  if (
+    !user &&
+    isDemoModeEnabled() &&
+    (username.toLowerCase().includes("alex") || username.toLowerCase().includes("demo"))
+  ) {
     user = {
       id: "usr-alex-rivera",
       name: "Alex Rivera",

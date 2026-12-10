@@ -148,7 +148,7 @@ export default async function Image() {
                 backgroundColor: "#f1f5f9",
                 padding: "6px 14px",
                 borderRadius: "16px",
-                width: "fit-content",
+                alignSelf: "flex-start",
                 fontSize: "14px",
                 fontWeight: "700",
                 color: "#475569",
@@ -208,7 +208,7 @@ export default async function Image() {
                 fontWeight: "800",
                 padding: "12px 24px",
                 borderRadius: "14px",
-                width: "fit-content",
+                alignSelf: "flex-start",
                 boxShadow: "0 4px 12px rgba(15, 23, 42, 0.2)",
               }}
             >

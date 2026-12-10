@@ -1,6 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
+import { attachRuntimeAudit } from "./runtime-audit";
 
 test.describe("Student End-to-End Browser Journey", () => {
+  let assertRuntimeClean: (() => void) | null = null;
+
+  test.beforeEach(({ page }) => {
+    assertRuntimeClean = attachRuntimeAudit(page);
+  });
+
+  test.afterEach(() => {
+    assertRuntimeClean?.();
+  });
   const password = "StudentSecurePass123!";
 
   const ensureStudentLoggedIn = async (page: Page) => {
@@ -49,8 +59,8 @@ test.describe("Student End-to-End Browser Journey", () => {
     await page.check('input[name="acceptTerms"]');
     await page.click('button[type="submit"]');
 
-    // Expect duplicate error message / rejection
-    const errorAlert = page.locator(".text-red-500, .bg-red-500\\/10, [role='alert']");
+    // Expect duplicate error message / rejection (avoid matching Next.js route announcer [role='alert'])
+    const errorAlert = page.locator(".text-red-500, .bg-red-500\\/10").first();
     await expect(errorAlert).toBeVisible({ timeout: 5000 });
   });
 
@@ -374,6 +384,22 @@ test.describe("Student End-to-End Browser Journey", () => {
 
     await page.getByRole("button", { name: /Download My Data/i }).click();
     await expect(page.locator("text=Personal data JSON archive exported").first()).toBeVisible({ timeout: 10000 });
+
+    // 4. Verify SEO titles, meta descriptions, favicon, and OpenGraph image across public routes
+    for (const publicRoute of ["/", "/courses", "/courses/crs-ai-web-eng", "/mentors", "/verify-certificate", "/docs"]) {
+      await page.goto(publicRoute);
+      await page.waitForLoadState("domcontentloaded");
+      const title = await page.title();
+      const metaDesc = await page.locator('meta[name="description"]').getAttribute("content");
+      expect(title.length, `Missing <title> on ${publicRoute}`).toBeGreaterThan(3);
+      expect((metaDesc || "").length, `Missing meta description on ${publicRoute}`).toBeGreaterThan(10);
+    }
+
+    const faviconRes = await page.request.get("/favicon.ico");
+    expect(faviconRes.status()).toBe(200);
+    const ogRes = await page.request.get("/opengraph-image");
+    expect(ogRes.status()).toBe(200);
+    expect(ogRes.headers()["content-type"]).toContain("image/png");
 
     expect(consoleErrors.filter((e) => e.includes("Content Security Policy"))).toEqual([]);
   });

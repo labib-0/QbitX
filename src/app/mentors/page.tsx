@@ -22,6 +22,12 @@ export const metadata: Metadata = {
   title: "Mentor Directory | QbitX",
   description:
     "Connect with approved university faculty, principal architects, and industry software mentors guiding QbitX engineering cohorts.",
+  openGraph: {
+    title: "Engineering Mentor Directory | QbitX",
+    description:
+      "Connect with approved university faculty, principal architects, and senior software mentors on QbitX.",
+    type: "website",
+  },
 };
 
 interface MentorsPageProps {

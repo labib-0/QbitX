@@ -63,6 +63,12 @@ export function handleApiError(error: unknown, context: string) {
       { status: 404, headers: { "Cache-Control": "no-store" } }
     );
   }
+  if (err?.name === "ServiceUnavailableError") {
+    return NextResponse.json(
+      { success: false, error: err.message || "Service temporarily unavailable" },
+      { status: 503, headers: { "Cache-Control": "no-store" } }
+    );
+  }
   if (error instanceof ZodError) {
     return NextResponse.json(
       { success: false, error: error.errors[0]?.message || GENERIC_CLIENT_ERROR },

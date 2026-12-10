@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { db, schema } from "@/server/db";
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import type { PlanEntitlements } from "@/server/db/schema";
+import { isDemoModeEnabled } from "@/server/config/demo-mode";
 
 export type BillingMode = "stripe" | "demo";
 
@@ -571,6 +572,14 @@ export async function createCheckoutSession(params: {
     };
   }
 
+  if (!isDemoModeEnabled()) {
+    const err = new Error(
+      "Commercial paid checkout requires STRIPE_SECRET_KEY and plan price IDs when QBITX_DEMO_MODE=false."
+    );
+    err.name = "ServiceUnavailableError";
+    throw err;
+  }
+
   // Deterministic Demo Checkout fallback when Stripe keys or price IDs are not set
   const activated = await activateUserSubscription({
     userId: params.userId,
@@ -625,6 +634,18 @@ export async function manageUserSubscriptionPortal(params: {
   if (params.action === "switch") {
     if (!params.targetPlanSlug) {
       throw new Error("targetPlanSlug is required to switch plans.");
+    }
+    const plans = await ensureDefaultPlans();
+    const targetPlan = plans.find((p) => p.slug === params.targetPlanSlug);
+    if (!targetPlan) {
+      throw new Error("Invalid subscription plan selected.");
+    }
+    if (targetPlan.priceCents > 0 && !isDemoModeEnabled() && !stripeSecret) {
+      const err = new Error(
+        "Switching to a paid tier requires Stripe Checkout when QBITX_DEMO_MODE=false."
+      );
+      err.name = "ServiceUnavailableError";
+      throw err;
     }
     const activated = await activateUserSubscription({
       userId: params.userId,

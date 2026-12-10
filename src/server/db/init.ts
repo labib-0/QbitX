@@ -1,13 +1,24 @@
 import fs from "fs";
 import path from "path";
-import { getRawClient } from "./index";
+import { db, getRawClient, schema } from "./index";
 
 export async function ensureDbSchema() {
+  try {
+    // Fast short-circuit when latest schema migration is already applied (e.g. Postgres 16 via drizzle-kit)
+    await db.select({ id: schema.cronRuns.id }).from(schema.cronRuns).limit(1);
+    return;
+  } catch {
+    // Schema not initialized yet; fall through to apply SQL migrations cleanly
+  }
+
   const client = getRawClient();
 
   if (client && typeof client.exec === "function") {
     try {
-      const migrationsDir = path.join(process.cwd(), "src/server/db/migrations");
+      const migrationsDir = /*turbopackIgnore: true*/ path.join(
+        process.cwd(),
+        "src/server/db/migrations"
+      );
       if (fs.existsSync(migrationsDir)) {
         const files = fs
           .readdirSync(migrationsDir)
@@ -15,7 +26,7 @@ export async function ensureDbSchema() {
           .sort();
 
         for (const file of files) {
-          const sqlPath = path.join(migrationsDir, file);
+          const sqlPath = /*turbopackIgnore: true*/ path.join(migrationsDir, file);
           const sqlContent = fs.readFileSync(sqlPath, "utf-8");
           const statements = sqlContent
             .split("--> statement-breakpoint")
@@ -28,7 +39,7 @@ export async function ensureDbSchema() {
             } catch (err: unknown) {
               const message = err instanceof Error ? err.message : "";
               if (!message.includes("already exists") && !message.includes("duplicate")) {
-                // Ignore harmless re-apply notices
+                // Ignore harmless re-apply notices on idempotent boot checks
               }
             }
           }

@@ -1,5 +1,6 @@
 import net from "node:net";
 import tls from "node:tls";
+import { isDemoModeEnabled } from "@/server/config/demo-mode";
 
 export interface EmailMessage {
   to: string;
@@ -32,7 +33,7 @@ function recordDevOutbox(entry: DevEmailOutboxEntry) {
 }
 
 export function getDevOutboxForRecipient(email: string): DevEmailOutboxEntry | undefined {
-  if (process.env.NODE_ENV === "production") {
+  if (process.env.NODE_ENV === "production" || !isDemoModeEnabled()) {
     return undefined;
   }
   const normalized = email.trim().toLowerCase();
@@ -217,7 +218,7 @@ export async function sendTransactionalEmail(
     }
   }
 
-  if (!isProduction) {
+  if (!isProduction && isDemoModeEnabled()) {
     recordDevOutbox({
       to: msg.to,
       subject: msg.subject,

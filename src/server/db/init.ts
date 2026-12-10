@@ -25,12 +25,9 @@ export async function ensureDbSchema() {
           for (const statement of statements) {
             try {
               await client.exec(statement);
-            } catch (err: any) {
-              // Ignore benign idempotency errors during re-runs
-              if (
-                !err.message?.includes("already exists") &&
-                !err.message?.includes("duplicate")
-              ) {
+            } catch (err: unknown) {
+              const message = err instanceof Error ? err.message : "";
+              if (!message.includes("already exists") && !message.includes("duplicate")) {
                 // Ignore harmless re-apply notices
               }
             }

@@ -412,6 +412,7 @@ export async function runSeed() {
       "Benchmark database throughput and optimize query response times",
     ],
     isPublished: true,
+    requiredTier: "pro",
   };
 
   const course4 = {
@@ -536,7 +537,27 @@ export async function runSeed() {
     isPublished: true,
   };
 
-  for (const l of [lesson1, lesson2, lesson3, lesson4]) {
+  const lesson5 = {
+    id: "les-c1-5",
+    moduleId: mod1.id,
+    courseId: course1.id,
+    title: "1.3 Interactive API Scoring Coding Lab",
+    description: "Write and execute deterministic route helper functions inside the sandboxed coding runner.",
+    lessonType: "coding_lab",
+    durationMinutes: 20,
+    orderIndex: 3,
+    contentMarkdown: `## Interactive JavaScript Coding Lab\n\nComplete \`calculateScore(passed, total)\` so it returns an integer percentage between \`0\` and \`100\`. Click **Run & Save** to test against the automated suite, then run **AI Code Review**.`,
+    starterCode: `function calculateScore(passed, total) {\n  if (!total || total <= 0) return 0;\n  return Math.round((passed / total) * 100);\n}`,
+    solutionCode: `function calculateScore(passed, total) {\n  if (!total || total <= 0) return 0;\n  return Math.round((passed / total) * 100);\n}`,
+    testCases: [
+      { id: "tc-c1-1", name: "Full Pass Percentage", input: "calculateScore(4, 4)", expected: "100" },
+      { id: "tc-c1-2", name: "Partial Pass Rounding", input: "calculateScore(2, 3)", expected: "67" },
+      { id: "tc-c1-3", name: "Zero Total Guard", input: "calculateScore(0, 0)", expected: "0" },
+    ],
+    isPublished: true,
+  };
+
+  for (const l of [lesson1, lesson2, lesson3, lesson4, lesson5]) {
     const exists = await db.select().from(schema.lessons).where(eq(schema.lessons.id, l.id));
     if (exists.length === 0) {
       await db.insert(schema.lessons).values(l);
@@ -1177,7 +1198,7 @@ export async function runSeed() {
 
   // Seed Assessment Attempts for Jeifer Gomes
   for (const uId of [student1Id, jeiferId]) {
-    const attempts = [
+    const attempts: Array<typeof schema.assessmentAttempts.$inferInsert> = [
       {
         id: `att-${uId}-c1`,
         assessmentId: assessment1.id,
@@ -1211,6 +1232,884 @@ export async function runSeed() {
       }
     }
   }
+
+  // 11. Seed Phase 2 Governance, Mentor Success, Career, GitHub, Support & Automation Tables
+  // Organizations
+  const orgSeeds = [
+    { id: "org-ndub", name: "Notre Dame University Bangladesh (NDUB)", type: "university", domain: "ndub.edu.bd", contactEmail: "cse@ndub.edu.bd", city: "Dhaka", memberCount: 420, activeSeats: 500, status: "active" },
+    { id: "org-buet-lab", name: "BUET Distributed Systems Lab", type: "research_lab", domain: "cse.buet.ac.bd", contactEmail: "systems@buet.ac.bd", city: "Dhaka", memberCount: 165, activeSeats: 250, status: "active" },
+    { id: "org-du-iit", name: "University of Dhaka — IIT", type: "university", domain: "iit.du.ac.bd", contactEmail: "office@iit.du.ac.bd", city: "Dhaka", memberCount: 310, activeSeats: 400, status: "active" },
+    { id: "org-bs23", name: "Brain Station 23 Engineering Guild", type: "corporate", domain: "brainstation-23.com", contactEmail: "talent@brainstation-23.com", city: "Dhaka", memberCount: 85, activeSeats: 150, status: "pending" },
+  ];
+  for (const org of orgSeeds) {
+    await db.insert(schema.organizations).values(org).onConflictDoNothing();
+  }
+
+  // Feature Flags
+  const flagSeeds = [
+    { id: "flag-1", key: "ai_mentor", name: "AI Mentor Engine 24/7", description: "Enable AI Assistant for students & mentors", isEnabled: true, updatedBy: adminId },
+    { id: "flag-2", key: "team_kanban", name: "Team Capstone Kanban", description: "Enable team sprint progress tracking", isEnabled: true, updatedBy: adminId },
+    { id: "flag-3", key: "cert_auto_issue", name: "Certificate Auto-Issuance", description: "Automatically issue certificates on 100% progress", isEnabled: false, updatedBy: adminId },
+    { id: "flag-4", key: "maintenance_mode", name: "Platform Maintenance Mode", description: "Restrict non-admin access for system upgrades", isEnabled: false, updatedBy: adminId },
+  ];
+  for (const f of flagSeeds) {
+    await db.insert(schema.featureFlags).values(f).onConflictDoNothing();
+  }
+
+  // Moderation Reports
+  const modSeeds = [
+    {
+      id: "mod-rep-1",
+      targetType: "discussion",
+      targetId: "disc-c1-1",
+      targetTitle: "Async Server Component serialization question in Next.js 16",
+      contentExcerpt: "Anyone tried passing raw Date objects across client boundary? Here is a quick debug thread...",
+      reportedUserId: "usr-student-nafis",
+      reportedUserName: "Nafis Fuad",
+      reporterId: mentor1Id,
+      reporterName: "Dr. Tariqul Islam",
+      reason: "Needs mentor verification tag for architecture recommendation",
+      severity: "low",
+      status: "pending",
+    },
+    {
+      id: "mod-rep-2",
+      targetType: "submission",
+      targetId: "sub-review-2",
+      targetTitle: "Hardcoded API endpoint screenshot shared in public repo comment",
+      contentExcerpt: "Possible staging token pasted inside markdown snippet — please verify sanitization.",
+      reportedUserId: "usr-student-sumaiya",
+      reportedUserName: "Sumaiya Rahman",
+      reporterId: mentor3.id,
+      reporterName: "Nusrat Jahan",
+      reason: "Potential secret exposure in submission notes",
+      severity: "high",
+      status: "pending",
+    },
+  ];
+  for (const rep of modSeeds) {
+    await db.insert(schema.moderationReports).values(rep).onConflictDoNothing();
+  }
+
+  // Initial Audit Logs
+  const auditSeeds = [
+    {
+      id: "audit-seed-1",
+      actorId: adminId,
+      actorName: "Platform Administrator",
+      actorRole: "super_admin",
+      actionType: "CURRICULUM_SEEDED",
+      action: "CURRICULUM_SEEDED",
+      targetId: course1.id,
+      targetType: "course",
+      details: "Published Full-Stack Engineering curriculum and Bangladeshi cohort tracks",
+      ipAddress: "103.108.140.12",
+    },
+    {
+      id: "audit-seed-2",
+      actorId: mentor1Id,
+      actorName: "Dr. Tariqul Islam",
+      actorRole: "mentor",
+      actionType: "CERTIFICATE_ISSUED",
+      action: "CERTIFICATE_ISSUED",
+      targetId: "cert-jeifer-fullstack",
+      targetType: "certificate",
+      details: "Issued verified Full-Stack & AI Engineering certificate (QBX-2026-88412-CSE) to Jeifer Gomes",
+      ipAddress: "103.108.140.14",
+    },
+  ];
+  for (const aud of auditSeeds) {
+    await db.insert(schema.auditLogs).values(aud).onConflictDoNothing();
+  }
+
+  // Announcements
+  const announcementSeeds = [
+    {
+      id: "ann-sprint-review",
+      authorId: mentor1Id,
+      authorName: "Dr. Tariqul Islam",
+      authorRole: "mentor",
+      courseId: course1.id,
+      title: "Capstone Architecture Freeze & Demo Showcase Window",
+      message: "Ensure your Neon PostgreSQL migrations, Drizzle schemas, and live API benchmarks are pushed before Thursday 8:00 PM BDT.",
+      priority: "high",
+      audience: "students",
+      isPinned: true,
+    },
+    {
+      id: "ann-office-hours",
+      authorId: mentor2.id,
+      authorName: "Eng. Mahbubur Rahman",
+      authorRole: "mentor",
+      courseId: course2.id,
+      title: "DSA Dynamic Programming & Graph Optimization Clinic",
+      message: "Live whiteboard walkthrough covering Dijkstra, Union-Find, and latency profiling for Bangladeshi FinTech interview problems.",
+      priority: "normal",
+      audience: "students",
+      isPinned: false,
+    },
+  ];
+  for (const ann of announcementSeeds) {
+    await db.insert(schema.announcements).values(ann).onConflictDoNothing();
+  }
+
+  // Office Hour Sessions (future dates relative to runtime)
+  const nowMs = Date.now();
+  const ohSeeds = [
+    {
+      id: "oh-jeifer-arch",
+      mentorId: mentor1Id,
+      mentorName: "Dr. Tariqul Islam",
+      title: "1:1 Capstone Architecture & Drizzle Schema Review",
+      description: "Reviewing relational foreign keys, query indexing, and Edge deployment latency.",
+      topic: "System Architecture",
+      startTime: new Date(nowMs + 24 * 3600 * 1000),
+      endTime: new Date(nowMs + 24 * 3600 * 1000 + 45 * 60 * 1000),
+      meetingUrl: "https://meet.qbitx.edu/tariqul-arch",
+      maxSeats: 1,
+      status: "booked",
+      bookedByStudentId: student1Id,
+      bookedByStudentName: "Jeifer Gomes",
+    },
+    {
+      id: "oh-dsa-clinic",
+      mentorId: mentor1Id,
+      mentorName: "Dr. Tariqul Islam",
+      title: "Open Office Hours: Next.js 16 Server Actions & Auth",
+      description: "Drop in for debugging session guards, Zod schemas, or Vitest integration specs.",
+      topic: "Full-Stack Debugging",
+      startTime: new Date(nowMs + 48 * 3600 * 1000),
+      endTime: new Date(nowMs + 48 * 3600 * 1000 + 60 * 60 * 1000),
+      meetingUrl: "https://meet.qbitx.edu/nextjs-clinic",
+      maxSeats: 3,
+      status: "available",
+    },
+    {
+      id: "oh-cloud-review",
+      mentorId: mentor3.id,
+      mentorName: "Nusrat Jahan",
+      title: "bKash Webhook Idempotency & Distributed Locking Lab",
+      description: "Hands-on walkthrough of webhook HMAC verification and dead-letter queues.",
+      topic: "Cloud & FinTech",
+      startTime: new Date(nowMs + 72 * 3600 * 1000),
+      endTime: new Date(nowMs + 72 * 3600 * 1000 + 45 * 60 * 1000),
+      meetingUrl: "https://meet.qbitx.edu/nusrat-cloud",
+      maxSeats: 2,
+      status: "available",
+    },
+  ];
+  for (const oh of ohSeeds) {
+    await db.insert(schema.officeHourSessions).values(oh).onConflictDoNothing();
+  }
+
+  // Direct Messages between Mentors & Students
+  const dmSeeds = [
+    {
+      id: "dm-seed-1",
+      threadId: `${mentor1Id}::${student1Id}`,
+      senderId: mentor1Id,
+      senderName: "Dr. Tariqul Islam",
+      senderRole: "mentor",
+      recipientId: student1Id,
+      recipientName: "Jeifer Gomes",
+      content: "Assalamu Alaikum Jeifer — great work on your Drizzle ORM migration PR. Let's review the vector retrieval latency benchmark in tomorrow's 1:1.",
+      isRead: true,
+    },
+    {
+      id: "dm-seed-2",
+      threadId: `${mentor1Id}::${student1Id}`,
+      senderId: student1Id,
+      senderName: "Jeifer Gomes",
+      senderRole: "student",
+      recipientId: mentor1Id,
+      recipientName: "Dr. Tariqul Islam",
+      content: "Thank you Sir! I added composite indexing on lesson_progress and brought p95 down under 18ms. Ready for tomorrow's review.",
+      isRead: false,
+    },
+    {
+      id: "dm-seed-3",
+      threadId: `${mentor1Id}::usr-student-anika`,
+      senderId: "usr-student-anika",
+      senderName: "Anika Tabassum",
+      senderRole: "student",
+      recipientId: mentor1Id,
+      recipientName: "Dr. Tariqul Islam",
+      content: "Dr. Islam, could you check if Team Meghna AI's bKash sandbox webhook test suite meets the Sprint 2 rubric?",
+      isRead: false,
+    },
+  ];
+  for (const dm of dmSeeds) {
+    await db.insert(schema.directMessages).values(dm).onConflictDoNothing();
+  }
+
+  // Certificates (issued & pending approval)
+  for (const uId of [student1Id, jeiferId]) {
+    const suffix = uId === student1Id ? "main" : "direct";
+    const code1 = uId === student1Id ? "QBX-2026-88412-CSE" : "QBX-2026-88412-JFR";
+    const code2 = uId === student1Id ? "QBX-2026-91045-DSA" : "QBX-2026-91045-JFR";
+    await db
+      .insert(schema.certificates)
+      .values({
+        id: `cert-${suffix}-1`,
+        verificationCode: code1,
+        studentId: uId,
+        studentName: "Jeifer Gomes",
+        courseId: course1.id,
+        title: "Full-Stack Web & Generative AI Engineering",
+        category: "Track Verification",
+        grade: "Distinction (96%)",
+        skillsVerified: ["Next.js 16", "TypeScript", "Drizzle ORM", "Gemini AI"],
+        issuerId: mentor1Id,
+        issuerName: "Dr. Tariqul Islam",
+        status: "issued",
+        issuedAt: new Date(nowMs - 5 * 24 * 3600 * 1000),
+      })
+      .onConflictDoNothing();
+
+    await db
+      .insert(schema.certificates)
+      .values({
+        id: `cert-${suffix}-2`,
+        verificationCode: code2,
+        studentId: uId,
+        studentName: "Jeifer Gomes",
+        courseId: course2.id,
+        title: "Data Structures, Algorithms & System Design",
+        category: "Core CS Distinction",
+        grade: "Honors (94%)",
+        skillsVerified: ["Dynamic Programming", "Graphs", "System Design", "C++ / TS"],
+        issuerId: mentor2.id,
+        issuerName: "Eng. Mahbubur Rahman",
+        status: "issued",
+        issuedAt: new Date(nowMs - 2 * 24 * 3600 * 1000),
+      })
+      .onConflictDoNothing();
+  }
+  await db
+    .insert(schema.certificates)
+    .values({
+      id: "cert-pending-anika",
+      verificationCode: "QBX-2026-93011-AI",
+      studentId: "usr-student-anika",
+      studentName: "Anika Tabassum",
+      courseId: course4.id,
+      title: "Machine Learning & Bengali NLP Foundations",
+      category: "AI Track Completion",
+      grade: "Distinction (93%)",
+      skillsVerified: ["PyTorch", "Bengali Tokenization", "RAG Pipelines"],
+      issuerId: mentor1Id,
+      issuerName: "Dr. Tariqul Islam",
+      status: "pending",
+    })
+    .onConflictDoNothing();
+
+  // Capstone Teams
+  const teamSeeds = [
+    {
+      id: "team-padma-mesh",
+      name: "Team Padma Mesh",
+      projectTitle: "Dhaka Metro Live Transit & Fare Routing Engine",
+      mentorId: mentor1Id,
+      cohort: "QbitX-2026-Dhaka",
+      members: [
+        { userId: student1Id, name: "Jeifer Gomes", role: "Systems Lead" },
+        { userId: "usr-student-anika", name: "Anika Tabassum", role: "AI & Routing" },
+      ],
+      progressPercent: 86,
+      sprintStage: "Production Hardening",
+      status: "on_track",
+      repoUrl: "https://github.com/jeifer-gomes/padma-transit-mesh",
+      mentorFeedback: "Strong Postgres indexing and clean GTFS spatial route caching.",
+    },
+    {
+      id: "team-meghna-fintech",
+      name: "Team Meghna FinTech",
+      projectTitle: "bKash / Nagad Micro-Merchant Ledger & Fraud Guard",
+      mentorId: mentor1Id,
+      cohort: "QbitX-2026-Dhaka",
+      members: [
+        { userId: "usr-student-nafis", name: "Nafis Fuad", role: "Backend Engineer" },
+        { userId: "usr-student-sumaiya", name: "Sumaiya Rahman", role: "ML Risk Analyst" },
+      ],
+      progressPercent: 54,
+      sprintStage: "Webhook Idempotency",
+      status: "at_risk",
+      repoUrl: "https://github.com/nafis-fuad/meghna-ledger",
+      mentorFeedback: "Need load test results for concurrent webhook replay scenarios.",
+    },
+  ];
+  for (const t of teamSeeds) {
+    await db.insert(schema.capstoneTeams).values(t).onConflictDoNothing();
+  }
+
+  // Student Interventions
+  const interventionSeeds = [
+    {
+      id: "int-nafis-1",
+      studentId: "usr-student-nafis",
+      studentName: "Nafis Fuad",
+      mentorId: mentor1Id,
+      riskLevel: "medium",
+      reason: "5 days since last lesson telemetry; Sprint 2 webhook test pending",
+      actionTaken: "Scheduled 15-min check-in clinic invite",
+      status: "sent",
+    },
+    {
+      id: "int-sumaiya-1",
+      studentId: "usr-student-sumaiya",
+      studentName: "Sumaiya Rahman",
+      mentorId: mentor3.id,
+      riskLevel: "low",
+      reason: "Optional milestone clarification requested on anomaly scoring threshold",
+      actionTaken: "Shared reference notebook and rubric guidelines",
+      status: "acknowledged",
+    },
+  ];
+  for (const iv of interventionSeeds) {
+    await db.insert(schema.studentInterventions).values(iv).onConflictDoNothing();
+  }
+
+  // GitHub Connection, Career Goals, Skills, Internships & Support Tickets for Jeifer Gomes
+  for (const uId of [student1Id, jeiferId]) {
+    await db
+      .insert(schema.githubConnections)
+      .values({
+        id: `gh-${uId}`,
+        userId: uId,
+        githubUsername: "jeifer-gomes",
+        avatarUrl: "https://avatars.githubusercontent.com/u/9919?v=4",
+        profileUrl: "https://github.com/jeifer-gomes",
+        bio: "CSE Senior at NDUB Bangladesh • Building Full-Stack Next.js & Bengali NLP systems",
+        publicRepos: 18,
+        followers: 64,
+        totalStars: 142,
+        topLanguages: [
+          { name: "TypeScript", count: 8, percentage: 48 },
+          { name: "Python", count: 5, percentage: 29 },
+          { name: "Go", count: 3, percentage: 15 },
+          { name: "SQL", count: 2, percentage: 8 },
+        ],
+        cachedRepos: [
+          {
+            id: "repo-gh-1",
+            name: "padma-transit-mesh",
+            fullName: "jeifer-gomes/padma-transit-mesh",
+            description: "Real-time Dhaka MRT Line-6 & Bus rapid transit route optimizer built with Next.js & PostGIS",
+            htmlUrl: "https://github.com/jeifer-gomes/padma-transit-mesh",
+            language: "TypeScript",
+            stars: 58,
+            forks: 12,
+            updatedAt: new Date(nowMs - 86400 * 1000).toISOString(),
+            topics: ["nextjs", "postgresql", "dhaka-transit"],
+          },
+          {
+            id: "repo-gh-2",
+            name: "bengali-rag-engine",
+            fullName: "jeifer-gomes/bengali-rag-engine",
+            description: "Semantic retrieval & citation-grounded LLM QA system for Bengali technical documentation",
+            htmlUrl: "https://github.com/jeifer-gomes/bengali-rag-engine",
+            language: "Python",
+            stars: 49,
+            forks: 9,
+            updatedAt: new Date(nowMs - 3 * 86400 * 1000).toISOString(),
+            topics: ["nlp", "bengali", "gemini-ai"],
+          },
+          {
+            id: "repo-gh-3",
+            name: "bkash-idempotent-gateway",
+            fullName: "jeifer-gomes/bkash-idempotent-gateway",
+            description: "High-concurrency payment webhook verifier with PostgreSQL advisory locks and HMAC guards",
+            htmlUrl: "https://github.com/jeifer-gomes/bkash-idempotent-gateway",
+            language: "Go",
+            stars: 35,
+            forks: 6,
+            updatedAt: new Date(nowMs - 5 * 86400 * 1000).toISOString(),
+            topics: ["fintech", "microservices", "golang"],
+          },
+        ],
+        importedRepoIds: ["repo-gh-1"],
+      })
+      .onConflictDoNothing();
+
+    const goals = [
+      { id: `cg-${uId}-1`, userId: uId, trackId: "fullstack-ai", targetRole: "Senior Full-Stack & AI Engineer", milestoneTitle: "Master Next.js 16 App Router & Server Persistence", category: "Full-Stack", status: "completed", progressPercent: 100, targetDate: "2026-05-15", orderIndex: 1 },
+      { id: `cg-${uId}-2`, userId: uId, trackId: "fullstack-ai", targetRole: "Senior Full-Stack & AI Engineer", milestoneTitle: "Deploy Production Multi-Provider LLM + RAG Pipeline", category: "Applied AI", status: "completed", progressPercent: 100, targetDate: "2026-06-01", orderIndex: 2 },
+      { id: `cg-${uId}-3`, userId: uId, trackId: "fullstack-ai", targetRole: "Senior Full-Stack & AI Engineer", milestoneTitle: "Complete Distributed Payment Webhook Capstone", category: "Cloud Systems", status: "in_progress", progressPercent: 78, targetDate: "2026-06-20", orderIndex: 3 },
+      { id: `cg-${uId}-4`, userId: uId, trackId: "fullstack-ai", targetRole: "Senior Full-Stack & AI Engineer", milestoneTitle: "Pass 3 Mock System Design & DSA Interviews", category: "Interview Prep", status: "not_started", progressPercent: 25, targetDate: "2026-07-05", orderIndex: 4 },
+    ];
+    for (const g of goals) {
+      await db.insert(schema.careerGoals).values(g).onConflictDoNothing();
+    }
+
+    const skills = [
+      { id: `sk-${uId}-1`, userId: uId, skillName: "TypeScript & Next.js 16", category: "Frontend & Full-Stack", score: 94, targetScore: 95, endorsedBy: "Dr. Tariqul Islam", verifiedSource: "Verified Capstone & Quiz" },
+      { id: `sk-${uId}-2`, userId: uId, skillName: "PostgreSQL & Drizzle ORM", category: "Data Engineering", score: 91, targetScore: 92, endorsedBy: "Dr. Tariqul Islam", verifiedSource: "Schema Architecture Audit" },
+      { id: `sk-${uId}-3`, userId: uId, skillName: "Algorithms & System Design", category: "Computer Science", score: 88, targetScore: 95, endorsedBy: "Eng. Mahbubur Rahman", verifiedSource: "DSA Lab #4 (95%)" },
+      { id: `sk-${uId}-4`, userId: uId, skillName: "LLM Orchestration & RAG", category: "Applied AI", score: 86, targetScore: 92, endorsedBy: "QbitX AI Evaluator", verifiedSource: "Project Review" },
+      { id: `sk-${uId}-5`, userId: uId, skillName: "Cloud Microservices & Security", category: "Cloud Systems", score: 84, targetScore: 90, endorsedBy: "Nusrat Jahan", verifiedSource: "Webhook Lab (92%)" },
+    ];
+    for (const sk of skills) {
+      await db.insert(schema.skillAssessments).values(sk).onConflictDoNothing();
+    }
+
+    const internships = [
+      { id: `intapp-${uId}-1`, userId: uId, company: "Pathao Engineering", roleTitle: "Software Engineer Intern (Backend & Distributed Systems)", location: "Dhaka (Hybrid)", compensation: "৳35,000 / mo", status: "interviewing", matchScore: 94, notes: "Technical round scheduled after strong system design score", jobUrl: "https://pathao.com/careers" },
+      { id: `intapp-${uId}-2`, userId: uId, company: "ShopUp Tech", roleTitle: "Junior Full-Stack Engineer (Next.js / Go)", location: "Dhaka / Remote", compensation: "৳40,000 / mo", status: "applied", matchScore: 91, notes: "Submitted QbitX verified portfolio & LaTeX CV", jobUrl: "https://shopup.org/careers" },
+      { id: `intapp-${uId}-3`, userId: uId, company: "Chaldal Engineering", roleTitle: "AI & Search Platform Intern", location: "Dhaka (Banani)", compensation: "৳32,000 / mo", status: "saved", matchScore: 89, notes: "Match powered by Bengali NLP & RAG project", jobUrl: "https://chaldal.tech" },
+    ];
+    for (const app of internships) {
+      await db.insert(schema.internshipApplications).values(app).onConflictDoNothing();
+    }
+
+    await db
+      .insert(schema.supportTickets)
+      .values({
+        id: `tkt-${uId}-1`,
+        userId: uId,
+        userName: "Jeifer Gomes",
+        subject: "Drizzle migration verification for Capstone Team Padma",
+        category: "Mentorship Session",
+        priority: "normal",
+        description: "Requested quick review of multi-tenant foreign keys before production freeze.",
+        preferredSlot: "Tomorrow 4:00 PM BDT",
+        status: "in_progress",
+        assignedToId: mentor1Id,
+      })
+      .onConflictDoNothing();
+
+    await db
+      .insert(schema.notifications)
+      .values({
+        id: `notif-${uId}-welcome`,
+        userId: uId,
+        title: "Certificate Issued: Full-Stack Web & AI Engineering",
+        message: "Verification code QBX-2026-88412-CSE is active on /verify-certificate and added to your LaTeX CV.",
+        type: "success",
+        linkUrl: "/student/certificates",
+      })
+      .onConflictDoNothing();
+  }
+
+  // Automation Rules, Jobs & Logs
+  const ruleSeeds = [
+    { id: "rule-lesson-xp", name: "Lesson Completion XP & Streak Boost", description: "Awards +25 XP and updates learner progress telemetry upon completing any lesson.", eventType: "lesson.completed", conditionLabel: "Lesson marked completed", actionLabel: "Award +25 XP & Log Event", isEnabled: true, runCount: 14 },
+    { id: "rule-quiz-cert", name: "Assessment Mastery Notification", description: "Triggers congratulatory notice and skill score bump when an assessment score >= 85%.", eventType: "assessment.passed", conditionLabel: "score >= 85%", actionLabel: "Send Badge Notification + Skill Endorsement", isEnabled: true, runCount: 8 },
+    { id: "rule-proj-portfolio", name: "Capstone Approval Portfolio Sync", description: "Creates a verified portfolio highlight and queues mentor certificate eligibility on approval.", eventType: "project.approved", conditionLabel: "decision == 'approved'", actionLabel: "Notify Student + Queue Certificate Review", isEnabled: true, runCount: 5 },
+    { id: "rule-inactivity-alert", name: "Early Intervention Risk Escalation", description: "Alerts mentors and records an auditable check-in job when inactivity threshold is triggered.", eventType: "student.inactive", conditionLabel: "inactivityDays >= 5", actionLabel: "Create Mentor Intervention & Student Nudge", isEnabled: true, runCount: 3 },
+  ];
+  for (const r of ruleSeeds) {
+    await db.insert(schema.automationRules).values(r).onConflictDoNothing();
+  }
+
+  await db
+    .insert(schema.automationJobs)
+    .values({
+      id: "job-seed-1",
+      ruleId: "rule-proj-portfolio",
+      ruleName: "Capstone Approval Portfolio Sync",
+      eventType: "project.approved",
+      targetUserId: student1Id,
+      targetType: "certificate",
+      targetId: "cert-main-1",
+      status: "completed",
+      payload: { score: 96, courseId: course1.id },
+      resultSummary: "Verified certificate QBX-2026-88412-CSE synced to student profile & CV",
+      attempts: 1,
+      executedAt: new Date(nowMs - 3600 * 1000),
+    })
+    .onConflictDoNothing();
+
+  await db
+    .insert(schema.automationLogs)
+    .values({
+      id: "alog-seed-1",
+      jobId: "job-seed-1",
+      eventType: "project.approved",
+      actorId: mentor1Id,
+      action: "WORKFLOW_EXECUTED",
+      status: "success",
+      details: "Synced verified capstone distinction for Jeifer Gomes (QBX-2026-88412-CSE).",
+    })
+    .onConflictDoNothing();
+
+  // 12. Seed Community Guilds, Posts, Family Check-ins, Mock Interviews, Resumes & Media Assets
+  const guildSeeds = [
+    {
+      id: "gld-ai-ml",
+      slug: "ai-ml-guild",
+      name: "AI & Machine Learning Guild",
+      category: "AI Guild",
+      description: "Bengali NLP, RAG pipelines, LLM evaluation harnesses, and applied PyTorch workshops.",
+      captainId: mentor1Id,
+      captainName: "Dr. Tariqul Islam (BUET)",
+      weeklyEvent: "Fridays @ 6 PM BDT — LLM Fine-Tuning & RAG Workshop",
+      iconName: "Sparkles",
+      gradient: "from-purple-500 to-indigo-600",
+      memberCount: 342,
+    },
+    {
+      id: "gld-web-eng",
+      slug: "fullstack-web-guild",
+      name: "Full-Stack Web Engineering Guild",
+      category: "Web Guild",
+      description: "Next.js 16 App Router, Drizzle ORM, Postgres indexing, and production edge APIs.",
+      captainId: mentor2.id,
+      captainName: "Eng. Mahbubur Rahman",
+      weeklyEvent: "Wednesdays @ 7 PM BDT — Next.js & Server Components Clinic",
+      iconName: "Globe",
+      gradient: "from-sky-500 to-cyan-600",
+      memberCount: 512,
+    },
+    {
+      id: "gld-cyber-sec",
+      slug: "cybersecurity-systems-guild",
+      name: "Cybersecurity & Systems Guild",
+      category: "Cyber Guild",
+      description: "RBAC auditing, OWASP Top 10, cryptographic auth tokens, and CTF labs.",
+      captainId: mentor3.id,
+      captainName: "Nusrat Jahan",
+      weeklyEvent: "Saturdays @ 4 PM BDT — AppSec & CTF Practice",
+      iconName: "ShieldCheck",
+      gradient: "from-emerald-500 to-teal-600",
+      memberCount: 218,
+    },
+    {
+      id: "gld-cp-dsa",
+      slug: "competitive-programming-guild",
+      name: "Competitive Programming & DSA Guild",
+      category: "CP Guild",
+      description: "Graph optimization, dynamic programming, and technical interview mastery.",
+      captainId: mentor2.id,
+      captainName: "Eng. Mahbubur Rahman",
+      weeklyEvent: "Mondays @ 8 PM BDT — Codeforces & System Design",
+      iconName: "Code2",
+      gradient: "from-indigo-600 to-purple-700",
+      memberCount: 410,
+    },
+  ];
+  for (const g of guildSeeds) {
+    await db.insert(schema.guilds).values(g).onConflictDoNothing();
+  }
+
+  for (const uId of [student1Id, jeiferId]) {
+    await db
+      .insert(schema.guildMembers)
+      .values([
+        { id: `gm-${uId}-ai`, guildId: "gld-ai-ml", userId: uId, role: "member" },
+        { id: `gm-${uId}-web`, guildId: "gld-web-eng", userId: uId, role: "member" },
+      ])
+      .onConflictDoNothing();
+
+    await db
+      .insert(schema.resumeProfiles)
+      .values({
+        id: `resprof-${uId}`,
+        userId: uId,
+        template: "software_engineer",
+        headline: "CSE Senior & Full-Stack AI Systems Builder",
+        summary:
+          "CSE undergraduate at Notre Dame University Bangladesh (NDUB) shipping production Next.js 16, Drizzle PostgreSQL, and Bengali NLP applications.",
+        experienceJson: [
+          {
+            id: "exp-1",
+            role: "Lead Full-Stack Developer (Capstone)",
+            company: "Team Padma Mesh — QbitX Cohort",
+            period: "2026 - Present",
+            highlights: "Architected multi-tenant Postgres route caching and AI-assisted code evaluation workflows.",
+          },
+        ],
+        educationJson: [
+          {
+            id: "edu-1",
+            degree: "B.Sc. in Computer Science & Engineering",
+            institution: "Notre Dame University Bangladesh (NDUB)",
+            period: "2022 - 2026 (Expected)",
+            gpa: "3.92 / 4.00",
+          },
+        ],
+      })
+      .onConflictDoNothing();
+
+    await db
+      .insert(schema.mockInterviews)
+      .values({
+        id: `miv-${uId}-1`,
+        userId: uId,
+        roleTrack: "Full-Stack",
+        promptText: "How would you design idempotent webhook processing and rate limiting for a high-concurrency API in Next.js + PostgreSQL?",
+        answerText: "Use an idempotency key column with a unique constraint inside a database transaction, pair with sliding-window rate limiting keyed by verified user/IP, and queue async follow-up tasks safely.",
+        score: 91,
+        strengths: ["Transaction-safe idempotency design", "Clear understanding of unique constraints & sliding-window limits"],
+        improvements: ["Quantify deadlock retry backoff timing under heavy burst load"],
+        feedback: "Strong production systems reasoning. Covers atomicity and API defense-in-depth cleanly.",
+        modelUsed: "DemoAIProvider (Technical Interview Rubric)",
+      })
+      .onConflictDoNothing();
+  }
+
+  await db
+    .insert(schema.guildPosts)
+    .values([
+      {
+        id: "gpost-1",
+        guildId: "gld-web-eng",
+        authorId: student1Id,
+        authorName: "Jeifer Gomes",
+        authorRole: "student",
+        title: "Benchmarked Drizzle composite index on lesson_progress — 14ms -> 2ms",
+        content: "Adding a unique index on (user_id, lesson_id) dropped lookup latency significantly in our cohort project. Happy to share the EXPLAIN output!",
+        replyCount: 1,
+      },
+      {
+        id: "gpost-2",
+        guildId: "gld-ai-ml",
+        authorId: mentor1Id,
+        authorName: "Dr. Tariqul Islam",
+        authorRole: "mentor",
+        title: "Friday RAG Clinic: Evaluating retrieval precision on Bengali docs",
+        content: "Bring your chunking experiments for our live walkthrough this Friday at 6 PM BDT.",
+        replyCount: 0,
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(schema.guildReplies)
+    .values({
+      id: "grep-1",
+      postId: "gpost-1",
+      authorId: "usr-student-anika",
+      authorName: "Anika Tabassum",
+      content: "Awesome speedup! Did you test connection pooling overhead on cold starts as well?",
+    })
+    .onConflictDoNothing();
+
+  await db
+    .insert(schema.familyCheckins)
+    .values([
+      {
+        id: "fchk-1",
+        userId: "usr-student-anika",
+        userName: "Anika Tabassum",
+        track: "Full-Stack Web & AI Engineering",
+        message: "Finished Module 2 Drizzle schema migrations and starting the vector search quiz tonight.",
+        mood: "energized",
+      },
+      {
+        id: "fchk-2",
+        userId: student1Id,
+        userName: "Jeifer Gomes",
+        track: "Full-Stack Web & AI Engineering",
+        message: "Shipping bKash idempotent webhook integration tests before Thursday review.",
+        mood: "focused",
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(schema.uploadedAssets)
+    .values([
+      {
+        id: "asset-starter-nextjs",
+        uploaderId: mentor1Id,
+        fileName: "nextjs-drizzle-architecture.pdf",
+        originalName: "NextJS_16_Drizzle_Architecture_Guide.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 1245184,
+        url: "/docs",
+        category: "Architecture Guides",
+        courseId: course1.id,
+      },
+      {
+        id: "asset-cover-banner",
+        uploaderId: mentor1Id,
+        fileName: "qbitx-cohort-banner.png",
+        originalName: "QbitX_Bangladesh_Cohort_Cover.png",
+        mimeType: "image/png",
+        sizeBytes: 342016,
+        url: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=800",
+        category: "Course Covers",
+        courseId: course1.id,
+      },
+    ])
+    .onConflictDoNothing();
+
+  // 12. Seed Commercial Subscription Plans & Demo Invoices (Phase 4)
+  const planSeeds: Array<typeof schema.subscriptionPlans.$inferInsert> = [
+    {
+      id: "plan-free",
+      slug: "free",
+      name: "Free Starter",
+      tagline: "Everything you need to kickstart your software engineering journey.",
+      priceCents: 0,
+      currency: "usd",
+      interval: "month",
+      features: [
+        "Access to foundational projects & guilds",
+        "25 AI Mentor messages per day",
+        "50 AI Mock Interviews per month",
+        "Public portfolio & LaTeX CV generator",
+      ],
+      entitlements: {
+        aiMessagesPerDay: 25,
+        mockInterviewsPerMonth: 50,
+        maxTeamSeats: 3,
+        premiumTracks: false,
+        latexCvExport: true,
+        codeReviewUnlimited: false,
+      },
+      stripePriceId: null,
+      isActive: true,
+      sortOrder: 0,
+    },
+    {
+      id: "plan-pro",
+      slug: "pro",
+      name: "QbitX Pro",
+      tagline: "Advanced AI mentorship, unlimited interviews, and capstone code reviews.",
+      priceCents: 2900,
+      currency: "usd",
+      interval: "month",
+      features: [
+        "All Free features included",
+        "500 AI Mentor & Debugging messages/day",
+        "200 AI Mock Interviews & resume scoring/mo",
+        "Premium System Design & Microservices tracks",
+        "Unlimited sandboxed AI Code Reviews",
+      ],
+      entitlements: {
+        aiMessagesPerDay: 500,
+        mockInterviewsPerMonth: 200,
+        maxTeamSeats: 15,
+        premiumTracks: true,
+        latexCvExport: true,
+        codeReviewUnlimited: true,
+      },
+      stripePriceId: process.env.STRIPE_PRICE_ID_PRO || null,
+      isActive: true,
+      sortOrder: 1,
+    },
+    {
+      id: "plan-institution",
+      slug: "institution",
+      name: "University & Guild",
+      tagline: "Custom cohort plans for universities, labs, and engineering bootcamps.",
+      priceCents: 19900,
+      currency: "usd",
+      interval: "month",
+      features: [
+        "All Pro features across up to 500 seats",
+        "Custom organization tracks & cohort supervision",
+        "Dedicated analytics, audit logs & PASS intervention center",
+        "White-labeled portfolio verification",
+      ],
+      entitlements: {
+        aiMessagesPerDay: 5000,
+        mockInterviewsPerMonth: 1000,
+        maxTeamSeats: 500,
+        premiumTracks: true,
+        latexCvExport: true,
+        codeReviewUnlimited: true,
+      },
+      stripePriceId: process.env.STRIPE_PRICE_ID_INSTITUTION || null,
+      isActive: true,
+      sortOrder: 2,
+    },
+  ];
+  for (const plan of planSeeds) {
+    await db
+      .insert(schema.subscriptionPlans)
+      .values(plan)
+      .onConflictDoUpdate({
+        target: schema.subscriptionPlans.id,
+        set: {
+          features: plan.features,
+          entitlements: plan.entitlements,
+          tagline: plan.tagline,
+        },
+      });
+  }
+
+  const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  await db
+    .insert(schema.userSubscriptions)
+    .values([
+      {
+        id: "sub-jeifer-pro",
+        userId: jeiferId,
+        planId: "plan-pro",
+        planSlug: "pro",
+        status: "active",
+        provider: "demo",
+        currentPeriodStart: new Date(Date.now() - 12 * 24 * 60 * 60 * 1000),
+        currentPeriodEnd: periodEnd,
+        cancelAtPeriodEnd: false,
+      },
+      {
+        id: "sub-ndub-inst",
+        userId: mentor1Id,
+        planId: "plan-institution",
+        planSlug: "institution",
+        status: "active",
+        provider: "demo",
+        currentPeriodStart: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000),
+        currentPeriodEnd: periodEnd,
+        cancelAtPeriodEnd: false,
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(schema.billingInvoices)
+    .values([
+      {
+        id: "inv-jeifer-2026-12",
+        invoiceNumber: "QBX-2026-1201",
+        userId: jeiferId,
+        subscriptionId: "sub-jeifer-pro",
+        planSlug: "pro",
+        amountCents: 2900,
+        currency: "usd",
+        status: "paid",
+        provider: "demo",
+        description: "QbitX Pro — Monthly Engineering Mentorship Subscription",
+        issuedAt: new Date(Date.now() - 12 * 24 * 60 * 60 * 1000),
+        paidAt: new Date(Date.now() - 12 * 24 * 60 * 60 * 1000),
+      },
+      {
+        id: "inv-mentor-inst-2026-12",
+        invoiceNumber: "QBX-2026-1202",
+        userId: mentor1Id,
+        subscriptionId: "sub-ndub-inst",
+        planSlug: "institution",
+        amountCents: 19900,
+        currency: "usd",
+        status: "paid",
+        provider: "demo",
+        description: "University & Guild — Partner Cohort Seat License",
+        issuedAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000),
+        paidAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000),
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(schema.cronRuns)
+    .values({
+      id: "cron-run-seed-1",
+      jobName: "platform-maintenance",
+      triggerSource: "seed",
+      status: "completed",
+      processedJobs: 2,
+      interventionsCreated: 0,
+      remindersSent: 1,
+      tokensPruned: 0,
+      summary: "Seeded initial maintenance cycle: 2 jobs processed, 1 office hour reminder checked.",
+      details: { seeded: true },
+      startedAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
+      finishedAt: new Date(Date.now() - 3 * 60 * 60 * 1000 + 420),
+    })
+    .onConflictDoNothing();
 
   console.log("✅ QbitX database seed completed successfully!");
 }

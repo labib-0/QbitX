@@ -6,7 +6,6 @@ import {
   integer,
   jsonb,
   uniqueIndex,
-  index,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
@@ -86,6 +85,11 @@ export const studentProfiles = pgTable("student_profiles", {
   portfolioUrl: text("portfolio_url"),
   xp: integer("xp").notNull().default(0),
   level: integer("level").notNull().default(1),
+  graduationYear: integer("graduation_year").default(2027),
+  gpa: text("gpa").default("3.90"),
+  city: text("city").default("Dhaka"),
+  country: text("country").default("Bangladesh"),
+  phone: text("phone"),
   skills: jsonb("skills").$type<string[]>().default([]),
   isPublic: boolean("is_public").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -144,6 +148,9 @@ export const courses = pgTable("courses", {
   prerequisites: jsonb("prerequisites").$type<string[]>().default([]),
   learningOutcomes: jsonb("learning_outcomes").$type<string[]>().default([]),
   isPublished: boolean("is_published").notNull().default(false),
+  isFeatured: boolean("is_featured").notNull().default(false),
+  requiredTier: text("required_tier").notNull().default("free"), // 'free' | 'pro' | 'institution'
+  status: text("status").notNull().default("published"), // 'draft' | 'published' | 'archived'
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -172,6 +179,7 @@ export const lessons = pgTable("lessons", {
   contentMarkdown: text("content_markdown"),
   starterCode: text("starter_code"),
   solutionCode: text("solution_code"),
+  testCases: jsonb("test_cases").$type<Array<{ id: string; name: string; input: string; expected: string }>>().default([]),
   isPublished: boolean("is_published").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -220,6 +228,8 @@ export const assessments = pgTable("assessments", {
   courseId: text("course_id").references(() => courses.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   description: text("description"),
+  assessmentType: text("assessment_type").notNull().default("quiz"), // 'quiz' | 'assignment'
+  rubrics: jsonb("rubrics").$type<Array<{ id: string; criterion?: string; title?: string; maxPoints: number; description?: string }>>().default([]),
   passingScore: integer("passing_score").default(70),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -391,9 +401,9 @@ export const auditLogs = pgTable("audit_logs", {
   action: text("action"),
   targetId: text("target_id"),
   targetType: text("target_type"),
-  details: jsonb("details").$type<any>(),
+  details: jsonb("details").$type<string | Record<string, unknown>>(),
   ipAddress: text("ip_address"),
-  metadata: jsonb("metadata").$type<Record<string, any>>(),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
   timestamp: timestamp("timestamp").notNull().defaultNow(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -461,6 +471,492 @@ export const workspaceDiscussionReplies = pgTable("workspace_discussion_replies"
   content: text("content").notNull(),
   upvotes: integer("upvotes").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ==========================================
+// 9.6 PLATFORM GOVERNANCE, MENTOR SUCCESS, CAREER & AUTOMATION
+// ==========================================
+
+export const organizations = pgTable("organizations", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  type: text("type").notNull().default("university"), // 'university' | 'corporate' | 'bootcamp' | 'research_lab'
+  domain: text("domain"),
+  contactEmail: text("contact_email"),
+  city: text("city").default("Dhaka"),
+  memberCount: integer("member_count").notNull().default(0),
+  activeSeats: integer("active_seats").notNull().default(100),
+  status: text("status").notNull().default("active"), // 'active' | 'pending' | 'suspended'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const moderationReports = pgTable("moderation_reports", {
+  id: text("id").primaryKey(),
+  targetType: text("target_type").notNull(), // 'discussion' | 'reply' | 'project' | 'submission' | 'user'
+  targetId: text("target_id").notNull(),
+  targetTitle: text("target_title").notNull(),
+  contentExcerpt: text("content_excerpt"),
+  reportedUserId: text("reported_user_id").references(() => users.id, { onDelete: "set null" }),
+  reportedUserName: text("reported_user_name"),
+  reporterId: text("reporter_id").references(() => users.id, { onDelete: "set null" }),
+  reporterName: text("reporter_name"),
+  reason: text("reason").notNull(),
+  severity: text("severity").notNull().default("medium"), // 'low' | 'medium' | 'high'
+  status: text("status").notNull().default("pending"), // 'pending' | 'approved' | 'hidden' | 'warned' | 'dismissed'
+  moderatorId: text("moderator_id").references(() => users.id, { onDelete: "set null" }),
+  moderatorNotes: text("moderator_notes"),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const featureFlags = pgTable("feature_flags", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  isEnabled: boolean("is_enabled").notNull().default(false),
+  updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const directMessages = pgTable("direct_messages", {
+  id: text("id").primaryKey(),
+  threadId: text("thread_id").notNull(),
+  senderId: text("sender_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  senderName: text("sender_name").notNull(),
+  senderRole: text("sender_role").notNull().default("student"),
+  recipientId: text("recipient_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  recipientName: text("recipient_name").notNull(),
+  content: text("content").notNull(),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const officeHourSessions = pgTable("office_hour_sessions", {
+  id: text("id").primaryKey(),
+  mentorId: text("mentor_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mentorName: text("mentor_name").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  topic: text("topic").notNull().default("Architecture & Code Review"),
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time").notNull(),
+  meetingUrl: text("meeting_url").default("https://meet.qbitx.edu/office-hours"),
+  maxSeats: integer("max_seats").notNull().default(1),
+  status: text("status").notNull().default("available"), // 'available' | 'booked' | 'completed' | 'cancelled'
+  bookedByStudentId: text("booked_by_student_id").references(() => users.id, { onDelete: "set null" }),
+  bookedByStudentName: text("booked_by_student_name"),
+  notes: text("notes"),
+  reminderSentAt: timestamp("reminder_sent_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const certificates = pgTable("certificates", {
+  id: text("id").primaryKey(),
+  verificationCode: text("verification_code").notNull().unique(),
+  studentId: text("student_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  studentName: text("student_name").notNull(),
+  courseId: text("course_id").references(() => courses.id, { onDelete: "set null" }),
+  projectId: text("project_id").references(() => projects.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  category: text("category").notNull().default("Track Verification"),
+  grade: text("grade").notNull().default("Distinction (94%)"),
+  skillsVerified: jsonb("skills_verified").$type<string[]>().default([]),
+  issuerId: text("issuer_id").references(() => users.id, { onDelete: "set null" }),
+  issuerName: text("issuer_name").notNull().default("Dr. Rafiqul Islam"),
+  status: text("status").notNull().default("pending"), // 'pending' | 'issued' | 'revoked'
+  issuedAt: timestamp("issued_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const announcements = pgTable("announcements", {
+  id: text("id").primaryKey(),
+  authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  authorName: text("author_name").notNull(),
+  authorRole: text("author_role").notNull().default("mentor"),
+  courseId: text("course_id").references(() => courses.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  priority: text("priority").notNull().default("normal"), // 'low' | 'normal' | 'high' | 'urgent'
+  audience: text("audience").notNull().default("students"), // 'all' | 'students' | 'mentors' | 'cohort'
+  isPinned: boolean("is_pinned").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const capstoneTeams = pgTable("capstone_teams", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  projectId: text("project_id").references(() => projects.id, { onDelete: "set null" }),
+  projectTitle: text("project_title").notNull(),
+  mentorId: text("mentor_id").references(() => users.id, { onDelete: "set null" }),
+  cohort: text("cohort").notNull().default("QbitX-2026-Dhaka"),
+  members: jsonb("members").$type<Array<{ userId?: string; name: string; role: string; avatar?: string }>>().default([]),
+  progressPercent: integer("progress_percent").notNull().default(0),
+  sprintStage: text("sprint_stage").notNull().default("Implementation"),
+  status: text("status").notNull().default("on_track"), // 'on_track' | 'at_risk' | 'blocked' | 'completed'
+  repoUrl: text("repo_url"),
+  lastActivityAt: timestamp("last_activity_at").notNull().defaultNow(),
+  mentorFeedback: text("mentor_feedback"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const supportTickets = pgTable("support_tickets", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  userName: text("user_name").notNull(),
+  subject: text("subject").notNull(),
+  category: text("category").notNull().default("Technical Help"),
+  priority: text("priority").notNull().default("normal"), // 'low' | 'normal' | 'high' | 'urgent'
+  description: text("description").notNull(),
+  preferredSlot: text("preferred_slot"),
+  status: text("status").notNull().default("open"), // 'open' | 'in_progress' | 'resolved' | 'closed'
+  assignedToId: text("assigned_to_id").references(() => users.id, { onDelete: "set null" }),
+  resolutionNote: text("resolution_note"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const careerGoals = pgTable("career_goals", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  trackId: text("track_id").notNull(),
+  targetRole: text("target_role").notNull(),
+  milestoneTitle: text("milestone_title").notNull(),
+  category: text("category").notNull().default("Technical"),
+  status: text("status").notNull().default("not_started"), // 'not_started' | 'in_progress' | 'completed'
+  progressPercent: integer("progress_percent").notNull().default(0),
+  targetDate: text("target_date"),
+  notes: text("notes"),
+  orderIndex: integer("order_index").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const skillAssessments = pgTable("skill_assessments", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  skillName: text("skill_name").notNull(),
+  category: text("category").notNull().default("Engineering"),
+  score: integer("score").notNull().default(70),
+  targetScore: integer("target_score").notNull().default(90),
+  endorsedBy: text("endorsed_by"),
+  verifiedSource: text("verified_source"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const internshipApplications = pgTable("internship_applications", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  company: text("company").notNull(),
+  roleTitle: text("role_title").notNull(),
+  location: text("location").default("Dhaka / Remote"),
+  compensation: text("compensation"),
+  status: text("status").notNull().default("saved"), // 'saved' | 'applied' | 'interviewing' | 'offer' | 'rejected'
+  matchScore: integer("match_score").default(85),
+  appliedAt: timestamp("applied_at"),
+  notes: text("notes"),
+  jobUrl: text("job_url"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const githubConnections = pgTable("github_connections", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  githubUsername: text("github_username").notNull(),
+  avatarUrl: text("avatar_url"),
+  profileUrl: text("profile_url"),
+  bio: text("bio"),
+  publicRepos: integer("public_repos").notNull().default(0),
+  followers: integer("followers").notNull().default(0),
+  totalStars: integer("total_stars").notNull().default(0),
+  topLanguages: jsonb("top_languages").$type<Array<{ name: string; count: number; percentage: number }>>().default([]),
+  cachedRepos: jsonb("cached_repos").$type<Array<{ id: string; name: string; fullName: string; description: string | null; htmlUrl: string; language: string | null; stars: number; forks: number; updatedAt: string; topics?: string[] }>>().default([]),
+  importedRepoIds: jsonb("imported_repo_ids").$type<string[]>().default([]),
+  lastSyncedAt: timestamp("last_synced_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const studentInterventions = pgTable("student_interventions", {
+  id: text("id").primaryKey(),
+  studentId: text("student_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  studentName: text("student_name").notNull(),
+  mentorId: text("mentor_id").references(() => users.id, { onDelete: "set null" }),
+  riskLevel: text("risk_level").notNull().default("medium"), // 'low' | 'medium' | 'high'
+  reason: text("reason").notNull(),
+  actionTaken: text("action_taken").notNull(),
+  status: text("status").notNull().default("sent"), // 'open' | 'sent' | 'acknowledged' | 'resolved'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const automationRules = pgTable("automation_rules", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  eventType: text("event_type").notNull(),
+  conditionLabel: text("condition_label").notNull().default("Always on match"),
+  actionLabel: text("action_label").notNull(),
+  isEnabled: boolean("is_enabled").notNull().default(true),
+  runCount: integer("run_count").notNull().default(0),
+  lastTriggeredAt: timestamp("last_triggered_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const automationJobs = pgTable("automation_jobs", {
+  id: text("id").primaryKey(),
+  ruleId: text("rule_id").references(() => automationRules.id, { onDelete: "set null" }),
+  ruleName: text("rule_name").notNull(),
+  eventType: text("event_type").notNull(),
+  targetUserId: text("target_user_id").references(() => users.id, { onDelete: "set null" }),
+  targetType: text("target_type"),
+  targetId: text("target_id"),
+  status: text("status").notNull().default("completed"), // 'queued' | 'running' | 'completed' | 'failed'
+  payload: jsonb("payload").$type<Record<string, unknown>>(),
+  resultSummary: text("result_summary"),
+  attempts: integer("attempts").notNull().default(1),
+  scheduledAt: timestamp("scheduled_at").notNull().defaultNow(),
+  executedAt: timestamp("executed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const automationLogs = pgTable("automation_logs", {
+  id: text("id").primaryKey(),
+  jobId: text("job_id").references(() => automationJobs.id, { onDelete: "set null" }),
+  eventType: text("event_type").notNull(),
+  actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  status: text("status").notNull().default("success"),
+  details: text("details").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const learningEvents = pgTable("learning_events", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  courseId: text("course_id").references(() => courses.id, { onDelete: "set null" }),
+  lessonId: text("lesson_id").references(() => lessons.id, { onDelete: "set null" }),
+  eventType: text("event_type").notNull(),
+  durationSeconds: integer("duration_seconds").default(0),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ==========================================
+// 9.7 COMMUNITY GUILDS, WORKSPACE CODE, INTERVIEWS, RESUMES & UPLOADS
+// ==========================================
+
+export const guilds = pgTable("guilds", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  description: text("description").notNull(),
+  captainId: text("captain_id").references(() => users.id, { onDelete: "set null" }),
+  captainName: text("captain_name").notNull().default("Senior Faculty"),
+  weeklyEvent: text("weekly_event").notNull(),
+  iconName: text("icon_name").notNull().default("Compass"),
+  gradient: text("gradient").notNull().default("from-sky-500 to-cyan-600"),
+  memberCount: integer("member_count").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const guildMembers = pgTable("guild_members", {
+  id: text("id").primaryKey(),
+  guildId: text("guild_id").notNull().references(() => guilds.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: text("role").notNull().default("member"), // 'member' | 'captain'
+  joinedAt: timestamp("joined_at").notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("guild_user_membership_idx").on(table.guildId, table.userId),
+]);
+
+export const guildPosts = pgTable("guild_posts", {
+  id: text("id").primaryKey(),
+  guildId: text("guild_id").notNull().references(() => guilds.id, { onDelete: "cascade" }),
+  authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  authorName: text("author_name").notNull(),
+  authorRole: text("author_role").notNull().default("student"),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  replyCount: integer("reply_count").notNull().default(0),
+  isReported: boolean("is_reported").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const guildReplies = pgTable("guild_replies", {
+  id: text("id").primaryKey(),
+  postId: text("post_id").notNull().references(() => guildPosts.id, { onDelete: "cascade" }),
+  authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  authorName: text("author_name").notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const familyCheckins = pgTable("family_checkins", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  userName: text("user_name").notNull(),
+  track: text("track").notNull().default("Full-Stack Web & AI Engineering"),
+  message: text("message").notNull(),
+  mood: text("mood").notNull().default("focused"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const codeSubmissions = pgTable("code_submissions", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  courseId: text("course_id").notNull().references(() => courses.id, { onDelete: "cascade" }),
+  lessonId: text("lesson_id").notNull().references(() => lessons.id, { onDelete: "cascade" }),
+  language: text("language").notNull().default("javascript"),
+  code: text("code").notNull(),
+  passed: boolean("passed").notNull().default(false),
+  testsPassed: integer("tests_passed").notNull().default(0),
+  testsTotal: integer("tests_total").notNull().default(0),
+  stdout: text("stdout"),
+  aiReviewSummary: text("ai_review_summary"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("user_lesson_code_draft_idx").on(table.userId, table.lessonId),
+]);
+
+export const mockInterviews = pgTable("mock_interviews", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  roleTrack: text("role_track").notNull(), // 'Frontend' | 'Backend' | 'Full-Stack' | 'AI/ML'
+  promptText: text("prompt_text").notNull(),
+  answerText: text("answer_text").notNull(),
+  score: integer("score").notNull(),
+  strengths: jsonb("strengths").$type<string[]>().default([]),
+  improvements: jsonb("improvements").$type<string[]>().default([]),
+  feedback: text("feedback").notNull(),
+  modelUsed: text("model_used").notNull().default("DemoAIProvider"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const resumeProfiles = pgTable("resume_profiles", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  template: text("template").notNull().default("software_engineer"),
+  headline: text("headline"),
+  summary: text("summary"),
+  experienceJson: jsonb("experience_json").$type<Array<{ id: string; role: string; company: string; period: string; highlights: string }>>().default([]),
+  educationJson: jsonb("education_json").$type<Array<{ id: string; degree: string; institution: string; period: string; gpa?: string }>>().default([]),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const uploadedAssets = pgTable("uploaded_assets", {
+  id: text("id").primaryKey(),
+  uploaderId: text("uploader_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  originalName: text("original_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  url: text("url").notNull(),
+  category: text("category").notNull().default("Uploads"),
+  courseId: text("course_id").references(() => courses.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ==========================================
+// 19. MONETIZATION, BILLING & ENTITLEMENTS (PHASE 4)
+// ==========================================
+
+export interface PlanEntitlements {
+  aiMessagesPerDay: number;
+  mockInterviewsPerMonth: number;
+  maxTeamSeats: number;
+  premiumTracks: boolean;
+  latexCvExport: boolean;
+  codeReviewUnlimited: boolean;
+}
+
+export const subscriptionPlans = pgTable("subscription_plans", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(), // 'free' | 'pro' | 'institution'
+  name: text("name").notNull(),
+  tagline: text("tagline").notNull(),
+  priceCents: integer("price_cents").notNull().default(0),
+  currency: text("currency").notNull().default("usd"),
+  interval: text("interval").notNull().default("month"), // 'month' | 'year'
+  features: jsonb("features").$type<string[]>().notNull().default([]),
+  entitlements: jsonb("entitlements").$type<PlanEntitlements>().notNull(),
+  stripePriceId: text("stripe_price_id"),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const userSubscriptions = pgTable("user_subscriptions", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  planId: text("plan_id").notNull().references(() => subscriptionPlans.id, { onDelete: "restrict" }),
+  planSlug: text("plan_slug").notNull(),
+  status: text("status").notNull().default("active"), // 'active' | 'trialing' | 'canceled' | 'past_due'
+  provider: text("provider").notNull().default("demo"), // 'stripe' | 'demo'
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  currentPeriodStart: timestamp("current_period_start").notNull().defaultNow(),
+  currentPeriodEnd: timestamp("current_period_end").notNull(),
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+  canceledAt: timestamp("canceled_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const billingInvoices = pgTable("billing_invoices", {
+  id: text("id").primaryKey(),
+  invoiceNumber: text("invoice_number").notNull().unique(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  subscriptionId: text("subscription_id").references(() => userSubscriptions.id, { onDelete: "set null" }),
+  planSlug: text("plan_slug").notNull(),
+  amountCents: integer("amount_cents").notNull().default(0),
+  currency: text("currency").notNull().default("usd"),
+  status: text("status").notNull().default("paid"), // 'paid' | 'open' | 'void'
+  provider: text("provider").notNull().default("demo"), // 'stripe' | 'demo'
+  externalInvoiceId: text("external_invoice_id"),
+  hostedUrl: text("hosted_url"),
+  description: text("description").notNull(),
+  issuedAt: timestamp("issued_at").notNull().defaultNow(),
+  paidAt: timestamp("paid_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const billingEvents = pgTable("billing_events", {
+  id: text("id").primaryKey(),
+  externalEventId: text("external_event_id").notNull().unique(),
+  provider: text("provider").notNull().default("demo"), // 'stripe' | 'demo'
+  eventType: text("event_type").notNull(),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  payload: jsonb("payload").$type<Record<string, unknown>>().default({}),
+  processedAt: timestamp("processed_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ==========================================
+// 20. SCHEDULED CRON & MAINTENANCE RUNS (v1.6.0)
+// ==========================================
+
+export const cronRuns = pgTable("cron_runs", {
+  id: text("id").primaryKey(),
+  jobName: text("job_name").notNull().default("platform-maintenance"),
+  triggerSource: text("trigger_source").notNull().default("cron"), // 'cron' | 'admin'
+  status: text("status").notNull().default("completed"), // 'completed' | 'failed'
+  processedJobs: integer("processed_jobs").notNull().default(0),
+  interventionsCreated: integer("interventions_created").notNull().default(0),
+  remindersSent: integer("reminders_sent").notNull().default(0),
+  tokensPruned: integer("tokens_pruned").notNull().default(0),
+  summary: text("summary").notNull(),
+  details: jsonb("details").$type<Record<string, unknown>>().default({}),
+  startedAt: timestamp("started_at").notNull().defaultNow(),
+  finishedAt: timestamp("finished_at").notNull().defaultNow(),
 });
 
 // ==========================================

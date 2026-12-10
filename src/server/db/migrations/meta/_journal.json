@@ -29,6 +29,34 @@
       "when": 1794951653826,
       "tag": "0003_workspace_persistence",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796837307409,
+      "tag": "0004_phase2_platform_persistence",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796839769045,
+      "tag": "0005_phase3_community_career_uploads",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796849631557,
+      "tag": "0006_billing_and_entitlements",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796853425285,
+      "tag": "0007_public_catalog_and_cron",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ interface SmokeCheckResult {
 
 const rawTarget = process.argv[2] || process.env.BASE_URL || "http://127.0.0.1:3000";
 const baseUrl = rawTarget.replace(/\/+$/, "");
+const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
 
 async function checkEndpoint(
   name: string,
@@ -30,6 +31,9 @@ async function checkEndpoint(
     const res = await fetch(url, {
       method: options?.method ?? "GET",
       redirect: "manual",
+      headers: bypassSecret
+        ? { "x-vercel-protection-bypass": bypassSecret }
+        : undefined,
     });
     const body = await res.text();
     if (res.status !== expectedStatus) {

@@ -1,0 +1,24 @@
+{
+  "name": "qbitx-temporal-worker",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:worker": "tsx src/worker.ts",
+    "dev:bridge": "tsx src/bridge-server.ts",
+    "typecheck": "tsc --noEmit",
+    "start": "tsx src/start-all.ts"
+  },
+  "dependencies": {
+    "@temporalio/activity": "^1.11.7",
+    "@temporalio/client": "^1.11.7",
+    "@temporalio/worker": "^1.11.7",
+    "@temporalio/workflow": "^1.11.7",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^20.11.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

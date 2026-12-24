@@ -53,3 +53,10 @@ scratch-scraper/
 public/uploads/*
 !public/uploads/.gitkeep
 
+# External orchestrator build/install artifacts
+infra/temporal/node_modules/
+infra/temporal/dist/
+infra/dagster/.venv/
+infra/dagster/*.egg-info/
+**/__pycache__/
+

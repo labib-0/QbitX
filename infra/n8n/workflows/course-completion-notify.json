@@ -1,0 +1,76 @@
+{
+  "name": "QbitX Course Completion Notifier",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "qbitx-course-complete",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-course-complete",
+      "name": "Course Completed Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.body.eventType}}",
+              "operation": "equals",
+              "value2": "course.completed"
+            }
+          ]
+        }
+      },
+      "id": "if-course-completed",
+      "name": "Is course.completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"ok\": true, \"handled\": true, \"courseId\": $json.body.payload.courseId}"
+      },
+      "id": "respond-ok",
+      "name": "Respond 200 OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [760, 260]
+    }
+  ],
+  "connections": {
+    "Course Completed Webhook": {
+      "main": [
+        [
+          {
+            "node": "Is course.completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is course.completed?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [{ "name": "qbitx" }]
+}

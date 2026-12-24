@@ -1,0 +1,62 @@
+{
+  "name": "QbitX Weekly Learning Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [1],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "weekly-schedule",
+      "name": "Monday 09:00 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.QBITX_BASE_URL || 'http://app:3000'}}/api/cron/run",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + ($env.CRON_SECRET || '')}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "trigger-qbitx-cron",
+      "name": "Run QbitX Maintenance & Digests",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    }
+  ],
+  "connections": {
+    "Monday 09:00 Schedule": {
+      "main": [
+        [
+          {
+            "node": "Run QbitX Maintenance & Digests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [{ "name": "qbitx" }]
+}

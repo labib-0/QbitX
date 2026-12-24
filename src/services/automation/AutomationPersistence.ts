@@ -27,6 +27,36 @@ const DEFAULT_RULES = [
     runCount: 0,
   },
   {
+    id: "rule-course-complete",
+    name: "Course Completion Milestone & Webhook",
+    description: "Issues course completion notification and triggers external n8n webhook when configured.",
+    eventType: "course.completed",
+    conditionLabel: "progressPercent == 100",
+    actionLabel: "Notify Completion & Dispatch Signed Webhook",
+    isEnabled: true,
+    runCount: 0,
+  },
+  {
+    id: "rule-rag-reindex",
+    name: "RAG Document Incremental Re-Indexing",
+    description: "Dispatches Temporal/Dagster indexing or falls back to in-process hybrid RAG update.",
+    eventType: "rag.document_updated",
+    conditionLabel: "Document hash updated",
+    actionLabel: "Trigger External Orchestrator / In-Process Indexer",
+    isEnabled: true,
+    runCount: 0,
+  },
+  {
+    id: "rule-eval-audit",
+    name: "AI Evaluation Run Audit",
+    description: "Records RAG Recall@K, MRR, and LLM-as-a-Judge evaluation summaries.",
+    eventType: "eval.completed",
+    conditionLabel: "Eval dataset executed",
+    actionLabel: "Persist Eval Audit Entry",
+    isEnabled: true,
+    runCount: 0,
+  },
+  {
     id: "rule-quiz-cert",
     name: "Assessment Mastery Notification",
     description: "Triggers congratulatory notice and skill score bump when an assessment passes.",
@@ -60,7 +90,7 @@ const DEFAULT_RULES = [
 
 export async function ensureDefaultAutomationRules() {
   const existing = await db.select().from(schema.automationRules);
-  if (existing.length > 0) return existing;
+  if (existing.length >= DEFAULT_RULES.length) return existing;
 
   for (const r of DEFAULT_RULES) {
     await db.insert(schema.automationRules).values(r).onConflictDoNothing();
@@ -68,9 +98,25 @@ export async function ensureDefaultAutomationRules() {
   return db.select().from(schema.automationRules);
 }
 
+async function resolveNullableUserId(candidateId?: string | null): Promise<string | null> {
+  if (!candidateId || candidateId === "system") return null;
+  try {
+    const found = await db
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.id, candidateId))
+      .limit(1);
+    return found[0]?.id || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function dispatchAutomationEvent(params: DispatchAutomationParams) {
   const now = new Date();
   await ensureDefaultAutomationRules();
+  const safeTargetUserId = await resolveNullableUserId(params.targetUserId);
+  const safeActorId = await resolveNullableUserId(params.actorId || params.targetUserId);
 
   const matchingRules = await db
     .select()
@@ -95,17 +141,17 @@ export async function dispatchAutomationEvent(params: DispatchAutomationParams) 
     const jobId = `job-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     let summary = `Executed ${rule.actionLabel}`;
 
-    if (params.eventType === "lesson.completed" && params.targetUserId) {
+    if (params.eventType === "lesson.completed" && safeTargetUserId) {
       await db
         .update(schema.studentProfiles)
         .set({ xp: sql`${schema.studentProfiles.xp} + 25`, updatedAt: now })
-        .where(eq(schema.studentProfiles.userId, params.targetUserId));
+        .where(eq(schema.studentProfiles.userId, safeTargetUserId));
       summary = `Awarded +25 XP to student for lesson completion (${params.targetId || "lesson"})`;
-    } else if (params.eventType === "assessment.passed" && params.targetUserId) {
+    } else if (params.eventType === "assessment.passed" && safeTargetUserId) {
       const score = Number(params.payload?.score || 0);
       await db.insert(schema.notifications).values({
         id: `notif-asm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        userId: params.targetUserId,
+        userId: safeTargetUserId,
         title: `Assessment Passed (${score}%)`,
         message: `You passed "${params.payload?.assessmentTitle || "Module Assessment"}" with ${score}% score (+50 XP).`,
         type: "success",
@@ -115,9 +161,9 @@ export async function dispatchAutomationEvent(params: DispatchAutomationParams) 
       await db
         .update(schema.studentProfiles)
         .set({ xp: sql`${schema.studentProfiles.xp} + 50`, updatedAt: now })
-        .where(eq(schema.studentProfiles.userId, params.targetUserId));
+        .where(eq(schema.studentProfiles.userId, safeTargetUserId));
       summary = `Logged assessment pass (${score}%) + awarded +50 XP`;
-    } else if (params.eventType === "project.approved" && params.targetUserId) {
+    } else if (params.eventType === "project.approved" && safeTargetUserId) {
       summary = `Synced approved capstone submission (${params.targetId || "project"}) with portfolio & audit trail`;
     }
 
@@ -128,7 +174,7 @@ export async function dispatchAutomationEvent(params: DispatchAutomationParams) 
         ruleId: rule.id || null,
         ruleName: rule.name,
         eventType: params.eventType,
-        targetUserId: params.targetUserId || null,
+        targetUserId: safeTargetUserId,
         targetType: params.targetType || null,
         targetId: params.targetId || null,
         status: "completed",
@@ -156,7 +202,7 @@ export async function dispatchAutomationEvent(params: DispatchAutomationParams) 
       id: `alog-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       jobId,
       eventType: params.eventType,
-      actorId: params.actorId || params.targetUserId || null,
+      actorId: safeActorId,
       action: "AUTOMATION_TRIGGERED",
       status: "success",
       details: summary,

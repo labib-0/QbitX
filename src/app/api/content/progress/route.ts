@@ -4,7 +4,7 @@ import { db, schema } from "@/server/db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { handleApiError } from "@/server/http/api-error";
-import { dispatchAutomationEvent } from "@/services/automation/AutomationPersistence";
+import { workflowEngine } from "@/lib/workflows";
 import { syncCourseLessonReadiness } from "@/server/career/readiness-sync";
 
 const progressSchema = z.object({
@@ -101,16 +101,26 @@ export async function POST(request: NextRequest) {
         )
       );
 
-    // Fire automation pipeline for lesson completion
+    // Fire unified EventBus + WorkflowEngine pipeline for lesson & course completion
     if (isCompleted) {
-      await dispatchAutomationEvent({
+      await workflowEngine.emit({
         eventType: "lesson.completed",
         actorId: user.id,
-        targetUserId: user.id,
+        actorRole: "student",
         targetType: "lesson",
         targetId: lessonId,
-        payload: { courseId, progressPercent, isCourseFinished },
+        data: { courseId, progressPercent, isCourseFinished, isCompleted: true },
       });
+      if (isCourseFinished) {
+        await workflowEngine.emit({
+          eventType: "course.completed",
+          actorId: user.id,
+          actorRole: "student",
+          targetType: "course",
+          targetId: courseId,
+          data: { courseId, progressPercent: 100 },
+        });
+      }
       await syncCourseLessonReadiness({
         userId: user.id,
         courseId,

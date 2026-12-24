@@ -3,7 +3,17 @@
  * Automation Engine & Workflow System Models
  */
 
+export type PlatformWorkflowEventType =
+  | "lesson.completed"
+  | "course.completed"
+  | "assessment.passed"
+  | "project.approved"
+  | "student.inactive"
+  | "rag.document_updated"
+  | "eval.completed";
+
 export type EventType =
+  | PlatformWorkflowEventType
   | "USER_REGISTERED"
   | "STUDENT_ENROLLED"
   | "LESSON_STARTED"
@@ -28,9 +38,19 @@ export interface EventPayload {
   eventId: string;
   eventType: EventType;
   actorId: string;
-  actorRole: "student" | "mentor" | "admin" | "super_admin";
+  actorRole: "student" | "mentor" | "admin" | "super_admin" | "system";
   targetId?: string;
-  targetType?: "course" | "module" | "lesson" | "assignment" | "certificate" | "team" | "user";
+  targetType?:
+    | "course"
+    | "module"
+    | "lesson"
+    | "assignment"
+    | "certificate"
+    | "team"
+    | "user"
+    | "rag_document"
+    | "evaluation"
+    | "project";
   timestamp: string;
   data?: Record<string, unknown>;
 }

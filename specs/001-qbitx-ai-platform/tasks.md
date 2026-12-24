@@ -29,11 +29,11 @@
 - [x] Implement `src/lib/mcp/client.ts` (internal + `MCP_SERVERS_JSON` external discovery for LangGraph agents) + tests
 
 ## Phase 5: Workflow Automation (Native EventBus + n8n + Temporal + Dagster)
-- [ ] Build `src/lib/workflows/` (`EventBus`, `WorkflowEngine`, `workflow_audit_logs` workflows for `lesson.completed`, `course.completed`, `rag.document_updated`)
-- [ ] Add `n8n` HMAC webhook dispatcher + `/api/webhooks/n8n` + `infra/n8n/workflows/*.json`
-- [ ] Add `@temporalio/client`, `src/lib/workflows/temporal-client.ts` (with native fallback), and `infra/temporal/` worker package
-- [ ] Add `infra/dagster/` Python project + `src/lib/workflows/dagster-client.ts`
-- [ ] Update `docker-compose.yml` (`pgvector/pgvector:pg16`, Ollama, n8n, Temporal, Dagster) + CI `pgvector` parity + tests
+- [x] Build `src/lib/workflows/` (`EventBus`, `WorkflowEngine`, `workflow_audit_logs` workflows for `lesson.completed`, `course.completed`, `rag.document_updated`)
+- [x] Add `n8n` HMAC webhook dispatcher + `/api/webhooks/n8n` + `infra/n8n/workflows/*.json`
+- [x] Add `@temporalio/client`, `src/lib/workflows/temporal-client.ts` (with native fallback), and `infra/temporal/` worker package
+- [x] Add `infra/dagster/` Python project + `src/lib/workflows/dagster-client.ts`
+- [x] Update `docker-compose.yml` (`pgvector/pgvector:pg16`, Ollama, n8n, Temporal, Dagster) + CI `pgvector` parity + tests
 
 ## Phase 6: AI Evaluation & Quality Measurement Framework
 - [ ] Create `evals/datasets/qbitx-golden.json` & `src/lib/evals/` (`Recall@K`, `MRR`, Zod LLM-as-a-Judge)

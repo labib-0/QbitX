@@ -146,7 +146,7 @@ QbitX cleanly separates its two runtime profiles in `src/lib/config/runtime-prof
   - Supports local CLI tooling (`npm run mcp:stdio`, `npm run rag:seed`, `npm run eval`).
 - **`main` Branch (`vercel-hobby` production auto-deploy mode):**
   - `vercel.json` configures `git.deploymentEnabled: { "main": true, "development": false }` and a single daily cron (`0 6 * * *` at `/api/cron/run`).
-  - `next.config.ts` applies `outputFileTracingExcludes` on `/api/**` excluding `./infra/**`, `./evals/**`, `./scripts/**`, `./specs/**`, `./docker-compose.yml`, and PGlite packages, keeping `.next/server/app/api` compact (`~4.1M`, with `excludedLeaks = 0` on audited `.nft.json` manifests).
+  - `next.config.ts` applies `outputFileTracingExcludes["/*"]` excluding `./infra/**`, `./evals/**`, `./scripts/**`, `./specs/**`, `./docker-compose.yml`, `./node_modules/@electric-sql/pglite/**`, `./node_modules/@electric-sql/pglite-pgvector/**`, `./.next/node_modules/@electric-sql/**`, `**/@electric-sql/pglite*`, and `**/@electric-sql/pglite*/**`, keeping `.next/server/app/api` compact (`~4.1M`, with `excludedLeaks = 0` across all 101 API `.nft.json` manifests).
   - `/api/rag/ingest` enforces the `4.5 MB` payload limit (`413`), and `/api/system/status` enforces a `<= 2500ms` cap per external probe while reporting `local-only` or `unconfigured` status honestly when self-hosted orchestrators or Ollama are omitted.
 
 ---

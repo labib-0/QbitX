@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
   ...(process.env.NEXT_OUTPUT_STANDALONE === "true" ? { output: "standalone" as const } : {}),
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   outputFileTracingExcludes: {
-    "/api/**": [
+    "/*": [
       "./infra/**",
       "./evals/**",
       "./scripts/**",
@@ -28,6 +28,9 @@ const nextConfig: NextConfig = {
       "./docker-compose.yml",
       "./node_modules/@electric-sql/pglite/**",
       "./node_modules/@electric-sql/pglite-pgvector/**",
+      "./.next/node_modules/@electric-sql/**",
+      "**/@electric-sql/pglite*",
+      "**/@electric-sql/pglite*/**",
     ],
   },
   images: {

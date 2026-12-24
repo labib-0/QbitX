@@ -33,7 +33,7 @@ This report documents the end-to-end implementation and verification across **Ph
   - `infra/dagster/pyproject.toml` owns Python `dagster`, `dagster-webserver`, `dagster-graphql`, `httpx`, and `psycopg`.
 - **Vercel Hobby Tracing Guardrails (`next.config.ts`):**
   - `serverExternalPackages`: `["@electric-sql/pglite", "pg"]`
-  - `outputFileTracingExcludes["/api/**"]`: excludes `./infra/**`, `./evals/**`, `./scripts/**`, `./specs/**`, `./docker-compose.yml`, `./node_modules/@electric-sql/pglite/**`, `./node_modules/@electric-sql/pglite-pgvector/**`.
+  - `outputFileTracingExcludes["/*"]`: excludes `./infra/**`, `./evals/**`, `./scripts/**`, `./specs/**`, `./docker-compose.yml`, `./node_modules/@electric-sql/pglite/**`, `./node_modules/@electric-sql/pglite-pgvector/**`, `./.next/node_modules/@electric-sql/**`, `**/@electric-sql/pglite*`, and `**/@electric-sql/pglite*/**` (`0` leaks across all 101 `/api/**` `.nft.json` manifests).
   - Total `.next/server`: `122 MB`; `.next/server/app/api`: `4.1 MB` (well below Vercel Hobby's 250 MB uncompressed serverless bundle cap).
 
 ---
@@ -41,7 +41,7 @@ This report documents the end-to-end implementation and verification across **Ph
 ## 3. Live CLI & HTTP Verification Commands
 
 ```bash
-# 1. Static Typecheck, ESLint & Full Vitest Suite (28 files, 193 tests)
+# 1. Static Typecheck, ESLint & Full Vitest Suite (29 files, 198 tests)
 npm run typecheck
 npm run lint
 npm test

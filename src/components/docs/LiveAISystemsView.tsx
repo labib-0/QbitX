@@ -3,18 +3,33 @@
 import { useState } from "react";
 import {
   Activity,
+  BarChart3,
   Bot,
   Cpu,
   Database,
+  Download,
   GitBranch,
   Layers,
   RefreshCw,
   ShieldCheck,
   Sparkles,
   Terminal,
+  TrendingUp,
   Workflow,
   Zap,
 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import type { LifecycleDescriptiveAnalytics } from "@/lib/evals/stats";
 
 export type LiveSubsystemStatusKind = "active" | "fallback" | "local-only" | "unconfigured";
 
@@ -75,6 +90,7 @@ export interface LiveSystemStatusPayload {
     };
     recentRuns: EvalRunSnapshot[];
   };
+  statistics?: LifecycleDescriptiveAnalytics;
   topology: {
     langgraph: {
       nodes: string[];
@@ -154,6 +170,38 @@ export function LiveAISystemsView({
   const [explorerTab, setExplorerTab] = useState<"langgraph" | "mcp" | "workflows" | "aidlc">(
     "langgraph"
   );
+  const [exportNote, setExportNote] = useState<string | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<"json" | "csv" | null>(null);
+
+  const handleExportTelemetry = async (format: "json" | "csv") => {
+    setExportingFormat(format);
+    setExportNote(null);
+    try {
+      const res = await fetch(`/api/docs/export?format=${format}`);
+      if (res.status === 401) {
+        setExportNote("Sign in as any QbitX user to download aggregated telemetry exports.");
+        return;
+      }
+      if (!res.ok) {
+        setExportNote(`Export failed (HTTP ${res.status}).`);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `qbitx-ai-telemetry-summary.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setExportNote(`Downloaded qbitx-ai-telemetry-summary.${format}`);
+    } catch {
+      setExportNote("Unable to reach telemetry export endpoint.");
+    } finally {
+      setExportingFormat(null);
+    }
+  };
 
   if (!data) {
     return (
@@ -217,18 +265,46 @@ export function LiveAISystemsView({
             </p>
           </div>
 
-          {onRefresh && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border bg-muted/40 hover:bg-muted text-xs font-bold transition-colors shrink-0"
+              onClick={() => void handleExportTelemetry("csv")}
+              disabled={exportingFormat !== null}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-muted/40 hover:bg-muted text-xs font-bold transition-colors"
             >
-              <RefreshCw className={`h-3.5 w-3.5 text-sky-500 ${loading ? "animate-spin" : ""}`} />
-              <span>Refresh Live Probes</span>
+              <Download className="h-3.5 w-3.5 text-emerald-500" />
+              <span>{exportingFormat === "csv" ? "Exporting..." : "Export CSV"}</span>
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={() => void handleExportTelemetry("json")}
+              disabled={exportingFormat !== null}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-muted/40 hover:bg-muted text-xs font-bold transition-colors"
+            >
+              <Download className="h-3.5 w-3.5 text-sky-500" />
+              <span>{exportingFormat === "json" ? "Exporting..." : "Export JSON"}</span>
+            </button>
+
+            {onRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={loading}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border bg-muted/40 hover:bg-muted text-xs font-bold transition-colors"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 text-sky-500 ${loading ? "animate-spin" : ""}`} />
+                <span>Refresh Live Probes</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {exportNote && (
+          <div className="px-3.5 py-2 rounded-xl bg-muted/50 border border-border text-xs text-muted-foreground">
+            {exportNote}
+          </div>
+        )}
 
         <div className="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-start gap-2.5 text-xs text-foreground">
           <ShieldCheck className="h-4 w-4 text-sky-500 shrink-0 mt-0.5" />
@@ -377,6 +453,127 @@ export function LiveAISystemsView({
             </p>
           )}
         </div>
+
+        {/* Recharts Visualization: Live Routing Split & Descriptive Telemetry Stats */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
+          <div className="p-4 rounded-2xl bg-muted/20 border border-border/70 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <BarChart3 className="h-4 w-4 text-sky-500" />
+                <span>LLM Routing Split &amp; Token Savings</span>
+              </h4>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                ai_usage_logs (n={data.statistics?.usageLatencyMs.n ?? tok.totalLiveCalls})
+              </span>
+            </div>
+
+            {tok.totalLiveCalls === 0 ? (
+              <div className="h-[220px] flex items-center justify-center rounded-xl border border-dashed border-border/70 text-xs text-muted-foreground px-4 text-center">
+                Waiting for live LLM telemetry rows in PostgreSQL ai_usage_logs.
+              </div>
+            ) : (
+              <div className="h-[220px] w-full min-w-0">
+                <ResponsiveContainer
+                  width="100%"
+                  height={220}
+                  initialDimension={{ width: 420, height: 220 }}
+                >
+                  <BarChart
+                    data={[
+                      { label: "Cheap Route", count: tok.routingSplit.cheap, fill: "#10b981" },
+                      { label: "Flagship", count: tok.routingSplit.flagship, fill: "#0ea5e9" },
+                      { label: "Local Ollama", count: tok.routingSplit.local, fill: "#6366f1" },
+                    ]}
+                    margin={{ top: 8, right: 12, left: -12, bottom: 4 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--card)",
+                        borderColor: "var(--border)",
+                        borderRadius: "10px",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Bar dataKey="count" name="Calls" radius={[6, 6, 0, 0]}>
+                      <Cell fill="#10b981" />
+                      <Cell fill="#0ea5e9" />
+                      <Cell fill="#6366f1" />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          {/* Descriptive Latency & Token Statistics */}
+          <div className="p-4 rounded-2xl bg-muted/20 border border-border/70 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <TrendingUp className="h-4 w-4 text-emerald-500" />
+                <span>Descriptive Latency &amp; RAG Lift Stats (SQL/TS)</span>
+              </h4>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                Pure Math (Zero ML)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
+              <div className="p-2.5 rounded-xl bg-card border border-border/70">
+                <div className="text-[10px] text-muted-foreground">Sample Size (n)</div>
+                <div className="font-bold text-foreground mt-0.5">
+                  {data.statistics?.usageLatencyMs.n ?? 0}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/70">
+                <div className="text-[10px] text-muted-foreground">Mean Latency</div>
+                <div className="font-bold text-foreground mt-0.5">
+                  {data.statistics ? `${data.statistics.usageLatencyMs.mean}ms` : "0ms"}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/70">
+                <div className="text-[10px] text-muted-foreground">Median (p50)</div>
+                <div className="font-bold text-sky-500 mt-0.5">
+                  {data.statistics ? `${data.statistics.usageLatencyMs.p50}ms` : "0ms"}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/70">
+                <div className="text-[10px] text-muted-foreground">p95 / StdDev</div>
+                <div className="font-bold text-amber-500 mt-0.5">
+                  {data.statistics
+                    ? `${data.statistics.usageLatencyMs.p95} / ${data.statistics.usageLatencyMs.sampleStdDev}`
+                    : "0 / 0"}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-xl bg-card border border-border/70 text-[11px] font-mono flex flex-wrap items-center justify-between gap-2">
+              <span className="text-muted-foreground">
+                Hybrid vs. Naive RAG Relative Lift:
+              </span>
+              {data.statistics?.ragLift &&
+              (data.statistics.ragLift.recallAt3LiftPct !== null ||
+                data.statistics.ragLift.mrrLiftPct !== null) ? (
+                <span className="font-bold text-emerald-500">
+                  Recall@3:{" "}
+                  {data.statistics.ragLift.recallAt3LiftPct !== null
+                    ? `${data.statistics.ragLift.recallAt3LiftPct >= 0 ? "+" : ""}${data.statistics.ragLift.recallAt3LiftPct}%`
+                    : "N/A"}{" "}
+                  · MRR:{" "}
+                  {data.statistics.ragLift.mrrLiftPct !== null
+                    ? `${data.statistics.ragLift.mrrLiftPct >= 0 ? "+" : ""}${data.statistics.ragLift.mrrLiftPct}%`
+                    : "N/A"}
+                </span>
+              ) : (
+                <span className="text-muted-foreground">
+                  Run both Naive &amp; Hybrid evals to compute lift
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* 3. RAG & Evaluation Benchmarks Panel */}
@@ -408,57 +605,109 @@ export function LiveAISystemsView({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-border text-muted-foreground">
-                  <th className="py-2.5 px-3">Retrieval Mode</th>
-                  <th className="py-2.5 px-3">Recall@3</th>
-                  <th className="py-2.5 px-3">Recall@5</th>
-                  <th className="py-2.5 px-3">MRR</th>
-                  <th className="py-2.5 px-3">Passed</th>
-                  <th className="py-2.5 px-3">Latency</th>
-                  <th className="py-2.5 px-3">Faithfulness</th>
-                  <th className="py-2.5 px-3">Tech Accuracy</th>
-                  <th className="py-2.5 px-3">Clarity</th>
-                  <th className="py-2.5 px-3">Judge</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/50 font-mono">
-                {[naiveEval, hybridEval]
-                  .filter((row): row is EvalRunSnapshot => Boolean(row))
-                  .map((row) => (
-                    <tr key={row.id} className="hover:bg-muted/20">
-                      <td className="py-3 px-3 font-bold uppercase text-foreground">
-                        {row.retrievalMode}
-                      </td>
-                      <td className="py-3 px-3">{row.recallAt3.toFixed(4)}</td>
-                      <td className="py-3 px-3">{row.recallAt5.toFixed(4)}</td>
-                      <td className="py-3 px-3 font-bold text-emerald-500">
-                        {row.mrr.toFixed(4)}
-                      </td>
-                      <td className="py-3 px-3">
-                        {row.casesPassed}/{row.casesTotal}
-                      </td>
-                      <td className="py-3 px-3">{row.avgLatencyMs}ms</td>
-                      <td className="py-3 px-3">
-                        {row.avgFaithfulness !== null ? row.avgFaithfulness.toFixed(2) : "N/A"}
-                      </td>
-                      <td className="py-3 px-3">
-                        {row.avgTechnicalCorrectness !== null
-                          ? row.avgTechnicalCorrectness.toFixed(2)
-                          : "N/A"}
-                      </td>
-                      <td className="py-3 px-3">
-                        {row.avgPedagogicalClarity !== null
-                          ? row.avgPedagogicalClarity.toFixed(2)
-                          : "N/A"}
-                      </td>
-                      <td className="py-3 px-3 text-muted-foreground">{row.judgeProvider}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
+          <div className="space-y-6">
+            <div className="p-4 rounded-2xl bg-muted/20 border border-border/70 space-y-2">
+              <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <BarChart3 className="h-4 w-4 text-purple-500" />
+                <span>Naive RAG vs. Hybrid RAG (Recall@3, Recall@5, MRR)</span>
+              </div>
+              <div className="h-[220px] w-full min-w-0">
+                <ResponsiveContainer
+                  width="100%"
+                  height={220}
+                  initialDimension={{ width: 620, height: 220 }}
+                >
+                  <BarChart
+                    data={[
+                      {
+                        metric: "Recall@3",
+                        naive: naiveEval?.recallAt3 ?? 0,
+                        hybrid: hybridEval?.recallAt3 ?? 0,
+                      },
+                      {
+                        metric: "Recall@5",
+                        naive: naiveEval?.recallAt5 ?? 0,
+                        hybrid: hybridEval?.recallAt5 ?? 0,
+                      },
+                      {
+                        metric: "MRR",
+                        naive: naiveEval?.mrr ?? 0,
+                        hybrid: hybridEval?.mrr ?? 0,
+                      },
+                    ]}
+                    margin={{ top: 10, right: 16, left: -10, bottom: 4 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                    <XAxis dataKey="metric" tick={{ fontSize: 11 }} />
+                    <YAxis domain={[0, 1]} tick={{ fontSize: 11 }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--card)",
+                        borderColor: "var(--border)",
+                        borderRadius: "10px",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: "11px" }} />
+                    <Bar dataKey="naive" name="Naive RAG" fill="#94a3b8" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="hybrid" name="Hybrid RRF" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-border text-muted-foreground">
+                    <th className="py-2.5 px-3">Retrieval Mode</th>
+                    <th className="py-2.5 px-3">Recall@3</th>
+                    <th className="py-2.5 px-3">Recall@5</th>
+                    <th className="py-2.5 px-3">MRR</th>
+                    <th className="py-2.5 px-3">Passed</th>
+                    <th className="py-2.5 px-3">Latency</th>
+                    <th className="py-2.5 px-3">Faithfulness</th>
+                    <th className="py-2.5 px-3">Tech Accuracy</th>
+                    <th className="py-2.5 px-3">Clarity</th>
+                    <th className="py-2.5 px-3">Judge</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50 font-mono">
+                  {[naiveEval, hybridEval]
+                    .filter((row): row is EvalRunSnapshot => Boolean(row))
+                    .map((row) => (
+                      <tr key={row.id} className="hover:bg-muted/20">
+                        <td className="py-3 px-3 font-bold uppercase text-foreground">
+                          {row.retrievalMode}
+                        </td>
+                        <td className="py-3 px-3">{row.recallAt3.toFixed(4)}</td>
+                        <td className="py-3 px-3">{row.recallAt5.toFixed(4)}</td>
+                        <td className="py-3 px-3 font-bold text-emerald-500">
+                          {row.mrr.toFixed(4)}
+                        </td>
+                        <td className="py-3 px-3">
+                          {row.casesPassed}/{row.casesTotal}
+                        </td>
+                        <td className="py-3 px-3">{row.avgLatencyMs}ms</td>
+                        <td className="py-3 px-3">
+                          {row.avgFaithfulness !== null ? row.avgFaithfulness.toFixed(2) : "N/A"}
+                        </td>
+                        <td className="py-3 px-3">
+                          {row.avgTechnicalCorrectness !== null
+                            ? row.avgTechnicalCorrectness.toFixed(2)
+                            : "N/A"}
+                        </td>
+                        <td className="py-3 px-3">
+                          {row.avgPedagogicalClarity !== null
+                            ? row.avgPedagogicalClarity.toFixed(2)
+                            : "N/A"}
+                        </td>
+                        <td className="py-3 px-3 text-muted-foreground">{row.judgeProvider}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </section>

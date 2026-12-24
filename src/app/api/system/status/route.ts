@@ -2,14 +2,10 @@ import { NextResponse } from "next/server";
 import { desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { ensureDbSchema } from "@/server/db/init";
-import {
-  getAllProvidersHealth,
-  getAIUsageSummary,
-  isProviderConfigured,
-  probeOllamaHealth,
-} from "@/lib/ai";
+import { getAllProvidersHealth, getAIUsageSummary, isProviderConfigured, probeOllamaHealth } from "@/lib/ai";
 import { hasPgVectorEmbeddingColumn } from "@/lib/rag";
 import { DEFAULT_AGENT_MAX_HOPS, DEFAULT_GRAPH_RECURSION_LIMIT } from "@/lib/agents";
+import { getLifecycleDescriptiveAnalytics } from "@/lib/evals";
 import { withInternalMcpClient } from "@/lib/mcp";
 import {
   checkDagsterHealth,
@@ -175,8 +171,11 @@ export async function GET() {
   const mcpTools = mcpInventory.tools;
   const mcpResources = mcpInventory.resources;
 
-  // 5. Token Optimization & Eval Runs from PostgreSQL
-  const usageSummary = await getAIUsageSummary();
+  // 5. Token Optimization, Descriptive Statistics & Eval Runs from PostgreSQL
+  const [usageSummary, statistics] = await Promise.all([
+    getAIUsageSummary(),
+    getLifecycleDescriptiveAnalytics(),
+  ]);
   const localOllamaCalls =
     usageSummary.byProvider.find((p) => p.provider === "ollama")?.calls || 0;
 
@@ -426,6 +425,7 @@ export async function GET() {
       },
       recentRuns: evalRuns,
     },
+    statistics,
     topology: {
       langgraph: {
         nodes: ["supervisor", "tutor", "debugger", "career_coach"],

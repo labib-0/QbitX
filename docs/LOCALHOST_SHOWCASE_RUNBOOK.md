@@ -143,3 +143,31 @@ curl -s -X POST http://localhost:3000/api/webhooks/n8n \
   -H "x-qbitx-signature: sha256=$SIG" \
   -d "$BODY"
 ```
+
+---
+
+## 6. Expose Localhost Safely (Cloudflare Quick Tunnel & GitHub Codespaces)
+
+> Strictly for localhost `development` demos; production on `main` serves directly over Vercel HTTPS.
+
+### A. Cloudflare Tunnel (`cloudflared`)
+Run against your local `npm run dev` instance (requires `cloudflared` installed locally):
+```bash
+npm run tunnel
+```
+Or via the optional Docker Compose `tunnel` profile (targets containerized `http://app:3000`):
+```bash
+docker compose --profile tunnel up -d
+```
+
+**Security & Transport Notes:**
+- **SSE Limitation:** Cloudflare Quick Tunnels (`*.trycloudflare.com`) do not support long-lived Server-Sent Events (`text/event-stream`) reliably; pass `"stream": false` (JSON mode) when testing `POST /api/ai/agent` over a Quick Tunnel.
+- **Browser Demo Access:** Protect named tunnels or Cloudflare Access policies with `--allowed-mail` (or Cloudflare email OTP) before sharing externally.
+- **Endpoint Auth:** `/api/mcp` still strictly enforces a valid `better-auth` session or `Authorization: Bearer <MCP_API_KEY>`, and `/api/webhooks/n8n` enforces timing-safe HMAC-SHA256 verification (`x-qbitx-signature`).
+
+### B. GitHub Codespaces Port Forwarding (`.devcontainer/devcontainer.json`)
+When opening the `development` branch inside GitHub Codespaces, `.devcontainer/devcontainer.json` forwards:
+- `3000` — **QbitX Next.js App**
+- `5432` — **PostgreSQL + pgvector**
+- `5678` — **n8n Workflow UI**
+- `8233` — **Temporal Web UI**

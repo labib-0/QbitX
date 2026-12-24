@@ -11,3 +11,11 @@ export {
   runEvaluationSuite,
   type RunEvaluationOptions,
 } from "./runner";
+export {
+  computeDescriptiveStats,
+  computeRelativeLiftPercent,
+  getLifecycleDescriptiveAnalytics,
+  type DescriptiveStatsSummary,
+  type LifecycleDescriptiveAnalytics,
+  type RagLiftMetrics,
+} from "./stats";

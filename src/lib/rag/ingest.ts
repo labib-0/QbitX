@@ -108,29 +108,10 @@ export async function ingestDocument(
     createdAt: now,
   }));
 
-  await db.transaction(async (tx) => {
-    if (existing.length > 0) {
-      await tx
-        .update(schema.ragDocuments)
-        .set({
-          courseId: input.courseId ?? null,
-          lessonId: input.lessonId ?? null,
-          title: input.title,
-          sourceUrl: input.sourceUrl ?? null,
-          contentHash,
-          chunkStrategy,
-          chunkCount: chunkRows.length,
-          metadata: input.metadata ?? null,
-          updatedAt: now,
-        })
-        .where(eq(schema.ragDocuments.id, documentId));
-
-      await tx.delete(schema.ragChunks).where(eq(schema.ragChunks.documentId, documentId));
-    } else {
-      await tx.insert(schema.ragDocuments).values({
-        id: documentId,
-        sourceType: input.sourceType,
-        sourceId: input.sourceId,
+  if (existing.length > 0) {
+    await db
+      .update(schema.ragDocuments)
+      .set({
         courseId: input.courseId ?? null,
         lessonId: input.lessonId ?? null,
         title: input.title,
@@ -139,13 +120,30 @@ export async function ingestDocument(
         chunkStrategy,
         chunkCount: chunkRows.length,
         metadata: input.metadata ?? null,
-        createdAt: now,
         updatedAt: now,
-      });
-    }
+      })
+      .where(eq(schema.ragDocuments.id, documentId));
 
-    await tx.insert(schema.ragChunks).values(chunkRows);
-  });
+    await db.delete(schema.ragChunks).where(eq(schema.ragChunks.documentId, documentId));
+  } else {
+    await db.insert(schema.ragDocuments).values({
+      id: documentId,
+      sourceType: input.sourceType,
+      sourceId: input.sourceId,
+      courseId: input.courseId ?? null,
+      lessonId: input.lessonId ?? null,
+      title: input.title,
+      sourceUrl: input.sourceUrl ?? null,
+      contentHash,
+      chunkStrategy,
+      chunkCount: chunkRows.length,
+      metadata: input.metadata ?? null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  await db.insert(schema.ragChunks).values(chunkRows);
 
   const pgvectorAvailable = await hasPgVectorEmbeddingColumn();
   if (pgvectorAvailable) {

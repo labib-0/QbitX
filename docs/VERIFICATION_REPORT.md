@@ -1,0 +1,69 @@
+# QbitX AI Architecture — Verification & Audit Report
+
+This report documents the end-to-end implementation and verification across **Phases 0–8** on the `development` branch (`main` holds Phase 0 + Phase 1 + Vercel Hobby guardrails until promoted).
+
+> **Inference Policy:** QbitX performs strictly **pretrained frontier cloud API** inference (Gemini, Claude, ChatGPT, DeepSeek, Kimi) and **local Ollama open weights** (`qwen3.5:4b`, `llama3.2`, `deepseek-r1`) paired with PostgreSQL Hybrid RAG. No LoRA, QLoRA, full fine-tuning, or distillation is used.
+
+---
+
+## 1. Phase-by-Phase Implementation & Verification Matrix
+
+| Phase | Capability | Key File Paths | Verification Tests & Commands |
+| :--- | :--- | :--- | :--- |
+| **Phase 0** | AI-DLC Constitution, Spec-Kit & Branch Guardrails | `AGENTS.md`, `specs/001-qbitx-ai-platform/{spec,plan,tasks}.md`, `vercel.json`, `next.config.ts`, `src/lib/config/runtime-profile.ts` | `src/tests/unit/runtime-profile.test.ts` (3 tests) · `find docs -mindepth 1 -type d` (`0` subdirs) |
+| **Phase 1** | Multi-LLM Router, 6-Stage Token Optimization & Telemetry (`0009`) | `src/lib/ai/{router,types,prompts,telemetry,index}.ts`, `src/lib/ai/optimization/*`, `src/server/ai/index.ts`, `src/services/ai/{AIProviderFactory,FutureLLMProviders}.ts`, `src/server/db/migrations/0009_ai_router_memory_telemetry.sql` | `src/tests/unit/phase1-ai-router-optimization.test.ts` (7 tests), `src/tests/integration/ai-service.test.ts`, `src/tests/unit/ai.test.ts` |
+| **Phase 2** | Hybrid RAG Engine (`pgvector` Guard + `tsvector` GIN + RRF, `0010`) | `src/lib/rag/{types,embeddings,chunking,ingest,retriever,index}.ts`, `src/app/api/rag/ingest/route.ts`, `scripts/seed-rag.ts`, `src/server/db/migrations/0010_rag_hybrid_pgvector.sql` | `src/tests/integration/phase2-rag-hybrid.test.ts` (6 tests) · CLI: `npm run rag:seed` |
+| **Phase 3** | LangGraph.js Multi-Agent Supervisor (`Supervisor -> Tutor / Debugger / Coach`) | `src/lib/agents/{state,supervisor,client,index}.ts`, `src/lib/agents/tools/search-curriculum.ts`, `src/lib/agents/nodes/{tutor,debugger,career-coach}.ts`, `src/server/ai/conversation.ts`, `src/app/api/ai/agent/route.ts`, `src/components/workspace/AIWorkspaceAssistant.tsx`, `src/components/student-dashboard/AIAssistantWidget.tsx` | `src/tests/unit/phase3-langgraph-agents.test.ts` (6 tests) · `POST /api/ai/agent` (JSON & SSE) |
+| **Phase 4** | MCP Server & Client (Streamable HTTP + `stdio` CLI) | `src/lib/mcp/{tools,resources,server,client,index}.ts`, `src/app/api/mcp/route.ts`, `scripts/mcp-stdio-server.ts`, `docs/mcp-setup.md` | `src/tests/integration/phase4-mcp.test.ts` (5 tests) · CLI: `npm run mcp:stdio` |
+| **Phase 5** | Unified EventBus WorkflowEngine + n8n, Temporal & Dagster Bridges + Profiled Docker | `src/types/automation.ts`, `src/services/automation/{EventBus,AutomationPersistence}.ts`, `src/lib/workflows/{engine,n8n-client,temporal-client,dagster-client,index}.ts`, `src/app/api/webhooks/n8n/route.ts`, `infra/{n8n,temporal,dagster}/`, `docker-compose.yml` | `src/tests/unit/phase5-workflows.test.ts` (4 tests) · `infra/temporal` `tsc --noEmit` · Python `py_compile` |
+| **Phase 6** | Golden Dataset, Naive vs. Hybrid `Recall@K`/`MRR`, Zod LLM Judge (`0011`) | `evals/datasets/qbitx-golden.json`, `src/lib/evals/{types,retrieval-metrics,llm-judge,runner,index}.ts`, `scripts/run-evals.ts`, `src/server/db/migrations/0011_ai_eval_runs.sql` | `src/tests/unit/phase6-evals.test.ts` (4 tests) · CLI: `npm run eval:retrieval` / `npm run eval` |
+| **Phase 7** | Live `/api/system/status` Probes & `/docs` Live AI Systems Dashboard | `src/app/api/system/status/route.ts`, `src/components/docs/{LiveAISystemsView,TechnicalDocsView}.tsx`, `src/app/docs/page.tsx`, `src/lib/docsData.ts` | `src/tests/integration/phase7-system-status.test.ts` (3 tests) · `src/tests/integration/migrations.test.ts` (6 tests across `0000`–`0011`) |
+
+---
+
+## 2. Dependency Isolation Audit (`package.json` vs. `infra/`)
+
+- **Root `package.json` (`main` & Vercel Serverless runtime):**
+  - `@google/genai` (`^2.32.0`), `@anthropic-ai/sdk` (`^1.25.0`), `openai` (`^6.49.0`)
+  - `@langchain/langgraph` (`^1.8.2`), `@langchain/core` (`^1.5.7`)
+  - `@modelcontextprotocol/sdk` (`^1.32.3`)
+  - **Zero** `@temporalio/*` worker binaries or Python Dagster dependencies installed in root `package.json`.
+- **Isolated External Workers:**
+  - `infra/temporal/package.json` owns `@temporalio/{activity,client,worker,workflow}`, `express`, and worker tooling (~308 MB directory, explicitly excluded from `/api/**` tracing).
+  - `infra/dagster/pyproject.toml` owns Python `dagster`, `dagster-webserver`, `dagster-graphql`, `httpx`, and `psycopg`.
+- **Vercel Hobby Tracing Guardrails (`next.config.ts`):**
+  - `serverExternalPackages`: `["@electric-sql/pglite", "pg"]`
+  - `outputFileTracingExcludes["/api/**"]`: excludes `./infra/**`, `./evals/**`, `./scripts/**`, `./specs/**`, `./docker-compose.yml`, `./node_modules/@electric-sql/pglite/**`, `./node_modules/@electric-sql/pglite-pgvector/**`.
+  - Total `.next/server`: `122 MB`; `.next/server/app/api`: `4.1 MB` (well below Vercel Hobby's 250 MB uncompressed serverless bundle cap).
+
+---
+
+## 3. Live CLI & HTTP Verification Commands
+
+```bash
+# 1. Static Typecheck, ESLint & Full Vitest Suite (28 files, 193 tests)
+npm run typecheck
+npm run lint
+npm test
+
+# 2. Hybrid RAG Index & Retrieval Evaluation
+npm run rag:seed
+npm run eval:retrieval
+# Measured offline PGlite benchmark across 15 golden cases:
+# Naive:  Recall@3 = 0.8333 | Recall@5 = 0.9000 | MRR = 0.8389 | 14/15 passed | ~10ms avg
+# Hybrid: Recall@3 = 0.9000 | Recall@5 = 0.9000 | MRR = 0.8667 | 14/15 passed | ~12ms avg
+
+# 3. Vercel Production Compatibility Build & Flat Docs Gate
+node scripts/vercel-build.js
+find docs -mindepth 1 -type d   # Expected: 0 subdirectories
+
+# 4. Live System Status Endpoint (while app running on :3000)
+curl -s http://localhost:3000/api/system/status | jq '.runtimeProfile, .subsystems'
+
+# 5. Authenticated MCP Streamable HTTP Check
+curl -s -X POST http://localhost:3000/api/mcp \
+  -H "Authorization: Bearer $MCP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```

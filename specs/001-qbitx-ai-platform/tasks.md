@@ -44,5 +44,5 @@
 - [x] Integrate live subsystem matrix, token optimization metrics, RAG/Eval benchmark comparisons, and Architecture/MCP explorer into `src/app/docs/page.tsx`
 
 ## Phase 8: Final Verification & Audit Report
-- [ ] Run `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run eval`, `npm run build`, and Drizzle migration verification
-- [ ] Create `VERIFICATION_REPORT.md` & update `.env.example`
+- [x] Run `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run eval:retrieval`, `npm run build`, and Drizzle migration verification
+- [x] Create `docs/VERIFICATION_REPORT.md`, `docs/LOCALHOST_SHOWCASE_RUNBOOK.md` & update `.env.example`

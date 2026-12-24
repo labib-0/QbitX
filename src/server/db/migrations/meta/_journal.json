@@ -64,6 +64,13 @@
       "when": 1796885187953,
       "tag": "0008_connected_career_journey",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798148946650,
+      "tag": "0009_ai_router_memory_telemetry",
+      "breakpoints": true
     }
   ]
 }

@@ -18,7 +18,9 @@ const chatRequestSchema = z.object({
     .optional()
     .default("explain_concept"),
   context: z.record(z.string(), z.unknown()).optional(),
-  provider: z.enum(["auto", "openai", "gemini", "claude", "demo"]).optional(),
+  provider: z
+    .enum(["auto", "gemini", "claude", "openai", "deepseek", "kimi", "ollama", "demo"])
+    .optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -81,6 +83,7 @@ export async function POST(request: NextRequest) {
         .limit(20);
 
       conversationHistory = pastMessages.map((m: typeof schema.aiMessages.$inferSelect) => ({
+        id: m.id,
         role: m.role as "user" | "assistant" | "system",
         content: m.content,
       }));
@@ -122,6 +125,7 @@ export async function POST(request: NextRequest) {
 
     const response = await AIProviderFactory.generateChatWithFallback({
       prompt: validated.prompt,
+      conversationId,
       conversationHistory,
       context: {
         ...(validated.context || {}),
@@ -157,8 +161,20 @@ export async function POST(request: NextRequest) {
           role: "assistant",
           content: response.content,
           model: response.model,
+          provider: response.provider,
           configured: response.configured,
           fallbackUsed: response.fallbackUsed,
+          isDemo: response.isDemo,
+          optimization: {
+            routingReason: response.routingReason,
+            complexity: response.complexity,
+            inputTokens: response.inputTokens,
+            outputTokens: response.outputTokens,
+            cachedTokens: response.cachedTokens,
+            dedupedChunksCount: response.dedupedChunksCount,
+            latencyMs: response.latencyMs,
+            estimatedCostUsd: response.estimatedCostUsd,
+          },
           suggestedFollowUps: response.suggestedFollowUps,
           providers: AIProviderFactory.getAvailableProviders(),
           timestamp: new Date().toISOString(),

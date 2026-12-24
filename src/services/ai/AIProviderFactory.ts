@@ -1,31 +1,46 @@
 /**
  * src/services/ai/AIProviderFactory.ts
- * Multi-provider AI factory that automatically chooses configured LLM providers
- * (OpenAI, Google Gemini, Anthropic Claude) and gracefully falls back to DemoAIProvider.
+ * Multi-provider facade delegating chat & structured code review directly through
+ * `src/lib/ai/router.ts` (Gemini, Claude, ChatGPT, DeepSeek, Kimi, Local Ollama)
+ * with explicit unconfigured fallback to DemoAIProvider.
  */
 
-import { IAIProvider, AIContext, AIMessagePayload } from "./IAIProvider";
+import { IAIProvider, AITutorMode } from "./IAIProvider";
 import { DemoAIProvider } from "./DemoAIProvider";
 import {
   FutureOpenAIProvider,
   FutureGeminiProvider,
   FutureClaudeProvider,
+  FutureDeepSeekProvider,
+  FutureKimiProvider,
+  FutureOllamaProvider,
   StructuredCodeReviewResult,
   evaluateDemoCodeReview,
 } from "./FutureLLMProviders";
 import { db, schema } from "@/server/db";
+import {
+  aiRouter,
+  CodeReviewOutputSchema,
+  isProviderConfigured,
+  type AIRouteContext,
+  type ContextChunkInput,
+  type LLMProviderPreference,
+} from "@/lib/ai";
 
-export type AIProviderType = "auto" | "demo" | "openai" | "gemini" | "claude";
+export type AIProviderType = LLMProviderPreference;
 
 export class AIProviderFactory {
   private static activeProvider: IAIProvider = new DemoAIProvider();
 
   static getAvailableProviders() {
     return [
-      { id: "openai", name: "OpenAI (gpt-4o-mini)", configured: FutureOpenAIProvider.isConfigured() },
-      { id: "gemini", name: "Google Gemini", configured: FutureGeminiProvider.isConfigured() },
-      { id: "claude", name: "Anthropic Claude", configured: FutureClaudeProvider.isConfigured() },
-      { id: "demo", name: "DemoAIProvider (Built-in Pedagogical Engine)", configured: true },
+      { id: "gemini", name: "Google Gemini", configured: isProviderConfigured("gemini") },
+      { id: "claude", name: "Anthropic Claude", configured: isProviderConfigured("claude") },
+      { id: "openai", name: "OpenAI (gpt-4o-mini / gpt-4o)", configured: isProviderConfigured("openai") },
+      { id: "deepseek", name: "DeepSeek", configured: isProviderConfigured("deepseek") },
+      { id: "kimi", name: "Kimi / Moonshot", configured: isProviderConfigured("kimi") },
+      { id: "ollama", name: "Local Ollama", configured: isProviderConfigured("ollama") },
+      { id: "demo", name: "DemoAIProvider (Built-in Pedagogical Fallback)", configured: true },
     ];
   }
 
@@ -34,12 +49,18 @@ export class AIProviderFactory {
       return this.resolveBestProvider();
     }
     switch (type) {
-      case "openai":
-        return FutureOpenAIProvider.isConfigured() ? new FutureOpenAIProvider() : new DemoAIProvider();
       case "gemini":
         return FutureGeminiProvider.isConfigured() ? new FutureGeminiProvider() : new DemoAIProvider();
       case "claude":
         return FutureClaudeProvider.isConfigured() ? new FutureClaudeProvider() : new DemoAIProvider();
+      case "openai":
+        return FutureOpenAIProvider.isConfigured() ? new FutureOpenAIProvider() : new DemoAIProvider();
+      case "deepseek":
+        return FutureDeepSeekProvider.isConfigured() ? new FutureDeepSeekProvider() : new DemoAIProvider();
+      case "kimi":
+        return FutureKimiProvider.isConfigured() ? new FutureKimiProvider() : new DemoAIProvider();
+      case "ollama":
+        return FutureOllamaProvider.isConfigured() ? new FutureOllamaProvider() : new DemoAIProvider();
       case "demo":
       default:
         return this.activeProvider;
@@ -47,16 +68,23 @@ export class AIProviderFactory {
   }
 
   static resolveBestProvider(preferred?: AIProviderType): IAIProvider {
-    const envPreferred = (preferred && preferred !== "auto" ? preferred : process.env.AI_PROVIDER) as AIProviderType | undefined;
+    const envPreferred = (
+      preferred && preferred !== "auto" ? preferred : process.env.AI_PROVIDER
+    ) as AIProviderType | undefined;
 
-    if (envPreferred === "openai" && FutureOpenAIProvider.isConfigured()) return new FutureOpenAIProvider();
     if (envPreferred === "gemini" && FutureGeminiProvider.isConfigured()) return new FutureGeminiProvider();
     if (envPreferred === "claude" && FutureClaudeProvider.isConfigured()) return new FutureClaudeProvider();
+    if (envPreferred === "openai" && FutureOpenAIProvider.isConfigured()) return new FutureOpenAIProvider();
+    if (envPreferred === "deepseek" && FutureDeepSeekProvider.isConfigured()) return new FutureDeepSeekProvider();
+    if (envPreferred === "kimi" && FutureKimiProvider.isConfigured()) return new FutureKimiProvider();
+    if (envPreferred === "ollama" && FutureOllamaProvider.isConfigured()) return new FutureOllamaProvider();
     if (envPreferred === "demo") return new DemoAIProvider();
 
-    if (FutureOpenAIProvider.isConfigured()) return new FutureOpenAIProvider();
     if (FutureGeminiProvider.isConfigured()) return new FutureGeminiProvider();
+    if (FutureOpenAIProvider.isConfigured()) return new FutureOpenAIProvider();
     if (FutureClaudeProvider.isConfigured()) return new FutureClaudeProvider();
+    if (FutureDeepSeekProvider.isConfigured()) return new FutureDeepSeekProvider();
+    if (FutureKimiProvider.isConfigured()) return new FutureKimiProvider();
 
     return new DemoAIProvider();
   }
@@ -67,46 +95,72 @@ export class AIProviderFactory {
 
   static async generateChatWithFallback(params: {
     prompt: string;
-    conversationHistory?: Array<{ role: "user" | "assistant" | "system"; content: string }>;
+    conversationId?: string;
+    conversationHistory?: Array<{ id?: string; role: "user" | "assistant" | "system"; content: string }>;
+    contextChunks?: ContextChunkInput[];
     context?: Record<string, unknown>;
     preferredProvider?: AIProviderType;
   }): Promise<{
     content: string;
     model: string;
+    provider: string;
     configured: boolean;
     fallbackUsed: boolean;
+    isDemo: boolean;
+    routingReason: string;
+    complexity: "simple" | "complex";
+    inputTokens: number;
+    outputTokens: number;
+    cachedTokens: number;
+    dedupedChunksCount: number;
+    latencyMs: number;
+    estimatedCostUsd: number;
     suggestedFollowUps?: string[];
   }> {
-    const provider = this.resolveBestProvider(params.preferredProvider);
-    const enrichedContext: AIContext & {
-      conversationHistory?: Array<{ role: "user" | "assistant" | "system"; content: string }>;
-    } = {
-      ...(params.context || {}),
-      conversationHistory: params.conversationHistory || [],
+    const ctxRecord = params.context || {};
+    const routeContext: AIRouteContext = {
+      userId: typeof ctxRecord.userId === "string" ? ctxRecord.userId : undefined,
+      userName: typeof ctxRecord.userName === "string" ? ctxRecord.userName : undefined,
+      conversationId: params.conversationId,
+      courseTitle: typeof ctxRecord.courseTitle === "string" ? ctxRecord.courseTitle : undefined,
+      lessonTitle: typeof ctxRecord.lessonTitle === "string" ? ctxRecord.lessonTitle : undefined,
+      codeContext: typeof ctxRecord.codeContext === "string" ? ctxRecord.codeContext : undefined,
+      testError: typeof ctxRecord.testError === "string" ? ctxRecord.testError : undefined,
+      milestoneTitle: typeof ctxRecord.milestoneTitle === "string" ? ctxRecord.milestoneTitle : undefined,
+      targetRole: typeof ctxRecord.targetRole === "string" ? ctxRecord.targetRole : undefined,
+      experienceLevel: typeof ctxRecord.experienceLevel === "string" ? ctxRecord.experienceLevel : undefined,
+      mode: (typeof ctxRecord.mode === "string" ? ctxRecord.mode : undefined) as AITutorMode | undefined,
     };
 
-    try {
-      const payload: AIMessagePayload = await provider.sendMessage(params.prompt, enrichedContext);
-      const isDemo = provider instanceof DemoAIProvider;
-      return {
-        content: payload.text,
-        model: provider.getProviderName(),
-        configured: !isDemo,
-        fallbackUsed: isDemo,
-        suggestedFollowUps: payload.suggestedFollowUps,
-      };
-    } catch (error) {
-      console.warn("[AIProviderFactory] Primary LLM provider failed, falling back to DemoAIProvider:", error);
-      const demo = new DemoAIProvider();
-      const payload = await demo.sendMessage(params.prompt, enrichedContext);
-      return {
-        content: payload.text,
-        model: demo.getProviderName(),
-        configured: false,
-        fallbackUsed: true,
-        suggestedFollowUps: payload.suggestedFollowUps,
-      };
-    }
+    const routed = await aiRouter.generate({
+      prompt: params.prompt,
+      conversationId: params.conversationId,
+      conversationHistory: params.conversationHistory,
+      contextChunks: params.contextChunks,
+      context: routeContext,
+      preferredProvider: params.preferredProvider,
+      allowDemoFallback: true,
+    });
+
+    const suggestedFollowUps = new DemoAIProvider().getSuggestedPrompts().slice(0, 2);
+
+    return {
+      content: routed.content,
+      model: routed.provider === "demo" ? routed.model : `${routed.provider} (${routed.model})`,
+      provider: routed.provider,
+      configured: routed.configured,
+      fallbackUsed: routed.fallbackUsed,
+      isDemo: routed.isDemo,
+      routingReason: routed.routingReason,
+      complexity: routed.complexity,
+      inputTokens: routed.inputTokens,
+      outputTokens: routed.outputTokens,
+      cachedTokens: routed.cachedTokens,
+      dedupedChunksCount: routed.dedupedChunksCount,
+      latencyMs: routed.latencyMs,
+      estimatedCostUsd: routed.estimatedCostUsd,
+      suggestedFollowUps,
+    };
   }
 
   static async generateCodeReviewWithFallback(params: {
@@ -115,24 +169,34 @@ export class AIProviderFactory {
     userId?: string;
     preferredProvider?: AIProviderType;
   }): Promise<StructuredCodeReviewResult & { id: string; userId: string; language: string; codeSnippet: string }> {
-    const provider = this.resolveBestProvider(params.preferredProvider);
     const reviewId = `rev-ai-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
-    let result: StructuredCodeReviewResult;
-    try {
-      if (provider instanceof FutureOpenAIProvider) {
-        result = await provider.reviewCode(params.code, params.language);
-      } else if (provider instanceof FutureGeminiProvider) {
-        result = await provider.reviewCode(params.code, params.language, params.userId);
-      } else if (provider instanceof FutureClaudeProvider) {
-        result = await provider.reviewCode(params.code, params.language);
-      } else {
-        result = evaluateDemoCodeReview(params.code, params.language);
-      }
-    } catch (error) {
-      console.warn("[AIProviderFactory] Code review provider failed, falling back to Demo analyzer:", error);
-      result = evaluateDemoCodeReview(params.code, params.language);
-    }
+    const routed = await aiRouter.generate({
+      prompt: `Review the following ${params.language} code snippet for correctness, security, performance, and style.\n\n\`\`\`${params.language}\n${params.code}\n\`\`\``,
+      systemPrompt:
+        "You are a Principal Software Engineer performing security, correctness, performance, and TypeScript code review. Output strict JSON matching the schema.",
+      preferredProvider: params.preferredProvider,
+      allowDemoFallback: false,
+      temperature: 0.2,
+      outputSchema: CodeReviewOutputSchema,
+      outputSchemaName: "code_review",
+      context: {
+        userId: params.userId,
+        mode: "code_review",
+        codeContext: params.code,
+      },
+    });
+
+    const result: StructuredCodeReviewResult = routed.parsed
+      ? {
+          summary: routed.parsed.summary,
+          findings: routed.parsed.findings,
+          suggestions: routed.parsed.suggestions,
+          model: `${routed.provider} (${routed.model})`,
+          configured: true,
+          fallbackUsed: routed.fallbackUsed,
+        }
+      : evaluateDemoCodeReview(params.code, params.language);
 
     const record = {
       id: reviewId,
@@ -144,7 +208,7 @@ export class AIProviderFactory {
       suggestions: result.suggestions,
     };
 
-    if (params.userId && !(provider instanceof FutureGeminiProvider && result.configured)) {
+    if (params.userId) {
       try {
         await db.insert(schema.aiCodeReviews).values(record);
       } catch {

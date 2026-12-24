@@ -4,6 +4,7 @@ import {
   timestamp,
   boolean,
   integer,
+  real,
   jsonb,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
@@ -352,6 +353,44 @@ export const aiCodeReviews = pgTable("ai_code_reviews", {
   summary: text("summary").notNull(),
   findings: jsonb("findings").$type<{ category: string; severity: "info" | "warning" | "critical"; message: string }[]>().default([]),
   suggestions: jsonb("suggestions").$type<string[]>().default([]),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const aiSessionMemories = pgTable("ai_session_memories", {
+  id: text("id").primaryKey(),
+  conversationId: text("conversation_id")
+    .notNull()
+    .unique()
+    .references(() => aiConversations.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  summaryText: text("summary_text").notNull(),
+  condensedTurnsCount: integer("condensed_turns_count").notNull().default(0),
+  tokenEstimate: integer("token_estimate").notNull().default(0),
+  lastCondensedMessageId: text("last_condensed_message_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const aiUsageLogs = pgTable("ai_usage_logs", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  conversationId: text("conversation_id").references(() => aiConversations.id, { onDelete: "set null" }),
+  provider: text("provider").notNull(), // 'gemini' | 'claude' | 'openai' | 'deepseek' | 'kimi' | 'ollama' | 'demo'
+  model: text("model").notNull(),
+  routingReason: text("routing_reason").notNull(),
+  complexity: text("complexity").notNull().default("simple"), // 'simple' | 'complex'
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  cachedTokens: integer("cached_tokens").notNull().default(0),
+  dedupedChunksCount: integer("deduped_chunks_count").notNull().default(0),
+  latencyMs: integer("latency_ms").notNull().default(0),
+  estimatedCostUsd: real("estimated_cost_usd").notNull().default(0),
+  isDemo: boolean("is_demo").notNull().default(false),
+  fallbackUsed: boolean("fallback_used").notNull().default(false),
+  cacheHit: boolean("cache_hit").notNull().default(false),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

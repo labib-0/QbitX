@@ -13,7 +13,9 @@ export const maxDuration = 60;
 const reviewSchema = z.object({
   code: z.string().min(5, "Code snippet must be at least 5 characters long").max(20000, "Code snippet is too large"),
   language: z.string().optional().default("typescript"),
-  provider: z.enum(["auto", "openai", "gemini", "claude", "demo"]).optional(),
+  provider: z
+    .enum(["auto", "gemini", "claude", "openai", "deepseek", "kimi", "ollama", "demo"])
+    .optional(),
 });
 
 export async function POST(request: NextRequest) {

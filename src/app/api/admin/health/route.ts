@@ -7,13 +7,27 @@ import { getStorageMode, isS3StorageConfigured } from "@/server/storage";
 import { getBillingMode } from "@/server/billing";
 import { getRateLimitBackend } from "@/server/http/rate-limit";
 import { getRealtimeSubscriberCount } from "@/server/realtime/broker";
+import { isProviderConfigured } from "@/lib/ai";
 
 function detectActiveAIProvider() {
-  if (process.env.OPENAI_API_KEY) return { mode: "live", provider: "OpenAI (gpt-4o-mini)", configured: true };
-  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY) {
+  if (isProviderConfigured("gemini")) {
     return { mode: "live", provider: "Google Gemini", configured: true };
   }
-  if (process.env.ANTHROPIC_API_KEY) return { mode: "live", provider: "Anthropic Claude", configured: true };
+  if (isProviderConfigured("openai")) {
+    return { mode: "live", provider: "OpenAI (gpt-4o-mini)", configured: true };
+  }
+  if (isProviderConfigured("claude")) {
+    return { mode: "live", provider: "Anthropic Claude", configured: true };
+  }
+  if (isProviderConfigured("deepseek")) {
+    return { mode: "live", provider: "DeepSeek", configured: true };
+  }
+  if (isProviderConfigured("kimi")) {
+    return { mode: "live", provider: "Kimi / Moonshot", configured: true };
+  }
+  if (isProviderConfigured("ollama")) {
+    return { mode: "live", provider: "Local Ollama", configured: true };
+  }
   return { mode: "demo", provider: "DemoAIProvider (Built-in Pedagogical Fallback)", configured: false };
 }
 

@@ -21,15 +21,21 @@ import {
 import { PitchDeckView } from "@/components/docs/PitchDeckView";
 import { TechnicalDocsView } from "@/components/docs/TechnicalDocsView";
 import { ApiDirectoryView } from "@/components/docs/ApiDirectoryView";
+import {
+  LiveAISystemsView,
+  type LiveSystemStatusPayload,
+} from "@/components/docs/LiveAISystemsView";
 import { DocsAccessRestrictedView } from "@/components/docs/DocsAccessRestrictedView";
 import { AdminDocsControlBar } from "@/components/docs/AdminDocsControlBar";
 import { DocsAccessStatus, LiveSystemMetrics, TeamMember } from "@/types/docs";
 
 export default function DocsPage() {
-  const [activeTab, setActiveTab] = useState<"deck" | "tech" | "api">("deck");
+  const [activeTab, setActiveTab] = useState<"deck" | "tech" | "api" | "systems">("deck");
   const [searchQuery, setSearchQuery] = useState("");
   const [status, setStatus] = useState<DocsAccessStatus | null>(null);
   const [stats, setStats] = useState<LiveSystemMetrics | null>(null);
+  const [systemStatus, setSystemStatus] = useState<LiveSystemStatusPayload | null>(null);
+  const [loadingSystemStatus, setLoadingSystemStatus] = useState(false);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -38,9 +44,10 @@ export default function DocsPage() {
     let active = true;
     async function loadDocs() {
       try {
-        const [statusRes, statsRes] = await Promise.all([
+        const [statusRes, statsRes, systemRes] = await Promise.all([
           fetch("/api/docs/status"),
           fetch("/api/docs/stats"),
+          fetch("/api/system/status").catch(() => null),
         ]);
 
         if (!active) return;
@@ -54,6 +61,13 @@ export default function DocsPage() {
           const statsData = await statsRes.json();
           if (statsData.success && statsData.metrics) {
             setStats(statsData.metrics);
+          }
+        }
+
+        if (systemRes && systemRes.ok) {
+          const sysJson = (await systemRes.json()) as LiveSystemStatusPayload;
+          if (sysJson.success) {
+            setSystemStatus(sysJson);
           }
         }
 
@@ -77,10 +91,12 @@ export default function DocsPage() {
   }, []);
 
   const fetchStatusAndStats = async () => {
+    setLoadingSystemStatus(true);
     try {
-      const [statusRes, statsRes] = await Promise.all([
+      const [statusRes, statsRes, systemRes] = await Promise.all([
         fetch("/api/docs/status"),
         fetch("/api/docs/stats"),
+        fetch("/api/system/status").catch(() => null),
       ]);
       if (statusRes.ok) {
         const statusData: DocsAccessStatus = await statusRes.json();
@@ -92,8 +108,16 @@ export default function DocsPage() {
           setStats(statsData.metrics);
         }
       }
+      if (systemRes && systemRes.ok) {
+        const sysJson = (await systemRes.json()) as LiveSystemStatusPayload;
+        if (sysJson.success) {
+          setSystemStatus(sysJson);
+        }
+      }
     } catch (e) {
       console.error("Error refreshing docs state:", e);
+    } finally {
+      setLoadingSystemStatus(false);
     }
   };
 
@@ -329,6 +353,18 @@ QbitX pairs human-guided curricula with 24/7 Socratic AI mentors, automated rubr
               <Server className="h-4 w-4 text-emerald-500" />
               <span>API Reference</span>
             </button>
+
+            <button
+              onClick={() => setActiveTab("systems")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                activeTab === "systems"
+                  ? "bg-card text-foreground shadow-xs font-bold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Activity className="h-4 w-4 text-amber-500" />
+              <span>Live AI Systems</span>
+            </button>
           </div>
 
           {/* Search Bar */}
@@ -350,11 +386,24 @@ QbitX pairs human-guided curricula with 24/7 Socratic AI mentors, automated rubr
         )}
 
         {activeTab === "tech" && (
-          <TechnicalDocsView searchQuery={searchQuery} />
+          <TechnicalDocsView
+            searchQuery={searchQuery}
+            systemStatus={systemStatus}
+            onOpenLiveSystems={() => setActiveTab("systems")}
+          />
         )}
 
         {activeTab === "api" && (
           <ApiDirectoryView searchQuery={searchQuery} />
+        )}
+
+        {activeTab === "systems" && (
+          <LiveAISystemsView
+            data={systemStatus}
+            loading={loadingSystemStatus}
+            onRefresh={() => void fetchStatusAndStats()}
+            searchQuery={searchQuery}
+          />
         )}
       </main>
 

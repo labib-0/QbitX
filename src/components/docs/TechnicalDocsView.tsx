@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { LiveSystemStatusPayload } from "./LiveAISystemsView";
 import {
   Layers,
   Cpu,
@@ -29,9 +30,15 @@ import {
 
 interface TechnicalDocsViewProps {
   searchQuery?: string;
+  systemStatus?: LiveSystemStatusPayload | null;
+  onOpenLiveSystems?: () => void;
 }
 
-export function TechnicalDocsView({ searchQuery = "" }: TechnicalDocsViewProps) {
+export function TechnicalDocsView({
+  searchQuery = "",
+  systemStatus,
+  onOpenLiveSystems,
+}: TechnicalDocsViewProps) {
   const [selectedTechCategory, setSelectedTechCategory] = useState<string>("all");
 
   const filteredFeatures = featureMatrix.filter((item) => {
@@ -69,7 +76,7 @@ export function TechnicalDocsView({ searchQuery = "" }: TechnicalDocsViewProps) 
           Technical Architecture & Whitepaper
         </h2>
         <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-          QbitX is engineered on a resilient serverless architecture utilizing Next.js 16 (App Router), React 19, Neon Serverless PostgreSQL / PGlite with Drizzle ORM (59 tables across migrations 0000–0005), Better-Auth cryptographic RBAC, sliding-window rate limiting, and multi-provider generative reasoning pipelines.
+          QbitX is engineered on a modular hybrid architecture utilizing Next.js 16 (App Router), React 19, Neon Serverless PostgreSQL / Docker pgvector / PGlite with Drizzle ORM (74 tables across migrations 0000–0011), Better-Auth cryptographic RBAC, sliding-window rate limiting, and our unified Multi-LLM + Hybrid RAG + LangGraph.js stack.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
@@ -79,16 +86,37 @@ export function TechnicalDocsView({ searchQuery = "" }: TechnicalDocsViewProps) 
             <p className="text-[11px] text-muted-foreground">Server Components &amp; Sandboxed Web Worker IDE</p>
           </div>
           <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 space-y-1">
-            <span className="text-xs text-muted-foreground">Data Storage</span>
-            <div className="text-sm font-bold text-foreground">59 PostgreSQL Tables</div>
-            <p className="text-[11px] text-muted-foreground">Drizzle ORM across Neon Serverless &amp; local PGlite</p>
+            <span className="text-xs text-muted-foreground">Data &amp; Hybrid RAG</span>
+            <div className="text-sm font-bold text-foreground">74 PostgreSQL Tables</div>
+            <p className="text-[11px] text-muted-foreground">
+              {systemStatus
+                ? `${systemStatus.subsystems.find((s) => s.id === "rag-hybrid")?.detail || "Drizzle ORM + pgvector + GIN"}`
+                : "Drizzle ORM across Neon Serverless, pgvector & local PGlite"}
+            </p>
           </div>
           <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 space-y-1">
-            <span className="text-xs text-muted-foreground">Cognitive Intelligence</span>
-            <div className="text-sm font-bold text-foreground">Multi-Provider LLM + DemoAI</div>
-            <p className="text-[11px] text-muted-foreground">Gemini / OpenAI / Anthropic with deterministic fallback</p>
+            <span className="text-xs text-muted-foreground">Multi-LLM &amp; LangGraph</span>
+            <div className="text-sm font-bold text-foreground">Pretrained APIs + Local Ollama</div>
+            <p className="text-[11px] text-muted-foreground">
+              {systemStatus
+                ? `${systemStatus.tokenOptimization.totalLiveCalls} live call(s) tracked; zero LoRA/QLoRA fine-tuning`
+                : "6-stage token pipeline + LangGraph supervisor + MCP"}
+            </p>
           </div>
         </div>
+
+        {onOpenLiveSystems && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={onOpenLiveSystems}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 border border-sky-500/30 text-xs font-bold transition-colors"
+            >
+              <Activity className="h-3.5 w-3.5" />
+              <span>Open Live AI Systems Telemetry &amp; Eval Benchmarks</span>
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Feature Matrix */}

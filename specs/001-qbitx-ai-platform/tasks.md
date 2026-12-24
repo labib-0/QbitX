@@ -40,8 +40,8 @@
 - [x] Persist results to `ai_eval_runs` via `npm run eval` (`scripts/run-evals.ts`) + explicitly document no LoRA/QLoRA fine-tuning
 
 ## Phase 7: Live `/docs` Technical Whitepaper & System Dashboard
-- [ ] Create `GET /api/system/status` returning live real DB/provider/orchestrator/usage/eval telemetry
-- [ ] Integrate live subsystem matrix, token optimization metrics, RAG/Eval benchmark comparisons, and Architecture/MCP explorer into `src/app/docs/page.tsx`
+- [x] Create `GET /api/system/status` returning live real DB/provider/orchestrator/usage/eval telemetry
+- [x] Integrate live subsystem matrix, token optimization metrics, RAG/Eval benchmark comparisons, and Architecture/MCP explorer into `src/app/docs/page.tsx`
 
 ## Phase 8: Final Verification & Audit Report
 - [ ] Run `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run eval`, `npm run build`, and Drizzle migration verification

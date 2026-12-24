@@ -191,7 +191,7 @@ export async function getAllProvidersHealth(options?: {
       name: "Google Gemini",
       configured: isProviderConfigured("gemini"),
       status: isProviderConfigured("gemini") ? "active" : "unconfigured",
-      models: ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"],
+      models: ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.8-flash"],
       detail: isProviderConfigured("gemini")
         ? "Official @google/genai SDK active (implicit + explicit caching)"
         : "GOOGLE_GENERATIVE_AI_API_KEY unset",
@@ -269,7 +269,7 @@ async function runGeminiNative(payload: ProviderInvokePayload): Promise<Provider
 
   const ai = new GoogleGenAI({ apiKey });
   const candidateModels = Array.from(
-    new Set([payload.model, "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"])
+    new Set([payload.model, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"])
   );
 
   const schemaJson = payload.outputSchema ? zodToJsonSchema(payload.outputSchema) : undefined;

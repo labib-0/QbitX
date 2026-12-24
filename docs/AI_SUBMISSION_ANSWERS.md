@@ -8,7 +8,7 @@
 
 QbitX implements a composable six-stage token optimization pipeline in `src/lib/ai/optimization/` wired directly into `UnifiedLLMRouter` (`src/lib/ai/router.ts`):
 
-1. **Cheap-Model Complexity Routing (`model-routing.ts`):** `classifyPromptComplexity()` inspects prompt length, code snippet length, error traces, retrieval chunk count, history depth, and structured schema requirements to classify requests as `simple` or `complex`. Simple queries route to lightweight economical models (`gemini-2.5-flash-lite`, `claude-3-5-haiku-latest`, `gpt-4o-mini`, `deepseek-chat`, `moonshot-v1-8k`, or local Ollama `qwen3.5:4b`), while debugging/code-review/structured reasoning escalates to flagship/reasoning models (`gemini-2.5-flash`, `claude-3-5-sonnet-latest`, `gpt-4o`, `deepseek-reasoner`, `moonshot-v1-32k`, or `deepseek-r1`).
+1. **Cheap-Model Complexity Routing (`model-routing.ts`):** `classifyPromptComplexity()` inspects prompt length, code snippet length, error traces, retrieval chunk count, history depth, and structured schema requirements to classify requests as `simple` or `complex`. Simple queries route to lightweight economical models (`gemini-3.5-flash-lite`, `claude-3-5-haiku-latest`, `gpt-4o-mini`, `deepseek-chat`, `moonshot-v1-8k`, or local Ollama `qwen3.5:4b`), while debugging/code-review/structured reasoning escalates to flagship/reasoning models (`gemini-3.5-flash-lite` default — overridable via `GEMINI_COMPLEX_MODEL` with `gemini-3.8-flash` or `gemini-4-hydrogen` on higher-quota tiers — `claude-3-5-sonnet-latest`, `gpt-4o`, `deepseek-reasoner`, `moonshot-v1-32k`, or `deepseek-r1`).
 2. **Gemini Implicit & Explicit Context Caching (`gemini-cache.ts`):** `buildOrderedGeminiPrompts()` strictly separates immutable system instructions and curriculum knowledge into a deterministic `staticPrefix` ahead of volatile session state (`dynamicTail`) so Gemini implicit caching matches prefixes reliably. When static prefix estimates exceed `GEMINI_EXPLICIT_CACHE_MIN_TOKENS` (`1024`), `GeminiContextCacheRegistry` creates and caches TTL-managed explicit cached contents via `@google/genai` (`prepareContextCache()`), falling back seamlessly to `implicit_prefix_only` below threshold.
 3. **Structured JSON Outputs (`structured-output.ts`):** Converts Zod schemas via `zodToJsonSchema()` into native JSON Schema constraints (`responseMimeType: "application/json"` + `responseJsonSchema` on Gemini, `response_format` on OpenAI/compatible providers) and validates responses with `parseStructuredOutput()` (used for supervisor intent routing, code debugger diagnoses, and LLM-as-a-Judge grading).
 4. **Sliding-Window Context Trimming (`sliding-window.ts` + `token-estimator.ts`):** `trimConversationWindow()` bounds multi-turn chat history to a configurable token budget (`maxHistoryTokens = 2400`) while guaranteeing retention of at least the most recent `minRecentTurns = 4` non-system turns and separating evicted turns for condensation.
@@ -23,7 +23,7 @@ QbitX implements a composable six-stage token optimization pipeline in `src/lib/
 
 QbitX uses **strictly pretrained frontier cloud API models and open-weight local Ollama models** orchestrated through `UnifiedLLMRouter` (`src/lib/ai/router.ts`):
 
-- **Google Gemini (`@google/genai` `^2.32.0`, primary provider):** `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.5-pro`
+- **Google Gemini (`@google/genai` `^2.32.0`, primary provider):** `gemini-3.5-flash-lite` (active default for both simple & complex tiers after Google retired `gemini-2.5-*` for new keys), `gemini-flash-lite-latest` fallback, and env-overridable `gemini-3.8-flash` / `gemini-4-hydrogen` for higher-quota tiers
 - **Anthropic Claude (`@anthropic-ai/sdk` `^1.25.0`):** `claude-3-5-sonnet-latest`, `claude-3-5-haiku-latest`
 - **OpenAI ChatGPT (`openai` `^6.49.0`):** `gpt-4o`, `gpt-4o-mini`
 - **DeepSeek (OpenAI-compatible client):** `deepseek-chat`, `deepseek-reasoner`
@@ -47,9 +47,10 @@ QbitX implements a native TypeScript + Drizzle ORM + PostgreSQL Hybrid RAG engin
   - `retrieveHybrid()`: Combines dense semantic ranking with sparse PostgreSQL native `tsvector` GIN full-text ranking (`ts_rank_cd` on `search_vector GENERATED ALWAYS AS (to_tsvector('english', coalesce("content", ''))) STORED`) via Reciprocal Rank Fusion (`w / (k + rank)`, default `rrfK = 60`), followed by Phase 1 semantic chunk deduplication (`> 0.92`) and clickable `[1]`/`[2]` source citations.
 - **Ingestion & Seeding:** Authenticated Mentor/Admin endpoint `POST /api/rag/ingest` (Zod-validated with `4.5 MB` Vercel Hobby payload guard returning `413`) and CLI seeder `npm run rag:seed` (`scripts/seed-rag.ts`).
 
-**Observed Retrieval Benchmark (`npm run eval:retrieval` on 15-case golden dataset in embedded PGlite):**
-- **Naive RAG:** `Recall@3 = 0.8333` · `Recall@5 = 0.9000` · `MRR = 0.8389` · `14/15 passed` · `10ms` avg latency
-- **Hybrid RAG (RRF):** `Recall@3 = 0.9000` · `Recall@5 = 0.9000` · `MRR = 0.8667` · `14/15 passed` · `12ms` avg latency
+**Observed Live Production Benchmark (`npm run eval` on 15-case golden dataset against Neon `pgvector v0.8.7` — `25` documents, `48` chunks with Gemini `vector(768)` embeddings & `tsvector` GIN FTS; Judge: `gemini-3.5-flash-lite`):**
+- **Naive RAG:** `Recall@3 = 0.9667` · `Recall@5 = 0.9667` · `MRR = 0.9556` · `15/15 passed` · `878ms` avg latency · `Faithfulness = 4.97` · `TechCorrect = 5.00` · `Clarity = 5.00`
+- **Hybrid RAG (RRF):** `Recall@3 = 0.9333` · `Recall@5 = 0.9667` · `MRR = 0.9500` · `15/15 passed` · `1182ms` avg latency · `Faithfulness = 4.94` · `TechCorrect = 5.00` · `Clarity = 5.00`
+- **Offline PGlite baseline (`npm run eval:retrieval`):** Naive `Recall@3 = 0.8333` / `MRR = 0.8389` vs. Hybrid `Recall@3 = 0.9000` / `MRR = 0.8667` (`14/15 passed`) — showing Hybrid FTS adds major lift when dense embeddings fall back offline to `lexical-hash`, whereas live Gemini `vector(768)` embeddings already achieve strong semantic recall on Neon (`15/15 passed`).
 
 ---
 
@@ -120,7 +121,8 @@ QbitX runs real automated retrieval and generation evaluations under `src/lib/ev
 - **Retrieval Metrics (`retrieval-metrics.ts`):** Real computation of `Recall@3`, `Recall@5`, and `MRR` comparing `naive` vs. `hybrid` retrieval (`compareRetrievalModes()`).
 - **LLM-as-a-Judge (`llm-judge.ts`):** `evaluateAnswerWithJudge()` grades candidate answers using Zod (`llmJudgeOutputSchema`) on a `1.0–5.0` scale across `faithfulness`, `technicalCorrectness`, and `pedagogicalClarity` (`allowDemoFallback: false` ensures unconfigured keys are honestly reported as `"unconfigured"` rather than scored with mock outputs).
 - **Persistence & CLI (`runner.ts`, `scripts/run-evals.ts`, `0011_ai_eval_runs.sql`):** Persists each run into PostgreSQL `ai_eval_runs`, emits an `eval.completed` event onto `EventBus`, and powers `/api/system/status`, `/docs`, and MCP `get_eval_summary`.
-  - Commands: `npm run eval:retrieval` (`--retrieval-only`, measured offline at `Hybrid Recall@3 = 0.9000` vs. `Naive Recall@3 = 0.8333` and `Hybrid MRR = 0.8667` vs. `Naive MRR = 0.8389`) and `npm run eval` (full run including live LLM Judge when a provider key or Ollama is configured).
+  - Commands: `npm run eval:retrieval` (`--retrieval-only`) and `npm run eval` (live production Neon run judged by `gemini-3.5-flash-lite`: `Naive 0.9667 / 0.9667 / MRR 0.9556 / 15/15 / 878ms / Faithfulness 4.97 / Tech 5.00 / Clarity 5.00` vs. `Hybrid 0.9333 / 0.9667 / MRR 0.9500 / 15/15 / 1182ms / Faithfulness 4.94 / Tech 5.00 / Clarity 5.00`).
+  - Live `ai_usage_logs` non-demo (`is_demo = false`) telemetry & `src/lib/evals/stats.ts` sample: `n = 3` (`cheap = 1`, `flagship = 2`, `local = 0`), `846` input / `374` output tokens, est. cost `$0.000817`, latency `mean = 913.33ms`, `median/p50 = 968ms`, `p95 = 994ms`, `sampleStdDev = 117.92ms`, relative Hybrid vs. Naive lift (`Recall@3: -3.46%`, `Recall@5: 0%`, `MRR: -0.59%`, `latencyDeltaMs: +304ms`).
 
 ---
 

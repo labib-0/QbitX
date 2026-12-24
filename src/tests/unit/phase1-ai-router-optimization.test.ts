@@ -104,7 +104,7 @@ describe("Phase 1: Multi-LLM Router, 6 Optimization Mechanisms & Telemetry", () 
   it("1. Cheap-Model Routing classifies simple vs complex prompts and picks economical vs flagship models", () => {
     const simpleClass = classifyPromptComplexity({ prompt: "What is Big-O of push?" });
     expect(simpleClass.complexity).toBe("simple");
-    expect(selectModelForProvider("gemini", simpleClass.complexity)).toBe("gemini-2.5-flash-lite");
+    expect(selectModelForProvider("gemini", simpleClass.complexity)).toBe("gemini-3.5-flash-lite");
     expect(selectModelForProvider("claude", simpleClass.complexity)).toBe("claude-3-5-haiku-latest");
     expect(selectModelForProvider("openai", simpleClass.complexity)).toBe("gpt-4o-mini");
     expect(selectModelForProvider("deepseek", simpleClass.complexity)).toBe("deepseek-chat");
@@ -116,7 +116,7 @@ describe("Phase 1: Multi-LLM Router, 6 Optimization Mechanisms & Telemetry", () 
       context: { mode: "code_review", testError: "FATAL: deadlock detected" },
     });
     expect(complexClass.complexity).toBe("complex");
-    expect(selectModelForProvider("gemini", complexClass.complexity)).toBe("gemini-2.5-flash");
+    expect(selectModelForProvider("gemini", complexClass.complexity)).toBe("gemini-3.5-flash-lite");
     expect(selectModelForProvider("claude", complexClass.complexity)).toBe("claude-3-5-sonnet-latest");
     expect(selectModelForProvider("openai", complexClass.complexity)).toBe("gpt-4o");
     expect(selectModelForProvider("deepseek", complexClass.complexity)).toBe("deepseek-reasoner");
@@ -146,7 +146,7 @@ describe("Phase 1: Multi-LLM Router, 6 Optimization Mechanisms & Telemetry", () 
     // Below minimum token floor -> uses implicit static-prefix only
     const shortRes = await registry.prepareContextCache({
       aiClient: fakeClient,
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       staticPrefix: "Short prompt",
       minTokens: 1024,
     });
@@ -157,7 +157,7 @@ describe("Phase 1: Multi-LLM Router, 6 Optimization Mechanisms & Telemetry", () 
     const longPrefix = "QbitX PostgreSQL B-Tree indexing curriculum reference. ".repeat(140);
     const firstExplicit = await registry.prepareContextCache({
       aiClient: fakeClient,
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       staticPrefix: longPrefix,
       minTokens: 200,
     });
@@ -168,7 +168,7 @@ describe("Phase 1: Multi-LLM Router, 6 Optimization Mechanisms & Telemetry", () 
 
     const secondExplicit = await registry.prepareContextCache({
       aiClient: fakeClient,
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       staticPrefix: longPrefix,
       minTokens: 200,
     });
@@ -251,7 +251,7 @@ describe("Phase 1: Multi-LLM Router, 6 Optimization Mechanisms & Telemetry", () 
     const ollamaRunner = vi.fn().mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:11434"));
     const geminiRunner = vi.fn().mockResolvedValue({
       text: '{"concept":"Indexes","explanation":"B-Tree reduces lookup from O(n) to O(log n)."}',
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       inputTokens: 420,
       outputTokens: 64,
       cachedTokens: 300,

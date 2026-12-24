@@ -15,15 +15,14 @@ export function isAIConfigured(): boolean {
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
 const DEFAULT_GEMINI_MODELS = [
-  "gemini-2.5-flash-lite",
-  "gemini-2.5-flash",
-  "gemini-2.5-pro",
-  "gemini-flash-latest",
+  "gemini-3.5-flash-lite",
   "gemini-flash-lite-latest",
+  "gemini-flash-latest",
 ];
 
 function rankModel(name: string): number {
-  if (name === "gemini-2.5-flash") return 1100;
+  if (name === "gemini-3.5-flash-lite") return 1200;
+  if (name === "gemini-flash-lite-latest") return 1100;
   if (name === "gemini-flash-latest") return 1000;
   const match = name.match(/^gemini-(\d+)(?:\.(\d+))?-(flash|flash-lite|pro)/);
   if (!match) return 0;
@@ -82,8 +81,8 @@ export async function getGeminiModelCandidates(): Promise<string[]> {
     new Set(
       [
         process.env.GEMINI_MODEL,
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-flash-lite-latest",
         ...discovered,
         ...DEFAULT_GEMINI_MODELS,
       ].filter((model): model is string => Boolean(model))

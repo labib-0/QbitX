@@ -134,7 +134,7 @@ export class FutureGeminiProvider extends RouterBackedProvider {
   }
 
   constructor() {
-    super("gemini", `Google Gemini (${process.env.GEMINI_MODEL || "gemini-2.5-flash"})`, [
+    super("gemini", `Google Gemini (${process.env.GEMINI_MODEL || "gemini-3.5-flash-lite"})`, [
       "Explain SQL Normalization & composite indexes",
       "System design walkthrough for a RAG citation pipeline",
       "Review my Next.js Route Handler for Zod + RBAC correctness",

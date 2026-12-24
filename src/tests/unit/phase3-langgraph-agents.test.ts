@@ -51,7 +51,7 @@ describe("Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration", () => {
               nextAgent: "tutor",
               reasoning: "Conceptual Binary Search explanation best handled by Tutor + RAG.",
             }),
-            model: "gemini-2.5-flash-lite",
+            model: "gemini-3.5-flash-lite",
             inputTokens: 120,
             outputTokens: 32,
             cachedTokens: 0,
@@ -62,7 +62,7 @@ describe("Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration", () => {
         receivedSystemAndContext.push(`${payload.staticPrefix}\n${payload.dynamicTail}`);
         return {
           text: "Binary Search halves the search interval in O(log n) [1].",
-          model: "gemini-2.5-flash",
+          model: "gemini-3.5-flash-lite",
           inputTokens: 280,
           outputTokens: 64,
           cachedTokens: 0,
@@ -122,7 +122,7 @@ describe("Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration", () => {
               nextAgent: "debugger",
               reasoning: "Code snippet and midpoint overflow issue detected.",
             }),
-            model: "gemini-2.5-flash-lite",
+            model: "gemini-3.5-flash-lite",
             inputTokens: 130,
             outputTokens: 30,
             cachedTokens: 0,
@@ -142,7 +142,7 @@ describe("Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration", () => {
               fixSuggestion: "Replace `(low + high) / 2` with `low + Math.floor((high - low) / 2)`.",
               correctedSnippet: "const mid = low + Math.floor((high - low) / 2);",
             }),
-            model: "gemini-2.5-flash",
+            model: "gemini-3.5-flash-lite",
             inputTokens: 340,
             outputTokens: 110,
             cachedTokens: 0,
@@ -185,7 +185,7 @@ describe("Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration", () => {
               nextAgent: "career_coach",
               reasoning: "Interview & capstone readiness inquiry.",
             }),
-            model: "gemini-2.5-flash-lite",
+            model: "gemini-3.5-flash-lite",
             inputTokens: 90,
             outputTokens: 25,
             cachedTokens: 0,
@@ -195,7 +195,7 @@ describe("Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration", () => {
 
         return {
           text: "Focus on finishing milestone PR tests and deploying PostgreSQL hybrid RAG for your Backend Engineer portfolio.",
-          model: "gemini-2.5-flash",
+          model: "gemini-3.5-flash-lite",
           inputTokens: 200,
           outputTokens: 40,
           cachedTokens: 0,
@@ -229,7 +229,7 @@ describe("Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration", () => {
               nextAgent: "tutor",
               reasoning: "Testing bounded loop termination.",
             }),
-            model: "gemini-2.5-flash-lite",
+            model: "gemini-3.5-flash-lite",
             inputTokens: 50,
             outputTokens: 20,
             cachedTokens: 0,
@@ -239,7 +239,7 @@ describe("Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration", () => {
 
         return {
           text: "Iterative tutor step.",
-          model: "gemini-2.5-flash",
+          model: "gemini-3.5-flash-lite",
           inputTokens: 60,
           outputTokens: 15,
           cachedTokens: 0,

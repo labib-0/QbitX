@@ -7,12 +7,12 @@ interface ModelPricingPerMillion {
 }
 
 const PRICING_TABLE: Record<string, ModelPricingPerMillion> = {
-  // Gemini
-  "gemini-2.5-flash-lite": { inputUsd: 0.1, outputUsd: 0.4, cachedInputUsd: 0.025 },
-  "gemini-2.5-flash": { inputUsd: 0.3, outputUsd: 2.5, cachedInputUsd: 0.075 },
-  "gemini-2.5-pro": { inputUsd: 1.25, outputUsd: 10.0, cachedInputUsd: 0.3125 },
-  "gemini-flash-latest": { inputUsd: 0.3, outputUsd: 2.5, cachedInputUsd: 0.075 },
+  // Gemini (3.5/3.8/4.x defaults — retired 2.5 defaults removed)
+  "gemini-3.5-flash-lite": { inputUsd: 0.1, outputUsd: 0.4, cachedInputUsd: 0.025 },
+  "gemini-3.8-flash": { inputUsd: 0.3, outputUsd: 2.5, cachedInputUsd: 0.075 },
+  "gemini-4-hydrogen": { inputUsd: 1.25, outputUsd: 10.0, cachedInputUsd: 0.3125 },
   "gemini-flash-lite-latest": { inputUsd: 0.1, outputUsd: 0.4, cachedInputUsd: 0.025 },
+  "gemini-flash-latest": { inputUsd: 0.3, outputUsd: 2.5, cachedInputUsd: 0.075 },
   // Claude
   "claude-3-5-haiku-latest": { inputUsd: 0.8, outputUsd: 4.0, cachedInputUsd: 0.08 },
   "claude-3-5-sonnet-latest": { inputUsd: 3.0, outputUsd: 15.0, cachedInputUsd: 0.3 },

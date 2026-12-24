@@ -90,7 +90,7 @@ describe("Phase 6: AI Evaluation & Quality Measurement Framework", () => {
           pedagogicalClarity: 5,
           rationale: "Grounded cleanly in 3NF definition with clear step-by-step reasoning.",
         }),
-        model: "gemini-2.5-flash",
+        model: "gemini-3.5-flash-lite",
         inputTokens: 180,
         outputTokens: 45,
         cachedTokens: 0,

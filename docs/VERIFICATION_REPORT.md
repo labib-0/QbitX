@@ -41,17 +41,19 @@ This report documents the end-to-end implementation and verification across **Ph
 ## 3. Live CLI & HTTP Verification Commands
 
 ```bash
-# 1. Static Typecheck, ESLint & Full Vitest Suite (29 files, 198 tests)
+# 1. Static Typecheck, ESLint & Full Vitest Suite (30 files, 202 tests)
 npm run typecheck
 npm run lint
 npm test
 
-# 2. Hybrid RAG Index & Retrieval Evaluation
+# 2. Hybrid RAG Index & Live Evaluation (Production Neon pgvector v0.8.7: 25 docs, 48 chunks, Gemini vector(768))
 npm run rag:seed
-npm run eval:retrieval
-# Measured offline PGlite benchmark across 15 golden cases:
-# Naive:  Recall@3 = 0.8333 | Recall@5 = 0.9000 | MRR = 0.8389 | 14/15 passed | ~10ms avg
-# Hybrid: Recall@3 = 0.9000 | Recall@5 = 0.9000 | MRR = 0.8667 | 14/15 passed | ~12ms avg
+npm run eval
+# Measured live Neon + Gemini (gemini-3.5-flash-lite Judge) benchmark across 15 golden cases:
+# Naive:  Recall@3 = 0.9667 | Recall@5 = 0.9667 | MRR = 0.9556 | 15/15 passed | 878ms avg  | Faithfulness 4.97 | Tech 5.00 | Clarity 5.00
+# Hybrid: Recall@3 = 0.9333 | Recall@5 = 0.9667 | MRR = 0.9500 | 15/15 passed | 1182ms avg | Faithfulness 4.94 | Tech 5.00 | Clarity 5.00
+# Live non-demo ai_usage_logs stats (n=3): mean=913.33ms | p50=968ms | p95=994ms | sampleStdDev=117.92ms | cheap=1, flagship=2, local=0
+# Offline PGlite (--retrieval-only) baseline: Naive R@3=0.8333 MRR=0.8389 vs Hybrid R@3=0.9000 MRR=0.8667 (14/15 passed)
 
 # 3. Vercel Production Compatibility Build & Flat Docs Gate
 node scripts/vercel-build.js

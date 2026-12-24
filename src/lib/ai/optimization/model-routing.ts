@@ -71,8 +71,8 @@ export function selectModelForProvider(
         return process.env.GEMINI_MODEL;
       }
       return complexity === "simple"
-        ? process.env.GEMINI_SIMPLE_MODEL || "gemini-2.5-flash-lite"
-        : process.env.GEMINI_COMPLEX_MODEL || "gemini-2.5-flash";
+        ? process.env.GEMINI_SIMPLE_MODEL || "gemini-3.5-flash-lite"
+        : process.env.GEMINI_COMPLEX_MODEL || "gemini-3.5-flash-lite";
 
     case "claude":
       return complexity === "simple"

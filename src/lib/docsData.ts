@@ -384,9 +384,10 @@ export const dataPrivacyPillars = [
 ];
 
 export const aiLayerSpecifications = [
-  { module: "Multi-Provider AI Factory", latency: "< 1.5s avg", description: "Supports Google Gemini, OpenAI, and Anthropic via environment keys with zero-config DemoAI pedagogical fallback." },
-  { module: "AI Code Review & Authoring Co-pilot", latency: "< 1.2s avg", description: "Evaluates workspace lab code submissions (/api/ai/code-review) and generates Bloom-aligned curriculum outlines in Course Studio." },
-  { module: "Mock Interview Rubric Evaluator", latency: "< 1.0s avg", description: "Scores student track answers across structured technical & behavioral criteria and persists attempt history in mockInterviews." },
+  { module: "Multi-LLM Router & Token Pipeline", latency: "Live measured", description: "Routes across Google Gemini, Anthropic Claude, OpenAI GPT, DeepSeek, Kimi, and local Ollama with 6-stage token optimization and PostgreSQL usage telemetry." },
+  { module: "Pretrained Inference Policy (No Fine-Tuning)", latency: "N/A (Policy)", description: "QbitX does NOT perform LoRA, QLoRA, full fine-tuning, or model distillation in this release; inference uses pretrained frontier cloud APIs + local Ollama weights paired with Hybrid RAG." },
+  { module: "LangGraph.js Supervisor & Hybrid RAG", latency: "Live measured", description: "Bounded StateGraph supervisor orchestrating Tutor, Code Debugger, and Career Coach over pgvector cosine + PostgreSQL tsvector GIN + RRF." },
+  { module: "AI Evaluation & LLM-as-a-Judge", latency: "CLI / On-demand", description: "Measures Naive vs. Hybrid Recall@3, Recall@5, MRR, faithfulness, technical correctness, and pedagogical clarity in ai_eval_runs." },
 ];
 
 export const performanceScalabilitySpecs = [

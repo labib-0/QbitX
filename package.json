@@ -22,6 +22,8 @@
     "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
     "rag:seed": "tsx scripts/seed-rag.ts",
     "mcp:stdio": "tsx scripts/mcp-stdio-server.ts",
+    "eval": "tsx scripts/run-evals.ts",
+    "eval:retrieval": "tsx scripts/run-evals.ts --retrieval-only",
     "vercel-build": "node scripts/vercel-build.js",
     "smoke-test": "tsx scripts/smoke-test.ts"
   },

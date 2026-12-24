@@ -434,6 +434,26 @@ export const ragChunks = pgTable("rag_chunks", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const aiEvalRuns = pgTable("ai_eval_runs", {
+  id: text("id").primaryKey(),
+  runLabel: text("run_label").notNull(),
+  datasetVersion: text("dataset_version").notNull().default("1.0.0"),
+  retrievalMode: text("retrieval_mode").notNull(), // 'naive' | 'hybrid'
+  judgeProvider: text("judge_provider").notNull(),
+  judgeModel: text("judge_model").notNull(),
+  recallAt3: real("recall_at_3").notNull().default(0),
+  recallAt5: real("recall_at_5").notNull().default(0),
+  mrr: real("mrr").notNull().default(0),
+  avgFaithfulness: real("avg_faithfulness"),
+  avgTechnicalCorrectness: real("avg_technical_correctness"),
+  avgPedagogicalClarity: real("avg_pedagogical_clarity"),
+  avgLatencyMs: integer("avg_latency_ms").notNull().default(0),
+  casesTotal: integer("cases_total").notNull().default(0),
+  casesPassed: integer("cases_passed").notNull().default(0),
+  detailsJson: jsonb("details_json").$type<Record<string, unknown>>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // ==========================================
 // 7. MENTORSHIP WORKFLOW
 // ==========================================

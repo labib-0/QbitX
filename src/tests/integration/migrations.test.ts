@@ -16,12 +16,12 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
   });
 
   describe("Drizzle Journal & Migration Metadata Verification", () => {
-    it("ensures _journal.json registers all migration files up to 0010", () => {
+    it("ensures _journal.json registers all migration files up to 0011", () => {
       const journalPath = path.join(process.cwd(), "src/server/db/migrations/meta/_journal.json");
       expect(fs.existsSync(journalPath)).toBe(true);
 
       const journal = JSON.parse(fs.readFileSync(journalPath, "utf-8"));
-      expect(journal.entries.length).toBeGreaterThanOrEqual(11);
+      expect(journal.entries.length).toBeGreaterThanOrEqual(12);
 
       const tags = journal.entries.map((e: { tag: string }) => e.tag);
       expect(tags).toContain("0000_unique_solo");
@@ -35,6 +35,7 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
       expect(tags).toContain("0008_connected_career_journey");
       expect(tags).toContain("0009_ai_router_memory_telemetry");
       expect(tags).toContain("0010_rag_hybrid_pgvector");
+      expect(tags).toContain("0011_ai_eval_runs");
 
       // Verify corresponding SQL and snapshot files exist on disk
       for (const entry of journal.entries) {
@@ -53,11 +54,11 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
       const migrationsFolder = path.join(process.cwd(), "src/server/db/migrations");
       await migrate(db, { migrationsFolder });
 
-      // Verify __drizzle_migrations table has all 11 migrations recorded
+      // Verify __drizzle_migrations table has all 12 migrations recorded
       const migHistory = await client.query<{ id: number; hash: string; created_at: string }>(
         "SELECT * FROM drizzle.__drizzle_migrations ORDER BY id ASC;"
       );
-      expect(migHistory.rows.length).toBe(11);
+      expect(migHistory.rows.length).toBe(12);
 
       // Verify all tables exist
       const tableCheck = await client.query<{ table_name: string }>(
@@ -114,6 +115,7 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
       expect(tables).toContain("ai_usage_logs");
       expect(tables).toContain("rag_documents");
       expect(tables).toContain("rag_chunks");
+      expect(tables).toContain("ai_eval_runs");
     }, 15000);
   });
 

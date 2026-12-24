@@ -1,0 +1,171 @@
+{
+  "datasetVersion": "1.0.0",
+  "description": "QbitX 15-case golden evaluation dataset spanning concept tutoring, debugging scenarios, and project/career guidance. Inference uses pretrained cloud LLMs and local Ollama weights only (zero LoRA/QLoRA fine-tuning).",
+  "cases": [
+    {
+      "id": "eval-01",
+      "category": "programming_concept",
+      "difficulty": "beginner",
+      "query": "Explain why Binary Search achieves O(log n) time complexity and inclusive boundary updates.",
+      "expectedDocSlugs": ["core-binary-search-bigo"],
+      "referenceKeyPoints": [
+        "Binary search halves the sorted interval on each comparison giving O(log n) worst-case time",
+        "Requires sorted array and updates low = mid + 1 or high = mid - 1 while low <= high"
+      ]
+    },
+    {
+      "id": "eval-02",
+      "category": "programming_concept",
+      "difficulty": "beginner",
+      "query": "How do encapsulation and interface polymorphism work together in software engineering?",
+      "expectedDocSlugs": ["core-oop-encapsulation-polymorphism"],
+      "referenceKeyPoints": [
+        "Encapsulation hides internal state behind invariant-preserving methods",
+        "Interfaces allow swappable implementations like StorageProvider or IAIProvider via polymorphism"
+      ]
+    },
+    {
+      "id": "eval-03",
+      "category": "programming_concept",
+      "difficulty": "intermediate",
+      "query": "What is Third Normal Form (3NF) and how does it prevent update anomalies in SQL schemas?",
+      "expectedDocSlugs": ["core-sql-normalization-3nf"],
+      "referenceKeyPoints": [
+        "1NF enforces atomic values, 2NF removes partial key dependencies, and 3NF removes transitive dependencies",
+        "Non-key columns must depend strictly on the primary key"
+      ]
+    },
+    {
+      "id": "eval-04",
+      "category": "programming_concept",
+      "difficulty": "intermediate",
+      "query": "How does Hybrid RAG combine pgvector cosine distance with PostgreSQL ts_rank_cd via Reciprocal Rank Fusion?",
+      "expectedDocSlugs": ["core-postgresql-hybrid-rag-rrf"],
+      "referenceKeyPoints": [
+        "pgvector HNSW handles semantic paraphrases while tsvector GIN matches exact identifiers via ts_rank_cd",
+        "RRF combines ranks without score calibration using w / (k + rank) with k = 60"
+      ]
+    },
+    {
+      "id": "eval-05",
+      "category": "programming_concept",
+      "difficulty": "intermediate",
+      "query": "When should I create a PostgreSQL B-Tree index vs a GIN index and wrap mutations in ACID transactions?",
+      "expectedDocSlugs": ["core-postgresql-transactions-indexing"],
+      "referenceKeyPoints": [
+        "B-Tree optimizes scalar equality, ranges, and sorting while GIN optimizes JSONB/arrays/tsvector",
+        "db.transaction enforces atomic ACID updates across related tables"
+      ]
+    },
+    {
+      "id": "eval-06",
+      "category": "programming_concept",
+      "difficulty": "intermediate",
+      "query": "How does TypeScript strict mode narrow unknown values using discriminated unions and Zod instead of any?",
+      "expectedDocSlugs": ["core-typescript-strict-narrowing"],
+      "referenceKeyPoints": [
+        "Use instanceof, property-in checks, and discriminated union tags instead of unsafe as casts",
+        "Validate untrusted JSON payloads at runtime using Zod schemas"
+      ]
+    },
+    {
+      "id": "eval-07",
+      "category": "programming_concept",
+      "difficulty": "advanced",
+      "query": "Compare BFS and Dijkstra shortest-path graph algorithms with Dynamic Programming optimal substructure.",
+      "expectedDocSlugs": ["core-dynamic-programming-graphs"],
+      "referenceKeyPoints": [
+        "BFS finds shortest paths in unweighted graphs in O(V + E); Dijkstra uses priority queues for non-negative weights",
+        "Dynamic Programming reuses overlapping subproblems via memoization or tabulation"
+      ]
+    },
+    {
+      "id": "eval-08",
+      "category": "code_debugging",
+      "difficulty": "beginner",
+      "query": "Debug integer overflow when computing mid = (low + high) / 2 in binary search on large arrays.",
+      "expectedDocSlugs": ["core-binary-search-bigo"],
+      "referenceKeyPoints": [
+        "Adding low + high can overflow fixed-width signed integers near INT_MAX",
+        "Compute low + Math.floor((high - low) / 2) to bound intermediate sums safely"
+      ]
+    },
+    {
+      "id": "eval-09",
+      "category": "code_debugging",
+      "difficulty": "intermediate",
+      "query": "Why does my React useEffect timer read stale state and leak EventSource connections after unmount?",
+      "expectedDocSlugs": ["core-react-hooks-stale-closures"],
+      "referenceKeyPoints": [
+        "Return a cleanup function in useEffect that closes EventSource or aborts fetches on unmount",
+        "Fix stale closures with functional state updates setCount(prev => prev + 1) or proper dependencies"
+      ]
+    },
+    {
+      "id": "eval-10",
+      "category": "code_debugging",
+      "difficulty": "advanced",
+      "query": "Debug duplicate webhook charges caused by retried Stripe or payment events hitting our ledger endpoint.",
+      "expectedDocSlugs": ["core-distributed-systems-idempotency"],
+      "referenceKeyPoints": [
+        "Webhooks can be delivered multiple times on retries or partitions",
+        "Record unique eventId with a UNIQUE constraint inside the same ACID transaction updating state"
+      ]
+    },
+    {
+      "id": "eval-11",
+      "category": "code_debugging",
+      "difficulty": "intermediate",
+      "query": "How do I fix async race conditions and ensure database clients always close when exceptions throw?",
+      "expectedDocSlugs": ["core-debugging-async-closures-race-conditions"],
+      "referenceKeyPoints": [
+        "Cancel superseded async work with AbortController or sequence checks",
+        "Always release connections and close resources inside try/finally blocks"
+      ]
+    },
+    {
+      "id": "eval-12",
+      "category": "code_debugging",
+      "difficulty": "intermediate",
+      "query": "How do we prevent IDOR security vulnerabilities and enforce 4.5 MB upload limits in Next.js App Router APIs?",
+      "expectedDocSlugs": ["core-nextjs-app-router-security"],
+      "referenceKeyPoints": [
+        "Call requireUser()/requireRole() and verify ownership on target resources to block IDOR",
+        "Apply sliding-window rate limits and enforce the 4.5 MB payload cap on serverless endpoints"
+      ]
+    },
+    {
+      "id": "eval-13",
+      "category": "career_guidance",
+      "difficulty": "intermediate",
+      "query": "What makes a full-stack capstone portfolio impressive to senior engineering interviewers and mentors?",
+      "expectedDocSlugs": ["core-capstone-architecture-system-design"],
+      "referenceKeyPoints": [
+        "Show real database migrations, automated integration tests, and observable latency/error tracking",
+        "Highlight mentor-endorsed pull requests and clear architectural trade-offs"
+      ]
+    },
+    {
+      "id": "eval-14",
+      "category": "career_guidance",
+      "difficulty": "advanced",
+      "query": "How should I explain choosing Hybrid RAG and pretrained API inference without LoRA fine-tuning in system design interviews?",
+      "expectedDocSlugs": ["core-capstone-architecture-system-design", "core-postgresql-hybrid-rag-rrf"],
+      "referenceKeyPoints": [
+        "Combine pgvector HNSW cosine and tsvector GIN via RRF for immediate dynamic knowledge updates",
+        "Pretrained frontier APIs and local Ollama avoid fine-tuning maintenance overhead while keeping costs bounded"
+      ]
+    },
+    {
+      "id": "eval-15",
+      "category": "career_guidance",
+      "difficulty": "intermediate",
+      "query": "How do QbitX backend idempotent ledger patterns prepare students for high-concurrency fintech interviews?",
+      "expectedDocSlugs": ["core-distributed-systems-idempotency", "core-capstone-architecture-system-design"],
+      "referenceKeyPoints": [
+        "Practice idempotency keys, atomic transactions, and rate limiting under retries",
+        "Pair milestone pull requests with observable system telemetry and mentor verification"
+      ]
+    }
+  ]
+}

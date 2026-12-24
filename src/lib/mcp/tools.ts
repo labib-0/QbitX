@@ -273,35 +273,35 @@ export function registerQbitXMcpTools(server: McpServer): void {
     {
       title: "Get QbitX AI Evaluation Summary",
       description:
-        "Queries latest RAG & generation evaluation metrics from ai_eval_runs in PostgreSQL (returns an honest not_yet_run status before Phase 6 evals run).",
+        "Queries latest RAG & generation evaluation metrics from ai_eval_runs in PostgreSQL via Drizzle ORM.",
       inputSchema: {
         limit: z.number().int().min(1).max(20).optional().default(5),
       },
     },
     async ({ limit }) => {
       try {
-        const reg = (await db.execute(
-          sql`SELECT to_regclass('public.ai_eval_runs') AS tbl`
-        )) as { rows?: Array<{ tbl?: string | null }> } | Array<{ tbl?: string | null }>;
-        const regRows = Array.isArray(reg) ? reg : reg.rows || [];
-        if (!regRows[0]?.tbl) {
-          return toJsonToolResult({
-            status: "not_yet_run",
-            tableInitialized: false,
-            totalRuns: 0,
-            latest: null,
-            runs: [],
-            note: "ai_eval_runs table has not been migrated yet; run Phase 6 evaluation suite once initialized.",
-          });
-        }
-
-        const evalRes = (await db.execute(sql`
-          SELECT *
-          FROM "ai_eval_runs"
-          ORDER BY "created_at" DESC
-          LIMIT ${limit ?? 5}
-        `)) as { rows?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
-        const runs = Array.isArray(evalRes) ? evalRes : evalRes.rows || [];
+        const runs = await db
+          .select({
+            id: schema.aiEvalRuns.id,
+            runLabel: schema.aiEvalRuns.runLabel,
+            datasetVersion: schema.aiEvalRuns.datasetVersion,
+            retrievalMode: schema.aiEvalRuns.retrievalMode,
+            judgeProvider: schema.aiEvalRuns.judgeProvider,
+            judgeModel: schema.aiEvalRuns.judgeModel,
+            recallAt3: schema.aiEvalRuns.recallAt3,
+            recallAt5: schema.aiEvalRuns.recallAt5,
+            mrr: schema.aiEvalRuns.mrr,
+            avgFaithfulness: schema.aiEvalRuns.avgFaithfulness,
+            avgTechnicalCorrectness: schema.aiEvalRuns.avgTechnicalCorrectness,
+            avgPedagogicalClarity: schema.aiEvalRuns.avgPedagogicalClarity,
+            avgLatencyMs: schema.aiEvalRuns.avgLatencyMs,
+            casesTotal: schema.aiEvalRuns.casesTotal,
+            casesPassed: schema.aiEvalRuns.casesPassed,
+            createdAt: schema.aiEvalRuns.createdAt,
+          })
+          .from(schema.aiEvalRuns)
+          .orderBy(desc(schema.aiEvalRuns.createdAt))
+          .limit(limit ?? 5);
 
         if (runs.length === 0) {
           return toJsonToolResult({
@@ -310,7 +310,7 @@ export function registerQbitXMcpTools(server: McpServer): void {
             totalRuns: 0,
             latest: null,
             runs: [],
-            note: "ai_eval_runs is initialized but no evaluation runs have been recorded yet.",
+            note: "ai_eval_runs is initialized cleanly; execute `npm run eval` or `npm run eval:retrieval` to record benchmark metrics.",
           });
         }
 

@@ -36,8 +36,8 @@
 - [x] Update `docker-compose.yml` (`pgvector/pgvector:pg16`, Ollama, n8n, Temporal, Dagster) + CI `pgvector` parity + tests
 
 ## Phase 6: AI Evaluation & Quality Measurement Framework
-- [ ] Create `evals/datasets/qbitx-golden.json` & `src/lib/evals/` (`Recall@K`, `MRR`, Zod LLM-as-a-Judge)
-- [ ] Persist results to `ai_eval_runs` via `npm run eval` (`scripts/run-evals.ts`) + explicitly document no LoRA/QLoRA fine-tuning
+- [x] Create `evals/datasets/qbitx-golden.json` & `src/lib/evals/` (`Recall@K`, `MRR`, Zod LLM-as-a-Judge)
+- [x] Persist results to `ai_eval_runs` via `npm run eval` (`scripts/run-evals.ts`) + explicitly document no LoRA/QLoRA fine-tuning
 
 ## Phase 7: Live `/docs` Technical Whitepaper & System Dashboard
 - [ ] Create `GET /api/system/status` returning live real DB/provider/orchestrator/usage/eval telemetry

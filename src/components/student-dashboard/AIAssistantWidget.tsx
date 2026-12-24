@@ -22,7 +22,9 @@ import {
   CheckCircle2,
   Loader2,
   Search,
+  GitBranch,
 } from "lucide-react";
+import { invokeMultiAgentEndpoint } from "@/lib/agents/client";
 
 interface AIAssistantWidgetProps {
   isFloating?: boolean;
@@ -42,6 +44,7 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
   const [inputPrompt, setInputPrompt] = useState("");
   const [thinkingStage, setThinkingStage] = useState<string | null>(null);
   const [streamingText, setStreamingText] = useState<string | null>(null);
+  const [multiAgentMode, setMultiAgentMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
 
@@ -184,13 +187,39 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
     setStreamingText(null);
 
     try {
-      const aiReply = await AIService.sendMessage(
-        query,
-        { userName, courseTitle },
-        (stage) => setThinkingStage(stage),
-        (chunk) => setStreamingText(chunk),
-        conversationIdToSend
-      );
+      let aiReply: AIMessage;
+      if (multiAgentMode) {
+        setThinkingStage("Supervisor classifying intent...");
+        const traceLog: string[] = [];
+        const result = await invokeMultiAgentEndpoint(
+          {
+            prompt: query,
+            conversationId: conversationIdToSend,
+            courseTitle,
+            stream: true,
+          },
+          (nodeName) => {
+            traceLog.push(nodeName);
+            setThinkingStage(`LangGraph pipeline: ${traceLog.join(" -> ")}`);
+          }
+        );
+
+        aiReply = {
+          id: `ai-${Date.now()}`,
+          conversationId: result.conversationId || conversationIdToSend,
+          sender: "ai",
+          text: result.content,
+          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        };
+      } else {
+        aiReply = await AIService.sendMessage(
+          query,
+          { userName, courseTitle },
+          (stage) => setThinkingStage(stage),
+          (chunk) => setStreamingText(chunk),
+          conversationIdToSend
+        );
+      }
 
       const resultingConvId = aiReply.conversationId || activeThread.id;
 
@@ -225,7 +254,7 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
       setThinkingStage(null);
       setStreamingText(null);
     }
-  }, [inputPrompt, loading, activeThread.id, userName, courseTitle]);
+  }, [inputPrompt, loading, activeThread.id, userName, courseTitle, multiAgentMode]);
 
   // Conversation thread operations
   const handleNewChat = () => {
@@ -341,6 +370,21 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={multiAgentMode}
+            onClick={() => setMultiAgentMode((v) => !v)}
+            title="Toggle LangGraph Multi-Agent Supervisor Mode"
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
+              multiAgentMode
+                ? "bg-indigo-600 text-white border-indigo-500 shadow-sm"
+                : "bg-card text-muted-foreground border-border hover:text-foreground"
+            }`}
+          >
+            <GitBranch className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{multiAgentMode ? "Multi-Agent" : "Standard"}</span>
+          </button>
+
           <button
             onClick={handleNewChat}
             className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-bold shadow-md shadow-sky-500/20 hover:bg-sky-600 transition-colors"

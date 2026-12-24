@@ -19,9 +19,9 @@
 - [x] Implement `POST /api/rag/ingest` & `scripts/seed-rag.ts` + tests + `npm run typecheck`
 
 ## Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration
-- [ ] Install `@langchain/langgraph` & `@langchain/core`
-- [ ] Build typed `StateGraph` supervisor in `src/lib/agents/supervisor.ts` (Supervisor -> Tutor, Code Debugger, Project & Career Coach)
-- [ ] Wire Phase 1 router, rolling memory, and telemetry; expose `POST /api/ai/agent` and connect to AI Tutor / Workspace UI + tests
+- [x] Install `@langchain/langgraph` & `@langchain/core`
+- [x] Build typed `StateGraph` supervisor in `src/lib/agents/supervisor.ts` (Supervisor -> Tutor, Code Debugger, Project & Career Coach)
+- [x] Wire Phase 1 router, rolling memory, and telemetry; expose `POST /api/ai/agent` and connect to AI Tutor / Workspace UI + tests
 
 ## Phase 4: Model Context Protocol (MCP) Server & Client
 - [ ] Install `@modelcontextprotocol/sdk`

@@ -1,8 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Send, Sparkles, X, RefreshCw, Bug, Code2, Briefcase, BookOpen } from "lucide-react";
+import {
+  Bot,
+  Send,
+  Sparkles,
+  X,
+  RefreshCw,
+  Bug,
+  Code2,
+  Briefcase,
+  BookOpen,
+  GitBranch,
+  ExternalLink,
+} from "lucide-react";
 import type { AITutorMode } from "@/services/ai/IAIProvider";
+import { invokeMultiAgentEndpoint } from "@/lib/agents/client";
+import type { AgentCitation, AgentRoleId } from "@/lib/agents/state";
 
 interface AIWorkspaceAssistantProps {
   lessonTitle: string;
@@ -11,6 +25,14 @@ interface AIWorkspaceAssistantProps {
   testError?: string;
   initialMode?: AITutorMode;
   onClose: () => void;
+}
+
+interface WorkspaceChatBubble {
+  sender: "ai" | "user";
+  text: string;
+  mode?: string;
+  agentUsed?: AgentRoleId;
+  citations?: AgentCitation[];
 }
 
 const TUTOR_MODES: Array<{ id: AITutorMode; label: string; icon: React.ElementType }> = [
@@ -29,11 +51,13 @@ export function AIWorkspaceAssistant({
   onClose,
 }: AIWorkspaceAssistantProps) {
   const [mode, setMode] = useState<AITutorMode>(initialMode);
+  const [multiAgentMode, setMultiAgentMode] = useState(false);
+  const [traceSteps, setTraceSteps] = useState<string[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
-  const [messages, setMessages] = useState<Array<{ sender: "ai" | "user"; text: string; mode?: string }>>([
+  const [messages, setMessages] = useState<WorkspaceChatBubble[]>([
     {
       sender: "ai",
-      text: `Hi! I'm your context-aware QbitX AI Tutor for "${lessonTitle}". Choose a tutoring mode above (Explain, Socratic Debug, Code Review, or Career Coach) and ask anything.`,
+      text: `Hi! I'm your context-aware QbitX AI Tutor for "${lessonTitle}". Choose a tutoring mode above (or toggle Multi-Agent Graph routing) and ask anything.`,
     },
   ]);
   const [input, setInput] = useState("");
@@ -50,41 +74,75 @@ export function AIWorkspaceAssistant({
 
     setMessages((prev) => [...prev, { sender: "user", text: cleanPrompt, mode: activeMode }]);
     setInput("");
+    setTraceSteps([]);
     setLoading(true);
 
     try {
-      const res = await fetch("/api/ai/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: cleanPrompt,
-          conversationId,
-          mode: activeMode,
-          context: {
-            lessonTitle,
+      if (multiAgentMode) {
+        const result = await invokeMultiAgentEndpoint(
+          {
+            prompt: cleanPrompt,
+            conversationId,
+            mode: activeMode,
             courseTitle,
-            codeContext: codeSnippet ? codeSnippet.slice(0, 2500) : undefined,
+            lessonTitle,
+            codeSnippet: codeSnippet ? codeSnippet.slice(0, 2500) : undefined,
             testError: testError ? testError.slice(0, 1000) : undefined,
+            stream: true,
           },
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to reach AI service.");
-      }
+          (nodeName) => {
+            setTraceSteps((prev) => (prev[prev.length - 1] === nodeName ? prev : [...prev, nodeName]));
+          }
+        );
 
-      if (json.conversationId) {
-        setConversationId(json.conversationId);
-      }
+        if (result.conversationId) {
+          setConversationId(result.conversationId);
+        }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: "ai",
-          text: json.data?.content || "No response received.",
-          mode: activeMode,
-        },
-      ]);
+        setMessages((prev) => [
+          ...prev,
+          {
+            sender: "ai",
+            text: result.content || "No response received.",
+            mode: activeMode,
+            agentUsed: result.selectedAgent,
+            citations: result.citations,
+          },
+        ]);
+      } else {
+        const res = await fetch("/api/ai/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: cleanPrompt,
+            conversationId,
+            mode: activeMode,
+            context: {
+              lessonTitle,
+              courseTitle,
+              codeContext: codeSnippet ? codeSnippet.slice(0, 2500) : undefined,
+              testError: testError ? testError.slice(0, 1000) : undefined,
+            },
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "Failed to reach AI service.");
+        }
+
+        if (json.conversationId) {
+          setConversationId(json.conversationId);
+        }
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            sender: "ai",
+            text: json.data?.content || "No response received.",
+            mode: activeMode,
+          },
+        ]);
+      }
     } catch (err: unknown) {
       setMessages((prev) => [
         ...prev,
@@ -133,6 +191,26 @@ export function AIWorkspaceAssistant({
           </button>
         </div>
 
+        {/* Multi-Agent Graph Toggle */}
+        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-2.5 py-1.5">
+          <span className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
+            <GitBranch className="h-3.5 w-3.5 text-indigo-500" />
+            <span>Multi-Agent Mode</span>
+          </span>
+          <button
+            type="button"
+            aria-pressed={multiAgentMode}
+            onClick={() => setMultiAgentMode((v) => !v)}
+            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold transition-colors ${
+              multiAgentMode
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "bg-card border border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {multiAgentMode ? "LangGraph ON" : "Standard"}
+          </button>
+        </div>
+
         {/* Pedagogical Mode Selector */}
         <div className="grid grid-cols-2 gap-1.5" role="tablist" aria-label="AI Tutor Modes">
           {TUTOR_MODES.map((m) => {
@@ -172,20 +250,53 @@ export function AIWorkspaceAssistant({
         {messages.map((m, idx) => (
           <div
             key={idx}
-            className={`p-3 rounded-2xl text-xs leading-relaxed space-y-1 ${
+            className={`p-3 rounded-2xl text-xs leading-relaxed space-y-2 ${
               m.sender === "ai"
                 ? "bg-muted/60 text-foreground border border-border"
                 : "bg-sky-500 text-white ml-auto max-w-[85%]"
             }`}
           >
+            {m.agentUsed && (
+              <div className="flex items-center gap-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                <GitBranch className="h-3 w-3" />
+                <span>Routed to: {m.agentUsed.replace("_", " ")}</span>
+              </div>
+            )}
             <p className="whitespace-pre-wrap">{m.text}</p>
+            {m.citations && m.citations.length > 0 && (
+              <div className="pt-1.5 border-t border-border/50 flex flex-wrap gap-1.5">
+                {m.citations.map((cit) => (
+                  <a
+                    key={cit.citationIndex}
+                    href={cit.sourceUrl || "/courses"}
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-background border border-border hover:border-sky-500 text-sky-600 dark:text-sky-400"
+                  >
+                    <span>
+                      {cit.label} {cit.title}
+                    </span>
+                    <ExternalLink className="h-2.5 w-2.5" />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
         ))}
 
         {loading && (
-          <div className="p-3 rounded-2xl bg-muted/60 border border-border flex items-center gap-2 text-xs text-muted-foreground">
-            <RefreshCw className="h-3.5 w-3.5 animate-spin text-sky-500" />
-            <span>Thinking in {mode.replace("_", " ")} mode...</span>
+          <div className="p-3 rounded-2xl bg-muted/60 border border-border space-y-1.5 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <RefreshCw className="h-3.5 w-3.5 animate-spin text-sky-500" />
+              <span>
+                {multiAgentMode
+                  ? "Orchestrating LangGraph Supervisor..."
+                  : `Thinking in ${mode.replace("_", " ")} mode...`}
+              </span>
+            </div>
+            {traceSteps.length > 0 && (
+              <div className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400">
+                {traceSteps.join(" -> ")}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -195,14 +306,21 @@ export function AIWorkspaceAssistant({
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
-            onClick={() => void sendPrompt("Guide me to debug my current code step by step without spoiling the solution.", "socratic_debug")}
+            onClick={() =>
+              void sendPrompt(
+                "Guide me to debug my current code step by step without spoiling the solution.",
+                "socratic_debug"
+              )
+            }
             className="text-[10px] font-bold px-2 py-1 rounded-lg bg-muted hover:bg-muted/80 text-muted-foreground"
           >
             Socratic Debug Hint
           </button>
           <button
             type="button"
-            onClick={() => void sendPrompt("How does this topic appear in engineering interviews?", "career_coach")}
+            onClick={() =>
+              void sendPrompt("How does this topic appear in engineering interviews?", "career_coach")
+            }
             className="text-[10px] font-bold px-2 py-1 rounded-lg bg-muted hover:bg-muted/80 text-muted-foreground"
           >
             Interview Angle

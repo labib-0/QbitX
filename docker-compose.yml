@@ -187,6 +187,20 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-qbitx}:${POSTGRES_PASSWORD:-qbitx_secret_change_me}@postgres:5432/${POSTGRES_DB:-qbitx}
       QBITX_BASE_URL: http://app:3000
 
+  # ==========================================
+  # PROFILE: tunnel (Cloudflare Quick Tunnel for Localhost Demos)
+  # Start via: docker compose --profile tunnel up -d
+  # Note: Quick Tunnels do not support SSE; use JSON mode on /api/ai/agent
+  # ==========================================
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: qbitx-cloudflared
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--url", "http://app:3000"]
+    depends_on:
+      - app
+
 volumes:
   qbitx_pgdata:
   qbitx_uploads:

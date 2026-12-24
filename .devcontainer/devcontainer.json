@@ -1,0 +1,27 @@
+{
+  "name": "QbitX Full-Stack AI Showcase",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+  },
+  "forwardPorts": [3000, 5432, 5678, 8233],
+  "portsAttributes": {
+    "3000": {
+      "label": "QbitX Next.js App",
+      "onAutoForward": "openBrowserOnce"
+    },
+    "5432": {
+      "label": "PostgreSQL + pgvector",
+      "onAutoForward": "silent"
+    },
+    "5678": {
+      "label": "n8n Workflow UI",
+      "onAutoForward": "notify"
+    },
+    "8233": {
+      "label": "Temporal Web UI",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "npm install"
+}

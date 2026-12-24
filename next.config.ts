@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
       "./evals/**",
       "./scripts/**",
       "./specs/**",
+      "./.devcontainer/**",
       "./docker-compose.yml",
       "./node_modules/@electric-sql/pglite/**",
       "./node_modules/@electric-sql/pglite-pgvector/**",

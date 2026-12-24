@@ -210,8 +210,10 @@ export function LiveAISystemsView({
             <p className="text-xs text-muted-foreground">
               Runtime Profile:{" "}
               <span className="font-mono font-bold text-foreground">{data.runtimeProfile.mode}</span>{" "}
-              · Node {data.runtimeProfile.nodeVersion} · Next.js {data.runtimeProfile.nextVersion} ·
-              Checked {new Date(data.checkedAt).toLocaleTimeString()}
+              · Node {data.runtimeProfile.nodeVersion} · Next.js {data.runtimeProfile.nextVersion} ·{" "}
+              <span suppressHydrationWarning>
+                Checked {new Date(data.checkedAt).toLocaleTimeString()}
+              </span>
             </p>
           </div>
 

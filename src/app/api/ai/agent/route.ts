@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
-import { handleApiError } from "@/server/http/api-error";
+import { badRequestResponse, handleApiError } from "@/server/http/api-error";
 import { applyRateLimitShared, attachRateLimitHeaders } from "@/server/http/rate-limit";
+import { redactSensitiveText } from "@/lib/config/runtime-profile";
 import { checkEntitlement } from "@/server/billing";
 import { appendAssistantMessage, prepareUserConversation } from "@/server/ai/conversation";
 import {
@@ -57,7 +58,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch (err) {
+      return badRequestResponse(err, "/api/ai/agent POST");
+    }
     const validated = agentRequestSchema.parse(body);
 
     const prepared = await prepareUserConversation({
@@ -101,18 +107,40 @@ export async function POST(request: NextRequest) {
     }
 
     const encoder = new TextEncoder();
+    let streamClosed = false;
     const sseStream = new ReadableStream<Uint8Array>({
+      cancel() {
+        streamClosed = true;
+      },
       async start(controller) {
+        const safeClose = () => {
+          if (streamClosed) return;
+          streamClosed = true;
+          try {
+            controller.close();
+          } catch {
+            // Stream already closed by client disconnect
+          }
+        };
+
+        const onAbort = () => safeClose();
+        request.signal.addEventListener("abort", onAbort, { once: true });
+
         const sendEvent = (eventName: string, payload: unknown) => {
-          controller.enqueue(
-            encoder.encode(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`)
-          );
+          if (streamClosed || request.signal.aborted) return;
+          try {
+            controller.enqueue(
+              encoder.encode(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`)
+            );
+          } catch {
+            streamClosed = true;
+          }
         };
 
         try {
           let latestContent = "";
           for await (const chunk of streamQbitXAgent(agentInput)) {
-            if (request.signal.aborted) break;
+            if (streamClosed || request.signal.aborted) break;
 
             if (chunk.type === "trace") {
               sendEvent("trace", {
@@ -133,10 +161,13 @@ export async function POST(request: NextRequest) {
         } catch (err) {
           sendEvent("error", {
             success: false,
-            error: err instanceof Error ? err.message : "Multi-agent execution failed",
+            error: redactSensitiveText(
+              err instanceof Error ? err.message : "Multi-agent execution failed"
+            ),
           });
         } finally {
-          controller.close();
+          request.signal.removeEventListener("abort", onAbort);
+          safeClose();
         }
       },
     });

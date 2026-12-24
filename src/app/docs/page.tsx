@@ -52,9 +52,11 @@ export default function DocsPage() {
 
         if (!active) return;
 
+        let isAdminViewer = false;
         if (statusRes.ok) {
           const statusData: DocsAccessStatus = await statusRes.json();
           setStatus(statusData);
+          isAdminViewer = Boolean(statusData.isAdmin);
         }
 
         if (statsRes.ok) {
@@ -71,11 +73,14 @@ export default function DocsPage() {
           }
         }
 
-        const settingsRes = await fetch("/api/admin/docs/settings").catch(() => null);
-        if (active && settingsRes && settingsRes.ok) {
-          const setJson = await settingsRes.json();
-          if (setJson.settings?.teamMembers) {
-            setTeamMembers(setJson.settings.teamMembers);
+        if (isAdminViewer) {
+          const settingsRes = await fetch("/api/admin/docs/settings").catch(() => null);
+          if (active && settingsRes && settingsRes.ok) {
+            const setJson = await settingsRes.json();
+            const team = setJson.data?.teamMembers ?? setJson.settings?.teamMembers;
+            if (Array.isArray(team)) {
+              setTeamMembers(team);
+            }
           }
         }
       } catch (e) {

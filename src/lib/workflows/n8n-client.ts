@@ -37,6 +37,9 @@ export function verifyWebhookSignature(params: {
   if (!sigClean) {
     return { valid: false, reason: "Missing webhook signature" };
   }
+  if (!/^[0-9a-f]{64}$/i.test(sigClean)) {
+    return { valid: false, reason: "Malformed HMAC signature format" };
+  }
 
   const timestamp = (params.timestampHeader || "").trim();
   if (timestamp) {

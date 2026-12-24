@@ -158,7 +158,7 @@ describe("Phase 5: Workflow Automation (Unified EventBus + n8n + Temporal + Dags
       data: { hybridRecallAtK: 0.94 },
     });
 
-    // Missing secret configured -> 503
+    // Missing secret configured -> 401
     const noSecretRes = await n8nWebhookPost(
       new NextRequest("http://localhost:3000/api/webhooks/n8n", {
         method: "POST",
@@ -166,7 +166,7 @@ describe("Phase 5: Workflow Automation (Unified EventBus + n8n + Temporal + Dags
         body,
       })
     );
-    expect(noSecretRes.status).toBe(503);
+    expect(noSecretRes.status).toBe(401);
 
     // Configure secret & test invalid signature -> 401
     process.env.N8N_WEBHOOK_SECRET = "test-n8n-hmac-secret-123";

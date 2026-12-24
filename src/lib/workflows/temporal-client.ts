@@ -1,3 +1,8 @@
+import {
+  EXTERNAL_PROBE_TIMEOUT_MS,
+  redactSensitiveText,
+} from "@/lib/config/runtime-profile";
+
 export interface TemporalHealthResult {
   configured: boolean;
   reachable: boolean;
@@ -34,7 +39,7 @@ export async function checkTemporalHealth(): Promise<TemporalHealthResult> {
   try {
     const res = await fetch(`${bridgeUrl}/health`, {
       method: "GET",
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(EXTERNAL_PROBE_TIMEOUT_MS),
     });
     if (!res.ok) {
       return {
@@ -53,12 +58,13 @@ export async function checkTemporalHealth(): Promise<TemporalHealthResult> {
       detail: "Temporal worker bridge healthy and ready.",
     };
   } catch (err) {
+    const reason = redactSensitiveText(err instanceof Error ? err.message : "offline");
     return {
       configured: true,
       reachable: false,
       status: "fallback",
       bridgeUrl,
-      detail: `Temporal bridge unreachable (${err instanceof Error ? err.message : "offline"}); falling back to native WorkflowEngine.`,
+      detail: `Temporal bridge unreachable (${reason}); falling back to native WorkflowEngine.`,
     };
   }
 }

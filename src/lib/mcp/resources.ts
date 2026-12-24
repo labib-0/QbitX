@@ -1,7 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { desc, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
-import { getRuntimeProfile } from "@/lib/config/runtime-profile";
+import {
+  EXTERNAL_PROBE_HARD_CAP_MS,
+  getRuntimeProfile,
+  isVercelRuntime,
+  redactSensitiveText,
+  withProbeTimeout,
+} from "@/lib/config/runtime-profile";
 import { getAllProvidersHealth, getAIUsageSummary } from "@/lib/ai";
 import { hasPgVectorEmbeddingColumn } from "@/lib/rag";
 
@@ -17,9 +23,20 @@ export function registerQbitXMcpResources(server: McpServer): void {
     },
     async (uri) => {
       const runtimeProfile = getRuntimeProfile();
-      const providers = await getAllProvidersHealth();
-      const usage = await getAIUsageSummary();
-      const pgvectorEnabled = await hasPgVectorEmbeddingColumn();
+      const [providers, usage, pgvectorEnabled] = await Promise.all([
+        withProbeTimeout(
+          getAllProvidersHealth({ skipOllamaProbe: isVercelRuntime() }),
+          EXTERNAL_PROBE_HARD_CAP_MS,
+          []
+        ),
+        getAIUsageSummary(),
+        hasPgVectorEmbeddingColumn(),
+      ]);
+
+      const safeProviders = providers.map((p) => ({
+        ...p,
+        detail: redactSensitiveText(p.detail),
+      }));
 
       let dbConnected = false;
       let dbLatencyMs = 0;
@@ -66,7 +83,7 @@ export function registerQbitXMcpResources(server: McpServer): void {
           vectorBackend: pgvectorEnabled ? "pgvector_hnsw" : "jsonb_cosine",
           ftsBackend: "postgres_tsvector_gin",
         },
-        providers,
+        providers: safeProviders,
         usage,
       };
 

@@ -6,6 +6,8 @@
 export const VERCEL_HOBBY_MAX_BODY_BYTES = 4_500_000;
 export const VERCEL_HOBBY_MAX_DURATION_SECONDS = 60;
 export const VERCEL_HOBBY_CRON_SCHEDULE = "0 6 * * *";
+export const EXTERNAL_PROBE_TIMEOUT_MS = 2_000;
+export const EXTERNAL_PROBE_HARD_CAP_MS = 2_500;
 
 export type DeploymentProfileMode = "vercel-hobby" | "localhost-showcase";
 export type ExternalServiceAvailability = "configured" | "unconfigured" | "local-only";
@@ -140,4 +142,37 @@ export function checkPayloadSizeWithinLimit(
     return { ok: false, bytes: byteLength, maxBytes };
   }
   return { ok: true, bytes: byteLength, maxBytes };
+}
+
+/**
+ * Strip credentialed URLs, bearer tokens, and common API-key formats from
+ * diagnostic strings before surfacing them via telemetry endpoints or SSE.
+ */
+export function redactSensitiveText(input: string): string {
+  return input
+    .replace(/(https?|postgresql?|postgres|mongodb|redis):\/\/[^:\s]+:[^@\s]+@([^\s]+)/gi, "$1://***:***@$2")
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED]")
+    .replace(/\b(?:AIza[0-9A-Za-z_-]{16,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{16,}|re_[A-Za-z0-9_]{16,})\b/g, "[REDACTED]");
+}
+
+/**
+ * Hard time-cap wrapper for health/status probes with clean timer cleanup.
+ */
+export async function withProbeTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  fallback: T
+): Promise<T> {
+  const safeMs = Math.max(100, Math.min(EXTERNAL_PROBE_HARD_CAP_MS, timeoutMs));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), safeMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }

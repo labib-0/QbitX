@@ -17,7 +17,13 @@ import {
   getN8nWebhookUrl,
   workflowEngine,
 } from "@/lib/workflows";
-import { getRuntimeProfile, isVercelRuntime } from "@/lib/config/runtime-profile";
+import {
+  EXTERNAL_PROBE_HARD_CAP_MS,
+  getRuntimeProfile,
+  isVercelRuntime,
+  redactSensitiveText,
+  withProbeTimeout,
+} from "@/lib/config/runtime-profile";
 
 export const maxDuration = 30;
 export const dynamic = "force-dynamic";
@@ -100,46 +106,74 @@ export async function GET() {
     dbConnected = false;
   }
 
-  // 2. LLM Providers & Local Ollama Probe
-  const providerHealth = await getAllProvidersHealth();
-  const ollamaProbe = isVercel
-    ? {
-        configured: false,
-        reachable: false,
-        models: ["qwen3.5:4b", "llama3.2", "deepseek-r1"],
-        detail: "Ollama runs in localhost/Docker showcase mode (development branch).",
-      }
-    : await probeOllamaHealth();
+  // 2-4. Run independent LLM, MCP & orchestrator probes concurrently with hard <= 2500ms caps
+  const fallbackOllamaProbe = {
+    configured: false,
+    reachable: false,
+    models: ["qwen3.5:4b", "llama3.2", "deepseek-r1"],
+    detail: isVercel
+      ? "Ollama runs in localhost/Docker showcase mode (development branch)."
+      : "Ollama probe timed out (> 2500ms); falling back to cloud/deterministic providers.",
+  };
 
-  // 3. MCP Tool & Resource Inventory
-  let mcpTools: Array<{ name: string; description: string }> = [];
-  let mcpResources: Array<{ uri: string; name: string }> = [];
-  try {
-    await withInternalMcpClient(async (client) => {
-      const [toolsRes, resRes] = await Promise.all([
-        client.listTools(),
-        client.listResources(),
-      ]);
-      mcpTools = toolsRes.tools.map((t) => ({
-        name: t.name,
-        description: t.description || t.title || t.name,
-      }));
-      mcpResources = resRes.resources.map((r) => ({
-        uri: r.uri,
-        name: r.name,
-      }));
-    });
-  } catch {
-    mcpTools = [];
-    mcpResources = [];
-  }
-
-  // 4. External Orchestrators (honest live probes when URL configured)
   const n8nUrl = getN8nWebhookUrl();
-  const [temporalHealth, dagsterHealth] = await Promise.all([
-    checkTemporalHealth(),
-    checkDagsterHealth(),
-  ]);
+
+  const [providerHealth, ollamaProbe, mcpInventory, temporalHealth, dagsterHealth] =
+    await Promise.all([
+      withProbeTimeout(
+        getAllProvidersHealth({ skipOllamaProbe: isVercel }),
+        EXTERNAL_PROBE_HARD_CAP_MS,
+        []
+      ),
+      isVercel
+        ? Promise.resolve(fallbackOllamaProbe)
+        : withProbeTimeout(probeOllamaHealth(), EXTERNAL_PROBE_HARD_CAP_MS, fallbackOllamaProbe),
+      withProbeTimeout(
+        (async () => {
+          let tools: Array<{ name: string; description: string }> = [];
+          let resources: Array<{ uri: string; name: string }> = [];
+          try {
+            await withInternalMcpClient(async (client) => {
+              const [toolsRes, resRes] = await Promise.all([
+                client.listTools(),
+                client.listResources(),
+              ]);
+              tools = toolsRes.tools.map((t) => ({
+                name: t.name,
+                description: t.description || t.title || t.name,
+              }));
+              resources = resRes.resources.map((r) => ({
+                uri: r.uri,
+                name: r.name,
+              }));
+            });
+          } catch {
+            tools = [];
+            resources = [];
+          }
+          return { tools, resources };
+        })(),
+        EXTERNAL_PROBE_HARD_CAP_MS,
+        { tools: [], resources: [] }
+      ),
+      withProbeTimeout(checkTemporalHealth(), EXTERNAL_PROBE_HARD_CAP_MS, {
+        configured: true,
+        reachable: false,
+        status: "fallback" as const,
+        bridgeUrl: null,
+        detail: "Temporal health probe timed out (> 2500ms); falling back to native WorkflowEngine.",
+      }),
+      withProbeTimeout(checkDagsterHealth(), EXTERNAL_PROBE_HARD_CAP_MS, {
+        configured: true,
+        reachable: false,
+        status: "fallback" as const,
+        graphqlUrl: null,
+        detail: "Dagster health probe timed out (> 2500ms); falling back cleanly.",
+      }),
+    ]);
+
+  const mcpTools = mcpInventory.tools;
+  const mcpResources = mcpInventory.resources;
 
   // 5. Token Optimization & Eval Runs from PostgreSQL
   const usageSummary = await getAIUsageSummary();
@@ -346,6 +380,11 @@ export async function GET() {
     },
   ];
 
+  const safeSubsystems = subsystems.map((entry) => ({
+    ...entry,
+    detail: redactSensitiveText(entry.detail),
+  }));
+
   const payload = {
     success: true,
     checkedAt,
@@ -358,7 +397,7 @@ export async function GET() {
       limits: profile.limits,
       capabilities: profile.capabilities,
     },
-    subsystems,
+    subsystems: safeSubsystems,
     tokenOptimization: {
       totalLiveCalls: usageSummary.totalCalls,
       demoCallsExcludedCount: demoCallsCount,

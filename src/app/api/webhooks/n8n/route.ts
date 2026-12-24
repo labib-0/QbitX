@@ -55,9 +55,9 @@ export async function POST(request: NextRequest) {
         NextResponse.json(
           {
             success: false,
-            error: "N8N_WEBHOOK_SECRET is not configured on this server.",
+            error: "Webhook authentication failed or secret is not configured.",
           },
-          { status: 503, headers: { "Cache-Control": "no-store" } }
+          { status: 401, headers: { "Cache-Control": "no-store" } }
         ),
         state
       );

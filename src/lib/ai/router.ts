@@ -3,6 +3,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import type { z } from "zod";
 import { DemoAIProvider } from "@/services/ai/DemoAIProvider";
+import {
+  EXTERNAL_PROBE_TIMEOUT_MS,
+  isVercelRuntime,
+  redactSensitiveText,
+} from "@/lib/config/runtime-profile";
 import type {
   AIRouterRequest,
   AIRouterResult,
@@ -123,7 +128,7 @@ export async function probeOllamaHealth(forceRefresh = false): Promise<{
   try {
     const res = await fetch(`${baseUrl}/api/tags`, {
       method: "GET",
-      signal: AbortSignal.timeout(1500),
+      signal: AbortSignal.timeout(Math.min(1500, EXTERNAL_PROBE_TIMEOUT_MS)),
     });
     if (!res.ok) {
       ollamaHealthCache = {
@@ -155,7 +160,8 @@ export async function probeOllamaHealth(forceRefresh = false): Promise<{
     };
     return { configured: true, ...ollamaHealthCache };
   } catch (err) {
-    const detail = err instanceof Error ? err.message : "Connection refused / timeout";
+    const rawDetail = err instanceof Error ? err.message : "Connection refused / timeout";
+    const detail = redactSensitiveText(rawDetail);
     ollamaHealthCache = {
       checkedAt: now,
       baseUrl,
@@ -167,8 +173,18 @@ export async function probeOllamaHealth(forceRefresh = false): Promise<{
   }
 }
 
-export async function getAllProvidersHealth(): Promise<ProviderHealthStatus[]> {
-  const ollama = await probeOllamaHealth();
+export async function getAllProvidersHealth(options?: {
+  skipOllamaProbe?: boolean;
+}): Promise<ProviderHealthStatus[]> {
+  const skipOllama = options?.skipOllamaProbe ?? isVercelRuntime();
+  const ollama = skipOllama
+    ? {
+        configured: false,
+        reachable: false,
+        models: [...DEFAULT_OLLAMA_MODELS],
+        detail: "Ollama runs in localhost/Docker showcase mode (development branch).",
+      }
+    : await probeOllamaHealth();
   return [
     {
       id: "gemini",

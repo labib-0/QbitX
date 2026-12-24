@@ -4,6 +4,8 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { getServerSession } from "@/server/auth/session";
 import { ensureDbSchema } from "@/server/db/init";
 import { applyRateLimitShared, attachRateLimitHeaders } from "@/server/http/rate-limit";
+import { logger } from "@/server/observability/logger";
+import { redactSensitiveText } from "@/lib/config/runtime-profile";
 import { createQbitXMcpServer } from "@/lib/mcp/server";
 
 export const maxDuration = 60;
@@ -19,12 +21,17 @@ async function authorizeMcpCaller(
 ): Promise<{ authorized: true; callerId: string } | { authorized: false; reason: string }> {
   const configuredApiKey = process.env.MCP_API_KEY?.trim();
   const authHeader = request.headers.get("authorization") || "";
-  if (configuredApiKey && authHeader.toLowerCase().startsWith("bearer ")) {
+  if (authHeader.toLowerCase().startsWith("bearer ")) {
     const token = authHeader.slice(7).trim();
-    if (token && timingSafeMatches(configuredApiKey, token)) {
+    if (configuredApiKey && token && timingSafeMatches(configuredApiKey, token)) {
       return { authorized: true, callerId: "mcp-api-key" };
     }
-    return { authorized: false, reason: "Invalid Bearer MCP_API_KEY token." };
+    return {
+      authorized: false,
+      reason: configuredApiKey
+        ? "Invalid Bearer MCP_API_KEY token."
+        : "MCP Bearer API key authentication is not configured on this server.",
+    };
   }
 
   const session = await getServerSession();
@@ -85,6 +92,10 @@ async function handleMcpHttp(request: NextRequest): Promise<Response> {
     wrapped.headers.set("X-RateLimit-Reset", String(Math.ceil(state.resetAt / 1000)));
     return wrapped;
   } catch (err) {
+    logger.error("MCP HTTP transport error", {
+      route: "/api/mcp",
+      errorMessage: redactSensitiveText(err instanceof Error ? err.message : String(err)),
+    });
     await Promise.allSettled([transport.close(), server.close()]);
     return attachRateLimitHeaders(
       NextResponse.json(
@@ -92,7 +103,7 @@ async function handleMcpHttp(request: NextRequest): Promise<Response> {
           jsonrpc: "2.0",
           error: {
             code: -32603,
-            message: err instanceof Error ? err.message : "Internal MCP transport error",
+            message: "Internal MCP transport error",
           },
           id: null,
         },

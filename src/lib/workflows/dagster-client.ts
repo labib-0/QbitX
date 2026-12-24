@@ -1,3 +1,8 @@
+import {
+  EXTERNAL_PROBE_TIMEOUT_MS,
+  redactSensitiveText,
+} from "@/lib/config/runtime-profile";
+
 export interface DagsterHealthResult {
   configured: boolean;
   reachable: boolean;
@@ -23,13 +28,14 @@ export function getDagsterGraphqlUrl(): string | undefined {
 async function queryDagsterGraphql<T>(
   graphqlUrl: string,
   query: string,
-  variables?: Record<string, unknown>
+  variables?: Record<string, unknown>,
+  timeoutMs = 4000
 ): Promise<T> {
   const res = await fetch(graphqlUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(4000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (!res.ok) {
@@ -60,7 +66,9 @@ export async function checkDagsterHealth(): Promise<DagsterHealthResult> {
   try {
     const data = await queryDagsterGraphql<{ version?: string }>(
       graphqlUrl,
-      `query QbitXDagsterVersion { version }`
+      `query QbitXDagsterVersion { version }`,
+      undefined,
+      EXTERNAL_PROBE_TIMEOUT_MS
     );
     return {
       configured: true,
@@ -71,12 +79,13 @@ export async function checkDagsterHealth(): Promise<DagsterHealthResult> {
       detail: `Dagster GraphQL active (${data.version || "connected"}).`,
     };
   } catch (err) {
+    const reason = redactSensitiveText(err instanceof Error ? err.message : "offline");
     return {
       configured: true,
       reachable: false,
       status: "fallback",
       graphqlUrl,
-      detail: `Dagster GraphQL unreachable (${err instanceof Error ? err.message : "offline"}); falling back cleanly.`,
+      detail: `Dagster GraphQL unreachable (${reason}); falling back cleanly.`,
     };
   }
 }

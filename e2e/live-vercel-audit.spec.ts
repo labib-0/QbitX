@@ -163,22 +163,68 @@ test.describe("Live Vercel Deployment Exhaustive Audit", () => {
     }
     recordAuditCheck(records, audit, "Public", "/mentors (Directory & Modal)", mentorsErr, mentorsRes?.status());
 
-    // D. Live Docs (Deck / Tech / API tabs & search)
+    // D. Live Docs (Deck / Tech / API / Live AI Systems tabs) + /api/system/status & /api/mcp 401 checks
+    const sysStatusRes = await page.request.get("/api/system/status");
+    const sysStatusText = await sysStatusRes.text();
+    let sysErr: string | null = null;
+    if (sysStatusRes.status() !== 200) {
+      sysErr = `HTTP ${sysStatusRes.status()}`;
+    } else {
+      const sysJson = JSON.parse(sysStatusText) as Record<string, unknown>;
+      for (const key of ["runtimeProfile", "subsystems", "tokenOptimization", "evaluations"]) {
+        if (!(key in sysJson)) {
+          sysErr = `Missing /api/system/status key: ${key}`;
+          break;
+        }
+      }
+      if (!sysErr && /(?:AIza[0-9A-Za-z_-]{16,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{16,})/.test(sysStatusText)) {
+        sysErr = "Detected unredacted API key pattern inside /api/system/status";
+      }
+    }
+    recordAuditCheck(records, audit, "Public API", "GET /api/system/status (No Secret Leaks)", sysErr, sysStatusRes.status());
+
+    const unauthMcpRes = await page.request.post("/api/mcp", {
+      data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+    });
+    recordAuditCheck(
+      records,
+      audit,
+      "Public API",
+      "POST /api/mcp (Unauthenticated 401 Guard)",
+      unauthMcpRes.status() !== 401 ? `Expected 401, got ${unauthMcpRes.status()}` : null,
+      unauthMcpRes.status()
+    );
+
     const docsRes = await page.goto("/docs", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(800);
     let docsErr: string | null = null;
     if (!docsRes || docsRes.status() >= 400) {
       docsErr = `HTTP ${docsRes?.status() ?? "NO_RESPONSE"}`;
     } else {
-      for (const tabRegex of [/Technical Docs|Architecture/i, /API Directory/i, /Pitch Deck/i]) {
+      for (const tabRegex of [
+        /Technical Whitepaper|Technical Docs|Architecture/i,
+        /API Reference|API Directory/i,
+        /Live AI Systems/i,
+      ]) {
         const btn = page.getByRole("button", { name: tabRegex }).first();
         if (await btn.isVisible().catch(() => false)) {
           await btn.click();
-          await page.waitForTimeout(200);
+          await page.waitForTimeout(300);
         }
       }
+      await expect(page.getByText(/Subsystem Verification Matrix/i)).toBeVisible({ timeout: 5000 });
+      await expect(page.getByText(/Token Optimization/i).first()).toBeVisible({ timeout: 5000 });
+      const consoleErrorsNow = audit.getSnapshot().consoleErrors;
+      if (consoleErrorsNow.length > 0) {
+        docsErr = `Console error(s): ${consoleErrorsNow.join(" | ")}`;
+      }
+      const deckBtn = page.getByRole("button", { name: /YC Pitch Deck|Pitch Deck/i }).first();
+      if (await deckBtn.isVisible().catch(() => false)) {
+        await deckBtn.click();
+        await page.waitForTimeout(200);
+      }
     }
-    recordAuditCheck(records, audit, "Public", "/docs (Deck/Tech/API Tabs)", docsErr, docsRes?.status());
+    recordAuditCheck(records, audit, "Public", "/docs (Deck/Tech/API/Live AI Systems)", docsErr, docsRes?.status());
 
     // E. Public Portfolio + Copy Link + Milestone Drawer + Certificate Verification
     const portRes = await page.goto("/portfolio/jeifer-gomes", { waitUntil: "domcontentloaded" });

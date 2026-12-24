@@ -24,11 +24,23 @@ export function createTutorNode(deps?: {
       topK: 4,
     });
 
+    const contextChunksWithMcp = state.mcpContextText
+      ? [
+          ...rag.contextChunks,
+          {
+            id: "mcp-live-context",
+            title: `MCP Live Tool Context (${state.mcpToolsUsed.join(", ") || "mcp"})`,
+            source: "mcp://qbitx-internal",
+            content: state.mcpContextText,
+          },
+        ]
+      : rag.contextChunks;
+
     const llmRes = await router.generate({
       prompt: lastUserMsg,
       conversationId: state.sessionId || undefined,
       conversationHistory: state.messages.slice(0, -1),
-      contextChunks: rag.contextChunks,
+      contextChunks: contextChunksWithMcp,
       preferredProvider: state.preferredProvider,
       preferredModel: state.preferredModel || undefined,
       context: {

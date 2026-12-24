@@ -21,6 +21,7 @@
     "db:seed": "tsx src/db/seed/index.ts",
     "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
     "rag:seed": "tsx scripts/seed-rag.ts",
+    "mcp:stdio": "tsx scripts/mcp-stdio-server.ts",
     "vercel-build": "node scripts/vercel-build.js",
     "smoke-test": "tsx scripts/smoke-test.ts"
   },
@@ -32,6 +33,7 @@
     "@google/genai": "^2.32.0",
     "@langchain/core": "^1.5.7",
     "@langchain/langgraph": "^1.8.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@neondatabase/serverless": "^0.10.4",
     "ai": "^4.1.45",
     "better-auth": "^1.7.25",

@@ -24,9 +24,9 @@
 - [x] Wire Phase 1 router, rolling memory, and telemetry; expose `POST /api/ai/agent` and connect to AI Tutor / Workspace UI + tests
 
 ## Phase 4: Model Context Protocol (MCP) Server & Client
-- [ ] Install `@modelcontextprotocol/sdk`
-- [ ] Implement `src/lib/mcp/server.ts` (tools + resources) mounted at `/api/mcp` (`StreamableHTTP`) and `scripts/mcp-stdio-server.ts` (`stdio`)
-- [ ] Implement `src/lib/mcp/client.ts` (internal + `MCP_SERVERS_JSON` external discovery for LangGraph agents) + tests
+- [x] Install `@modelcontextprotocol/sdk`
+- [x] Implement `src/lib/mcp/server.ts` (tools + resources) mounted at `/api/mcp` (`StreamableHTTP`) and `scripts/mcp-stdio-server.ts` (`stdio`)
+- [x] Implement `src/lib/mcp/client.ts` (internal + `MCP_SERVERS_JSON` external discovery for LangGraph agents) + tests
 
 ## Phase 5: Workflow Automation (Native EventBus + n8n + Temporal + Dagster)
 - [ ] Build `src/lib/workflows/` (`EventBus`, `WorkflowEngine`, `workflow_audit_logs` workflows for `lesson.completed`, `course.completed`, `rag.document_updated`)

@@ -111,6 +111,18 @@ export const QbitXAgentState = Annotation.Root({
     reducer: (_, next) => next,
     default: () => false,
   }),
+  enableMcpTools: Annotation<boolean>({
+    reducer: (_, next) => next,
+    default: () => false,
+  }),
+  mcpContextText: Annotation<string>({
+    reducer: (_, next) => next,
+    default: () => "",
+  }),
+  mcpToolsUsed: Annotation<string[]>({
+    reducer: (prev, next) => Array.from(new Set([...prev, ...next])),
+    default: () => [],
+  }),
   completedAgents: Annotation<string[]>({
     reducer: (prev, next) => Array.from(new Set([...prev, ...next])),
     default: () => [],

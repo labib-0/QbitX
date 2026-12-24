@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { aiRouter, type UnifiedLLMRouter } from "@/lib/ai/router";
+import { callMcpTool, getDiscoveredMcpTools } from "@/lib/mcp/client";
 import type {
   AgentRoleId,
   QbitXAgentGraphState,
@@ -115,6 +116,45 @@ export function createSupervisorNode(deps?: {
     const lastUserMsg =
       [...state.messages].reverse().find((m) => m.role === "user")?.content || "";
 
+    let mcpToolBanner = "";
+    let mcpSnippet = state.mcpContextText || "";
+    const invokedMcpTools: string[] = [];
+
+    if (state.enableMcpTools || Boolean(process.env.MCP_SERVERS_JSON?.trim())) {
+      try {
+        const discovered = await getDiscoveredMcpTools({
+          includeInternal: true,
+          includeExternal: Boolean(process.env.MCP_SERVERS_JSON?.trim()),
+        });
+        if (discovered.tools.length > 0) {
+          mcpToolBanner = discovered.tools.map((t) => `${t.serverName}:${t.name}`).join(", ");
+          const lower = lastUserMsg.toLowerCase();
+          let targetTool: { toolName: string; serverName?: string; args: Record<string, unknown> } | null =
+            null;
+
+          if (/\b(eval|evaluation|recall|mrr|benchmark)\b/i.test(lower)) {
+            targetTool = { toolName: "get_eval_summary", serverName: "qbitx-internal", args: { limit: 3 } };
+          } else if (/\b(workflow|automation|audit|job|event)\b/i.test(lower)) {
+            targetTool = { toolName: "list_workflow_events", serverName: "qbitx-internal", args: { limit: 5 } };
+          } else if (/\b(lesson|syllabus|module|course outline)\b/i.test(lower)) {
+            targetTool = {
+              toolName: "get_lesson_context",
+              serverName: "qbitx-internal",
+              args: { courseId: state.courseId || undefined, limit: 5 },
+            };
+          }
+
+          if (targetTool) {
+            const toolResult = await callMcpTool(targetTool);
+            invokedMcpTools.push(targetTool.toolName);
+            mcpSnippet = `MCP Tool [${targetTool.toolName}] output:\n${JSON.stringify(toolResult, null, 2).slice(0, 2000)}`;
+          }
+        }
+      } catch {
+        // Optional MCP lookup never blocks core routing
+      }
+    }
+
     const classifierPrompt = [
       "Classify the student's request and pick the single best next specialist agent:",
       "- 'tutor': Conceptual questions, algorithms, CS theory, curriculum explanations, examples.",
@@ -127,8 +167,11 @@ export function createSupervisorNode(deps?: {
       `Code attached: ${state.codeSnippet ? `Yes (${state.codeSnippet.length} chars)` : "No"}`,
       `Test error attached: ${state.testError ? state.testError.slice(0, 300) : "None"}`,
       `Already completed agents: ${state.completedAgents.join(", ") || "None"}`,
+      mcpToolBanner ? `Discovered MCP tools: ${mcpToolBanner}` : "",
       `Student query: ${lastUserMsg}`,
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     let decision: SupervisorDecision;
     let tokensUpdate = {
@@ -188,12 +231,17 @@ export function createSupervisorNode(deps?: {
       intent: decision.intent,
       selectedAgent: nextAgent,
       hopCount: nextHop,
+      ...(mcpSnippet ? { mcpContextText: mcpSnippet } : {}),
+      ...(invokedMcpTools.length > 0 ? { mcpToolsUsed: invokedMcpTools } : {}),
       telemetryMeta: tokensUpdate,
       traceEvents: [
         {
           node: "supervisor",
           status: nextAgent === "finish" ? "completed" : "routing",
-          detail: decision.reasoning,
+          detail:
+            invokedMcpTools.length > 0
+              ? `${decision.reasoning} (MCP: ${invokedMcpTools.join(", ")})`
+              : decision.reasoning,
           intent: decision.intent,
           nextAgent,
           hop: nextHop,

@@ -43,6 +43,7 @@ export interface RunQbitXAgentInput {
   preferredModel?: string;
   maxHops?: number;
   needsFollowUp?: boolean;
+  enableMcpTools?: boolean;
 }
 
 export interface QbitXAgentRunOutput {
@@ -136,6 +137,7 @@ function buildInitialState(input: RunQbitXAgentInput) {
     preferredModel: input.preferredModel || "",
     maxHops: boundedMaxHops,
     needsFollowUp: Boolean(input.needsFollowUp),
+    enableMcpTools: Boolean(input.enableMcpTools),
   };
 }
 
@@ -200,6 +202,9 @@ export async function* streamQbitXAgent(
     hopCount: 0,
     maxHops: initialState.maxHops,
     needsFollowUp: initialState.needsFollowUp,
+    enableMcpTools: initialState.enableMcpTools,
+    mcpContextText: "",
+    mcpToolsUsed: [],
     completedAgents: [],
     traceEvents: [],
     structuredDiagnosis: null,

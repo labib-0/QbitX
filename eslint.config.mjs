@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "scripts/**",
     "next-env.d.ts",
     "src/tests/**",
+    "infra/**",
   ]),
   {
     rules: {

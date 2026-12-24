@@ -196,33 +196,37 @@ test.describe("Live Vercel Deployment Exhaustive Audit", () => {
     );
 
     const docsRes = await page.goto("/docs", { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(800);
     let docsErr: string | null = null;
     if (!docsRes || docsRes.status() >= 400) {
       docsErr = `HTTP ${docsRes?.status() ?? "NO_RESPONSE"}`;
     } else {
+      await page
+        .getByRole("button", { name: /Live AI Systems/i })
+        .first()
+        .waitFor({ state: "visible", timeout: 15000 });
+
       for (const tabRegex of [
         /Technical Whitepaper|Technical Docs|Architecture/i,
         /API Reference|API Directory/i,
-        /Live AI Systems/i,
       ]) {
         const btn = page.getByRole("button", { name: tabRegex }).first();
-        if (await btn.isVisible().catch(() => false)) {
-          await btn.click();
-          await page.waitForTimeout(300);
-        }
+        await btn.click();
+        await page.waitForTimeout(250);
       }
-      await expect(page.getByText(/Subsystem Verification Matrix/i)).toBeVisible({ timeout: 5000 });
+
+      const systemsBtn = page.getByRole("button", { name: /Live AI Systems/i }).first();
+      await systemsBtn.click();
+      await expect(page.getByText(/Subsystem Verification Matrix/i)).toBeVisible({ timeout: 15000 });
       await expect(page.getByText(/Token Optimization/i).first()).toBeVisible({ timeout: 5000 });
+      await expect(page.getByText(/RAG & Evaluation Benchmarks/i).first()).toBeVisible({ timeout: 5000 });
+
       const consoleErrorsNow = audit.getSnapshot().consoleErrors;
       if (consoleErrorsNow.length > 0) {
         docsErr = `Console error(s): ${consoleErrorsNow.join(" | ")}`;
       }
       const deckBtn = page.getByRole("button", { name: /YC Pitch Deck|Pitch Deck/i }).first();
-      if (await deckBtn.isVisible().catch(() => false)) {
-        await deckBtn.click();
-        await page.waitForTimeout(200);
-      }
+      await deckBtn.click();
+      await page.waitForTimeout(200);
     }
     recordAuditCheck(records, audit, "Public", "/docs (Deck/Tech/API/Live AI Systems)", docsErr, docsRes?.status());
 

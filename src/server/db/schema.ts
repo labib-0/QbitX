@@ -395,6 +395,46 @@ export const aiUsageLogs = pgTable("ai_usage_logs", {
 });
 
 // ==========================================
+// 6.5 HYBRID RAG KNOWLEDGE BASE
+// ==========================================
+
+export const ragDocuments = pgTable(
+  "rag_documents",
+  {
+    id: text("id").primaryKey(),
+    sourceType: text("source_type").notNull(), // 'course' | 'lesson' | 'article' | 'manual' | 'documentation'
+    sourceId: text("source_id").notNull(),
+    courseId: text("course_id").references(() => courses.id, { onDelete: "cascade" }),
+    lessonId: text("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    sourceUrl: text("source_url"),
+    contentHash: text("content_hash").notNull(),
+    chunkStrategy: text("chunk_strategy").notNull().default("semantic"), // 'fixed' | 'semantic'
+    chunkCount: integer("chunk_count").notNull().default(0),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("rag_documents_source_uidx").on(table.sourceType, table.sourceId)]
+);
+
+export const ragChunks = pgTable("rag_chunks", {
+  id: text("id").primaryKey(),
+  documentId: text("document_id")
+    .notNull()
+    .references(() => ragDocuments.id, { onDelete: "cascade" }),
+  chunkIndex: integer("chunk_index").notNull(),
+  content: text("content").notNull(),
+  chunkStrategy: text("chunk_strategy").notNull().default("semantic"), // 'fixed' | 'semantic'
+  tokenCount: integer("token_count").notNull().default(0),
+  embeddingJson: jsonb("embedding_json").$type<number[]>().notNull(),
+  embeddingDim: integer("embedding_dim").notNull().default(768),
+  embeddingProvider: text("embedding_provider").notNull().default("lexical-hash"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ==========================================
 // 7. MENTORSHIP WORKFLOW
 // ==========================================
 
@@ -1181,4 +1221,23 @@ export const projectsRelations = relations(projects, ({ many }) => ({
   milestones: many(projectMilestones),
   enrollments: many(projectEnrollments),
   submissions: many(projectSubmissions),
+}));
+
+export const ragDocumentsRelations = relations(ragDocuments, ({ one, many }) => ({
+  course: one(courses, {
+    fields: [ragDocuments.courseId],
+    references: [courses.id],
+  }),
+  lesson: one(lessons, {
+    fields: [ragDocuments.lessonId],
+    references: [lessons.id],
+  }),
+  chunks: many(ragChunks),
+}));
+
+export const ragChunksRelations = relations(ragChunks, ({ one }) => ({
+  document: one(ragDocuments, {
+    fields: [ragChunks.documentId],
+    references: [ragDocuments.id],
+  }),
 }));

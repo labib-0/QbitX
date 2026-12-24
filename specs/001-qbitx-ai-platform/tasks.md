@@ -14,9 +14,9 @@
 - [x] Wire telemetry logging + unit/integration tests + `npm run typecheck`
 
 ## Phase 2: Hybrid Retrieval & RAG Engine
-- [ ] Enable `pgvector` SQL migration (`0009`), `rag_documents`, `rag_chunks` (`vector(768)` + `tsvector` GIN + HNSW with graceful fallback)
-- [ ] Implement `src/lib/rag/chunking.ts` (fixed + variable/semantic chunking) and `src/lib/rag/retriever.ts` (Naive RAG vs. Hybrid `ts_rank_cd` + `pgvector` RRF + semantic dedup)
-- [ ] Implement `POST /api/rag/ingest` & `scripts/seed-rag.ts` + tests + `npm run typecheck`
+- [x] Enable `pgvector` SQL migration (`0010`), `rag_documents`, `rag_chunks` (`vector(768)` + `tsvector` GIN + HNSW with graceful fallback)
+- [x] Implement `src/lib/rag/chunking.ts` (fixed + variable/semantic chunking) and `src/lib/rag/retriever.ts` (Naive RAG vs. Hybrid `ts_rank_cd` + `pgvector` RRF + semantic dedup)
+- [x] Implement `POST /api/rag/ingest` & `scripts/seed-rag.ts` + tests + `npm run typecheck`
 
 ## Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration
 - [ ] Install `@langchain/langgraph` & `@langchain/core`

@@ -20,6 +20,7 @@
     "db:setup": "drizzle-kit migrate && tsx src/db/seed/index.ts",
     "db:seed": "tsx src/db/seed/index.ts",
     "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
+    "rag:seed": "tsx scripts/seed-rag.ts",
     "vercel-build": "node scripts/vercel-build.js",
     "smoke-test": "tsx scripts/smoke-test.ts"
   },

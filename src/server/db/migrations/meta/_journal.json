@@ -71,6 +71,13 @@
       "when": 1798148946650,
       "tag": "0009_ai_router_memory_telemetry",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798150311432,
+      "tag": "0010_rag_hybrid_pgvector",
+      "breakpoints": true
     }
   ]
 }

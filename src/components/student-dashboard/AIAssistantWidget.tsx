@@ -28,10 +28,15 @@ import { invokeMultiAgentEndpoint } from "@/lib/agents/client";
 
 interface AIAssistantWidgetProps {
   isFloating?: boolean;
+  initialPrompt?: string;
   onCloseFloating?: () => void;
 }
 
-export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAssistantWidgetProps) {
+export function AIAssistantWidget({
+  isFloating = false,
+  initialPrompt,
+  onCloseFloating,
+}: AIAssistantWidgetProps) {
   const { user } = useAuth();
   const userName = user?.name || "Student";
   const courseTitle = "Introduction to Programming Language";
@@ -41,7 +46,7 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
   const [activeThreadId, setActiveThreadId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
   const [showSidebar, setShowSidebar] = useState(false);
-  const [inputPrompt, setInputPrompt] = useState("");
+  const [inputPrompt, setInputPrompt] = useState(initialPrompt || "");
   const [thinkingStage, setThinkingStage] = useState<string | null>(null);
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [multiAgentMode, setMultiAgentMode] = useState(false);
@@ -140,6 +145,15 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
       active = false;
     };
   }, [fetchConversations]);
+
+  useEffect(() => {
+    if (!isFloating || !onCloseFloating) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseFloating();
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [isFloating, onCloseFloating]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -322,11 +336,11 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
       prev.map((t) =>
         t.id === activeThread.id
           ? {
-              ...t,
-              messages: t.messages.map((m) =>
-                m.id === msgId ? { ...m, feedback: m.feedback === feedbackType ? undefined : feedbackType } : m
-              ),
-            }
+            ...t,
+            messages: t.messages.map((m) =>
+              m.id === msgId ? { ...m, feedback: m.feedback === feedbackType ? undefined : feedbackType } : m
+            ),
+          }
           : t
       )
     );
@@ -337,64 +351,73 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
   );
 
   const containerClasses = isFloating
-    ? "fixed bottom-6 right-6 z-50 w-full max-w-lg h-[620px] rounded-3xl border border-sky-500/30 bg-card/95 backdrop-blur-2xl shadow-2xl flex flex-col justify-between overflow-hidden animate-in slide-in-from-bottom duration-300"
-    : "w-full h-[700px] rounded-3xl border border-border bg-card shadow-sm flex flex-col justify-between overflow-hidden relative";
+    ? "fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 w-[calc(100vw-2rem)] max-w-lg h-[600px] max-h-[calc(100vh-3rem)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl flex flex-col justify-between overflow-hidden"
+    : "w-full h-[700px] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex flex-col justify-between overflow-hidden relative";
 
   return (
-    <div className={containerClasses}>
+    <div className={containerClasses} role={isFloating ? "dialog" : undefined} aria-label={isFloating ? "QbitX AI Mentor" : undefined}>
       {/* AI Header Bar */}
-      <div className="p-4 border-b border-border/50 bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-purple-500/10 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
+      <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
           <button
+            type="button"
             onClick={() => setShowSidebar(!showSidebar)}
-            className="p-2 rounded-xl bg-muted/60 hover:bg-muted text-foreground transition-colors"
+            aria-label="Toggle Conversations Drawer"
+            className="h-8 w-8 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors shrink-0"
             title="Toggle Conversations Drawer"
           >
             <MessageSquare className="h-4 w-4" />
           </button>
 
-          <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-sky-500/20 shrink-0">
-            <Bot className="h-5 w-5 animate-pulse" />
+          <div className="h-9 w-9 rounded-xl bg-slate-900 dark:bg-sky-600 flex items-center justify-center text-white shrink-0">
+            <Bot className="h-4.5 w-4.5" />
           </div>
 
-          <div>
-            <h3 className="font-extrabold text-sm text-foreground flex items-center gap-1.5 font-heading">
-              <span>QbitX AI Mentor 24/7</span>
-              <span className="text-[10px] bg-sky-500/20 text-sky-600 dark:text-sky-300 px-2 py-0.5 rounded-full font-extrabold flex items-center gap-1">
+          <div className="min-w-0">
+            <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5 font-heading">
+              <span className="truncate">QbitX AI Mentor</span>
+              <span className="text-[11px] bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30 px-2 py-0.5 rounded-full font-medium flex items-center gap-1 shrink-0">
                 <Sparkles className="h-2.5 w-2.5" />
-                <span>Gemini Powered</span>
+                <span>Gemini</span>
               </span>
             </h3>
-            <p className="text-[11px] text-muted-foreground">Context: <strong>{courseTitle}</strong></p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              Context: <strong className="font-medium text-slate-700 dark:text-slate-300">{courseTitle}</strong>
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             aria-pressed={multiAgentMode}
             onClick={() => setMultiAgentMode((v) => !v)}
             title="Toggle LangGraph Multi-Agent Supervisor Mode"
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
-              multiAgentMode
-                ? "bg-indigo-600 text-white border-indigo-500 shadow-sm"
-                : "bg-card text-muted-foreground border-border hover:text-foreground"
-            }`}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition-colors ${multiAgentMode
+              ? "bg-slate-900 text-white border-slate-900 dark:bg-sky-600 dark:border-sky-600"
+              : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:text-slate-900"
+              }`}
           >
             <GitBranch className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">{multiAgentMode ? "Multi-Agent" : "Standard"}</span>
           </button>
 
           <button
+            type="button"
             onClick={handleNewChat}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-bold shadow-md shadow-sky-500/20 hover:bg-sky-600 transition-colors"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">New Chat</span>
+            <span className="hidden sm:inline">New</span>
           </button>
 
           {isFloating && onCloseFloating && (
-            <button onClick={onCloseFloating} className="p-2 rounded-xl text-muted-foreground hover:bg-muted">
+            <button
+              type="button"
+              onClick={onCloseFloating}
+              aria-label="Close AI Mentor"
+              className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+            >
               <X className="h-4 w-4" />
             </button>
           )}
@@ -434,11 +457,10 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
                     <div
                       key={t.id}
                       onClick={() => handleSelectThread(t.id)}
-                      className={`p-2.5 rounded-xl border text-xs cursor-pointer transition-all flex items-center justify-between group ${
-                        isActive
-                          ? "bg-sky-500 text-white border-sky-500 font-bold shadow-sm"
-                          : "border-border/50 text-foreground hover:bg-muted/60"
-                      }`}
+                      className={`p-2.5 rounded-xl border text-xs cursor-pointer transition-all flex items-center justify-between group ${isActive
+                        ? "bg-sky-500 text-white border-sky-500 font-bold shadow-sm"
+                        : "border-border/50 text-foreground hover:bg-muted/60"
+                        }`}
                     >
                       <span className="truncate pr-2">{t.title}</span>
                       {threads.length > 1 && (
@@ -481,19 +503,17 @@ export function AIAssistantWidget({ isFloating = false, onCloseFloating }: AIAss
                 className={`flex items-start gap-3 ${msg.sender === "user" ? "flex-row-reverse" : "flex-row"}`}
               >
                 <div
-                  className={`h-8 w-8 rounded-xl flex items-center justify-center text-xs shrink-0 ${
-                    msg.sender === "user" ? "bg-sky-500 text-white" : "bg-purple-600 text-white"
-                  }`}
+                  className={`h-8 w-8 rounded-xl flex items-center justify-center text-xs shrink-0 ${msg.sender === "user" ? "bg-sky-500 text-white" : "bg-purple-600 text-white"
+                    }`}
                 >
                   {msg.sender === "user" ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
                 </div>
 
                 <div
-                  className={`max-w-[85%] rounded-2xl p-4 space-y-2 text-xs leading-relaxed ${
-                    msg.sender === "user"
-                      ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white rounded-tr-none font-medium shadow-md shadow-sky-500/20"
-                      : "bg-card text-foreground rounded-tl-none border border-border/80 shadow-sm"
-                  }`}
+                  className={`max-w-[85%] rounded-2xl p-4 space-y-2 text-xs leading-relaxed ${msg.sender === "user"
+                    ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white rounded-tr-none font-medium shadow-md shadow-sky-500/20"
+                    : "bg-card text-foreground rounded-tl-none border border-border/80 shadow-sm"
+                    }`}
                 >
                   {msg.sender === "user" ? (
                     <p className="whitespace-pre-line leading-relaxed">{msg.text}</p>

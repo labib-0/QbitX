@@ -1,282 +1,260 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import {
   Compass,
-  Sparkles,
-  ArrowRight,
-  Target,
   ShieldCheck,
+  RefreshCw,
   GraduationCap,
-  CheckCircle2,
-  BookOpen,
+  AlertCircle,
+  ArrowDownRight,
 } from "lucide-react";
+import { useStudentDashboard } from "./StudentDashboardContext";
 
-interface SkillGapItem {
-  skillName: string;
-  category: string;
-  currentScore: number;
-  targetScore: number;
-  gap: number;
-  verificationStatus: string;
-  courseId?: string | null;
-  courseTitle?: string | null;
-  projectId?: string | null;
-  projectTitle?: string | null;
-  actionHref: string;
-}
-
-interface AcademicBridgeItem {
-  subject: string;
-  completed: boolean;
-  industryBridge: string;
-}
-
-export interface StudentJourneySnapshot {
-  targetRole: {
-    slug: string;
-    title: string;
-    description: string;
-    trackSlug: string;
-  };
-  readinessScore: number;
-  diagnosticSummary: {
-    completed: boolean;
-    score: number | null;
-    academicSubjectsCount: number;
-    weeklyHours: string;
-  };
-  skillGaps: SkillGapItem[];
-  academicBridge: AcademicBridgeItem[];
-  nextBestStep: {
-    stepKey: string;
-    title: string;
-    description: string;
-    ctaLabel: string;
-    actionType: "route" | "tab";
-    target: string;
-  };
-  verifiedSkillsSummary: {
-    total: number;
-    mentorEndorsed: number;
-    projectVerified: number;
-    quizVerified: number;
-    selfAssessed: number;
-  };
-  verifiedPortfolioCount: number;
-  activeTeamsCount: number;
-}
+export type { StudentJourneySnapshot } from "./StudentDashboardContext";
 
 interface JourneyHeroCardProps {
-  onSelectTab: (tab: string) => void;
+  onSelectTab?: (tab: string) => void;
 }
 
 export function JourneyHeroCard({ onSelectTab }: JourneyHeroCardProps) {
-  const [journey, setJourney] = useState<StudentJourneySnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { journey, displayedAcademicBridge, isColdStart, refreshJourney } = useStudentDashboard();
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/student/journey")
-      .then((res) => res.json())
-      .then((json) => {
-        if (active && json.success && json.data) {
-          setJourney(json.data);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  if (loading) {
+  if (journey.loading && !journey.data) {
     return (
-      <div className="h-56 rounded-3xl bg-muted/40 animate-pulse border border-border" />
+      <div className="h-[196px] rounded-2xl bg-slate-200/70 dark:bg-slate-800/60 animate-pulse border border-slate-200/70 dark:border-slate-800" />
     );
   }
 
-  if (!journey) return null;
+  if (journey.error && !journey.data) {
+    return (
+      <section
+        aria-label="Your Continuous Career Journey"
+        className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+      >
+        <div className="flex items-start gap-3">
+          <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Career Readiness temporarily unavailable
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{journey.error}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void refreshJourney()}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs font-medium shrink-0 transition-colors"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          <span>Retry</span>
+        </button>
+      </section>
+    );
+  }
 
-  const { targetRole, readinessScore, nextBestStep, skillGaps, academicBridge, verifiedSkillsSummary } =
-    journey;
+  if (!journey.data) return null;
+
+  const { targetRole, readinessScore, skillGaps, verifiedSkillsSummary, diagnosticSummary } =
+    journey.data;
+  const clampedScore = Math.min(100, Math.max(0, Number(readinessScore || 0)));
+  const verifiedTotal =
+    verifiedSkillsSummary.mentorEndorsed +
+    verifiedSkillsSummary.projectVerified +
+    verifiedSkillsSummary.quizVerified;
+  const mappedCoursesCount = displayedAcademicBridge.length;
+
+  // Radial SVG ring geometry
+  const size = 96;
+  const strokeWidth = 8;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
+
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   return (
     <section
       aria-label="Your Continuous Career Journey"
-      className="rounded-3xl border border-sky-500/20 bg-gradient-to-br from-card via-card to-sky-500/[0.06] p-5 sm:p-6 shadow-sm space-y-5"
+      className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      {/* Top Row: Role & Industry Readiness Gauge */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] gap-6 items-center">
+        {/* Left: Role Clarity, Provenance Chips & Priority Skill Gaps */}
+        <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 text-[11px] font-extrabold uppercase tracking-wider">
-              <Compass className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+              <Compass className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
               <span>Your Continuous Journey</span>
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>
-                {verifiedSkillsSummary.mentorEndorsed +
-                  verifiedSkillsSummary.projectVerified +
-                  verifiedSkillsSummary.quizVerified}{" "}
-                Verified Skills
-              </span>
+
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+              ·
             </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight font-heading">
-            Target Role: <span className="text-sky-500">{targetRole.title}</span>
-          </h1>
-          <p className="text-xs text-muted-foreground max-w-2xl">{targetRole.description}</p>
-        </div>
 
-        <div className="flex items-center gap-4 bg-background/70 border border-border rounded-2xl px-4 py-3 shrink-0">
-          <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
-              Industry Readiness
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <span
-                data-testid="journey-readiness-score"
-                className="text-2xl sm:text-3xl font-black text-sky-500 font-heading"
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium tabular-nums">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>{verifiedTotal} Verified Skills</span>
+            </span>
+
+            {mappedCoursesCount > 0 && (
+              <button
+                type="button"
+                onClick={() => scrollToSection("academic-bridge")}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
               >
-                {readinessScore}%
-              </span>
-              <span className="text-[11px] font-semibold text-muted-foreground">Ready</span>
-            </div>
-            <div className="w-28 h-1.5 rounded-full bg-muted overflow-hidden mt-1">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all duration-500"
-                style={{ width: `${readinessScore}%` }}
-              />
-            </div>
-          </div>
-          <Link
-            href="/onboarding"
-            className="text-[11px] font-bold px-3 py-1.5 rounded-xl border border-border hover:bg-muted transition-colors"
-          >
-            Re-run Diagnostic
-          </Link>
-        </div>
-      </div>
-
-      {/* Middle Row: Next Best Step + Top Skill Gaps */}
-      <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
-        {/* Next Best Step Spotlight */}
-        <div className="xl:col-span-2 rounded-2xl border border-sky-500/30 bg-sky-500/[0.07] p-4 flex flex-col justify-between space-y-3">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Recommended Next Best Step</span>
-            </div>
-            <h2 className="text-sm font-extrabold text-foreground">{nextBestStep.title}</h2>
-            <p className="text-xs text-muted-foreground leading-relaxed">{nextBestStep.description}</p>
+                <GraduationCap className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                <span>{mappedCoursesCount} CS Courses Mapped</span>
+              </button>
+            )}
           </div>
 
-          {nextBestStep.actionType === "route" ? (
-            <Link
-              href={nextBestStep.target}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold transition-colors"
-            >
-              <span>{nextBestStep.ctaLabel}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onSelectTab(nextBestStep.target)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold transition-colors"
-            >
-              <span>{nextBestStep.ctaLabel}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] leading-tight text-slate-900 dark:text-slate-50">
+              Target Role:{" "}
+              <span className="text-sky-700 dark:text-sky-400">{targetRole.title}</span>
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+              {isColdStart || !diagnosticSummary.completed
+                ? "Complete your 2-minute baseline diagnostic to map your target role, CS prerequisites, and personalized skill trajectory."
+                : targetRole.description}
+            </p>
+          </div>
+
+          {/* Compact Interactive Priority Skill Gap Chips */}
+          {skillGaps.length > 0 && (
+            <div className="pt-1 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                  Top Skill Gaps to Close
+                </span>
+                {onSelectTab && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab("Career Center")}
+                    className="text-xs font-medium text-sky-700 dark:text-sky-400 hover:text-sky-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 rounded"
+                  >
+                    Full skill matrix
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {skillGaps.map((gapItem) => {
+                  const hasGap = gapItem.gap > 0;
+                  return (
+                    <button
+                      key={gapItem.skillName}
+                      type="button"
+                      onClick={() => scrollToSection("verified-skills")}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-slate-800 dark:text-slate-100 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
+                        hasGap
+                          ? "bg-amber-50/75 dark:bg-amber-500/10 hover:bg-amber-50 dark:hover:bg-amber-500/20 border-amber-200/80 dark:border-amber-500/30"
+                          : "bg-emerald-50/75 dark:bg-emerald-500/10 hover:bg-emerald-50 dark:hover:bg-emerald-500/20 border-emerald-200/80 dark:border-emerald-500/30"
+                      }`}
+                      title={`Jump to ${gapItem.skillName} in Verified Skill Engine`}
+                    >
+                      <span className="truncate max-w-[190px]">{gapItem.skillName}</span>
+                      <span
+                        className={`tabular-nums ${
+                          hasGap
+                            ? "text-slate-500 dark:text-slate-400"
+                            : "text-emerald-700 dark:text-emerald-300 font-semibold"
+                        }`}
+                      >
+                        {gapItem.currentScore}/{gapItem.targetScore}
+                      </span>
+                      {hasGap && (
+                        <span className="inline-flex items-center text-amber-700 dark:text-amber-300 font-semibold tabular-nums">
+                          <ArrowDownRight className="h-3 w-3" />-{gapItem.gap}%
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </div>
 
-        {/* Top 3 Skill Gaps to Close */}
-        <div className="xl:col-span-3 rounded-2xl border border-border bg-background/60 p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
-              <Target className="h-3.5 w-3.5 text-amber-500" />
-              <span>Top Skill Gaps to Close</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onSelectTab("Career Center")}
-              className="text-[11px] font-bold text-sky-500 hover:underline"
-            >
-              Full Skill Matrix
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {skillGaps.map((gapItem) => (
-              <div
-                key={gapItem.skillName}
-                className="rounded-xl border border-border bg-card p-3 flex flex-col justify-between space-y-2"
+        {/* Right: Precision Radial Readiness Gauge + Tier 2 Action */}
+        <div className="flex lg:flex-col items-center justify-between lg:justify-center gap-4 lg:gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-100 dark:border-slate-800 lg:pl-6 shrink-0">
+          <div className="flex items-center lg:flex-col gap-3 lg:gap-1.5">
+            <div className="relative w-24 h-24 shrink-0">
+              <svg
+                width={size}
+                height={size}
+                viewBox={`0 0 ${size} ${size}`}
+                className="-rotate-90"
+                aria-hidden="true"
               >
-                <div className="space-y-1">
-                  <div className="flex items-start justify-between gap-1.5">
-                    <span className="text-xs font-extrabold leading-tight line-clamp-2">
-                      {gapItem.skillName}
-                    </span>
-                    <span className="text-[11px] font-black text-amber-600 dark:text-amber-400 shrink-0">
-                      {gapItem.currentScore}/{gapItem.targetScore}
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-amber-500"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.round((gapItem.currentScore / Math.max(1, gapItem.targetScore)) * 100)
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  {gapItem.courseTitle && (
-                    <div className="text-[10px] text-muted-foreground line-clamp-1 flex items-center gap-1 pt-0.5">
-                      <BookOpen className="h-3 w-3 text-sky-500 shrink-0" />
-                      <span>{gapItem.courseTitle}</span>
-                    </div>
-                  )}
-                </div>
-
-                <Link
-                  href={gapItem.actionHref}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline"
+                <circle
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={radius}
+                  fill="none"
+                  strokeWidth={strokeWidth}
+                  className="stroke-slate-100 dark:stroke-slate-800"
+                />
+                <circle
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={radius}
+                  fill="none"
+                  strokeWidth={strokeWidth}
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  className={`transition-[stroke-dashoffset] duration-700 ease-out ${
+                    clampedScore >= 80
+                      ? "stroke-emerald-600 dark:stroke-emerald-400"
+                      : clampedScore > 0
+                      ? "stroke-sky-600 dark:stroke-sky-400"
+                      : "stroke-slate-300 dark:stroke-slate-700"
+                  }`}
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span
+                  data-testid="journey-readiness-score"
+                  className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 tabular-nums leading-none"
                 >
-                  <span>{gapItem.gap > 0 ? `Close +${gapItem.gap}% Gap` : "Practice Mastery"}</span>
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
+                  {clampedScore}%
+                </span>
               </div>
-            ))}
+            </div>
+            <div className="text-left lg:text-center">
+              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                Industry Readiness
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {clampedScore === 0
+                  ? "Baseline not set"
+                  : clampedScore >= 80
+                  ? "Interview ready"
+                  : "On track"}
+              </div>
+            </div>
           </div>
+
+          <Link
+            href="/onboarding"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:border-slate-300 text-xs font-medium shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+            <span>
+              {isColdStart || clampedScore === 0
+                ? "Take Readiness Diagnostic"
+                : "Re-run Diagnostic"}
+            </span>
+          </Link>
         </div>
       </div>
-
-      {/* Bottom Strip: Academic-to-Industry Bridge Preview */}
-      {academicBridge.length > 0 && (
-        <div className="pt-2 border-t border-border/60 flex flex-col md:flex-row md:items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-muted-foreground font-semibold">
-            <GraduationCap className="h-4 w-4 text-purple-500 shrink-0" />
-            <span>Academic CS Bridge:</span>
-            <span className="text-foreground font-bold">{academicBridge[0].subject}</span>
-            <span className="hidden sm:inline">-&gt; {academicBridge[0].industryBridge}</span>
-          </div>
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>
-              {academicBridge.filter((a) => a.completed).length}/{academicBridge.length} CS Core Mapped
-            </span>
-          </span>
-        </div>
-      )}
     </section>
   );
 }

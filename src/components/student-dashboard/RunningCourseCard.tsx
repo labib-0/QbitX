@@ -1,281 +1,305 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { PlayCircle, BookOpen, CheckCircle2, Award, Sparkles, ChevronDown, AlertCircle, RefreshCw, PlusCircle } from "lucide-react";
+import {
+  PlayCircle,
+  BookOpen,
+  AlertCircle,
+  RefreshCw,
+  PlusCircle,
+  Sparkles,
+  ArrowRight,
+  CheckCircle2,
+} from "lucide-react";
+import { useStudentDashboard } from "./StudentDashboardContext";
 
-interface RunningCourseCardProps {
-  onContinueCourse: () => void;
-  onViewOutline: () => void;
-}
+export function RunningCourseCard() {
+  const { dashboard, spotlight, courses, setSpotlightOverride, refreshDashboard } =
+    useStudentDashboard();
 
-interface EnrolledCourseData {
-  courseId: string;
-  courseTitle: string;
-  courseSlug: string;
-  category: string;
-  difficulty: string;
-  thumbnailUrl?: string | null;
-  instructorName?: string | null;
-  progressPercent: number;
-  status: string;
-}
-
-export function RunningCourseCard({ onContinueCourse, onViewOutline }: RunningCourseCardProps) {
-  const [course, setCourse] = useState<EnrolledCourseData | null>(null);
-  const [nextLessonId, setNextLessonId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showGrade, setShowGrade] = useState(false);
-
-  const fetchActiveEnrollment = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const dashRes = await fetch("/api/student/dashboard");
-      const dashJson = await dashRes.json();
-
-      if (!dashRes.ok || !dashJson.success) {
-        throw new Error(dashJson.error || "Failed to load student dashboard");
-      }
-
-      const activeCourse: EnrolledCourseData | null = dashJson.data?.recentCourse || null;
-
-      setCourse(activeCourse);
-
-      if (!activeCourse) {
-        setNextLessonId(null);
-        return;
-      }
-
-      // Fetch course detail to determine first or next lesson ID
-      try {
-        const courseRes = await fetch(`/api/content/courses/${activeCourse.courseId}`);
-        const courseJson = await courseRes.json();
-        if (courseRes.ok && courseJson.success && courseJson.data?.modules) {
-          let foundLessonId: string | null = null;
-          for (const mod of courseJson.data.modules) {
-            if (mod.lessons && mod.lessons.length > 0) {
-              foundLessonId = mod.lessons[0].id;
-              break;
-            }
-          }
-          setNextLessonId(foundLessonId);
-        }
-      } catch {
-        // Fallback: navigation will proceed with courseId only
-        setNextLessonId(null);
-      }
-    } catch (err: unknown) {
-      console.error("RunningCourseCard load error:", err);
-      setError((err instanceof Error ? err.message : "") || "Failed to load active course enrollment");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const course = spotlight.course;
+  const [nextLessonInfo, setNextLessonInfo] = useState<{
+    courseId: string;
+    lessonId: string | null;
+    lessonTitle: string | null;
+  }>({ courseId: "", lessonId: null, lessonTitle: null });
 
   useEffect(() => {
+    if (!course?.courseId) return;
     let active = true;
-    void Promise.resolve().then(() => {
-      if (active) void fetchActiveEnrollment();
-    });
+    const targetId = course.courseId;
+
+    fetch(`/api/content/courses/${encodeURIComponent(targetId)}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (!active || !json.success || !Array.isArray(json.data?.modules)) return;
+        let foundId: string | null = null;
+        let foundTitle: string | null = null;
+        for (const mod of json.data.modules) {
+          if (Array.isArray(mod.lessons) && mod.lessons.length > 0) {
+            foundId = mod.lessons[0].id;
+            foundTitle = mod.lessons[0].title || null;
+            break;
+          }
+        }
+        setNextLessonInfo({ courseId: targetId, lessonId: foundId, lessonTitle: foundTitle });
+      })
+      .catch(() => {
+        if (active) setNextLessonInfo({ courseId: targetId, lessonId: null, lessonTitle: null });
+      });
+
     return () => {
       active = false;
     };
-  }, [fetchActiveEnrollment]);
+  }, [course?.courseId]);
 
-  if (loading) {
+  if (dashboard.loading && !dashboard.data) {
     return (
-      <div className="rounded-3xl border border-border/80 bg-card p-8 shadow-lg flex items-center justify-center space-x-3 text-muted-foreground min-h-[220px]">
-        <RefreshCw className="h-5 w-5 animate-spin text-sky-500" />
-        <span className="text-xs font-bold font-heading uppercase tracking-wider">Loading Active Course...</span>
-      </div>
+      <div className="h-[230px] rounded-2xl bg-slate-200/70 dark:bg-slate-800/60 animate-pulse border border-slate-200/70 dark:border-slate-800" />
     );
   }
 
-  if (error) {
+  if (dashboard.error && !dashboard.data) {
     return (
-      <div className="rounded-3xl border border-red-500/30 bg-red-500/5 p-6 sm:p-8 space-y-4">
-        <div className="flex items-center gap-3 text-red-500">
-          <AlertCircle className="h-5 w-5" />
-          <h3 className="font-extrabold text-sm font-heading">Unable to load active enrollment</h3>
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Unable to load active course
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400">{dashboard.error}</p>
+          </div>
         </div>
-        <p className="text-xs text-muted-foreground">{error}</p>
         <button
-          onClick={fetchActiveEnrollment}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-500 text-white text-xs font-bold hover:bg-red-600 transition-colors"
+          type="button"
+          onClick={() => void refreshDashboard()}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 transition-colors shrink-0"
         >
           <RefreshCw className="h-3.5 w-3.5" />
-          <span>Retry Connection</span>
+          <span>Retry</span>
         </button>
       </div>
     );
   }
 
-  // Empty State: Student is not enrolled in any course yet
+  // Cold-Start Onboarding Spotlight (0 active enrollments)
   if (!course) {
+    const starterCourse = courses.data[0] || null;
     return (
-      <div className="rounded-3xl border border-dashed border-border bg-card/60 p-8 sm:p-10 text-center space-y-4 relative overflow-hidden shadow-sm">
-        <div className="h-14 w-14 rounded-2xl bg-sky-500/10 text-sky-500 mx-auto flex items-center justify-center">
-          <BookOpen className="h-7 w-7" />
+      <section
+        aria-label="Start Your First Track"
+        className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+      >
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-2 max-w-xl">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-sky-700 dark:text-sky-400">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Start Your First Track</span>
+            </span>
+            <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-50 tracking-tight">
+              {starterCourse ? starterCourse.title : "Begin your engineering roadmap"}
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              {starterCourse
+                ? starterCourse.description
+                : "Enroll in a guided QbitX track to unlock interactive lessons, AI code reviews, and verified skill progress."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {starterCourse ? (
+              <Link
+                href={`/student/workspace?courseId=${starterCourse.id}`}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+              >
+                <PlayCircle className="h-4 w-4" />
+                <span>Start First Lesson</span>
+              </Link>
+            ) : (
+              <Link
+                href="/courses"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium shadow-xs transition-colors"
+              >
+                <PlusCircle className="h-4 w-4" />
+                <span>Browse Guided Courses</span>
+              </Link>
+            )}
+
+            <Link
+              href="/courses"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-sm font-medium transition-colors"
+            >
+              <span>Course Outline</span>
+            </Link>
+          </div>
         </div>
-        <div className="space-y-1.5 max-w-md mx-auto">
-          <h3 className="text-xl font-extrabold text-foreground font-heading">No Active Course Enrollment</h3>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            You are not currently enrolled in an active course. Explore the curriculum catalog below to begin your hands-on software engineering journey.
-          </p>
-        </div>
-        <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-          <Link
-            href="/courses"
-            className="inline-flex items-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white px-6 py-3 text-xs font-extrabold transition-all shadow-md shadow-sky-500/20 hover:scale-[1.02]"
-          >
-            <PlusCircle className="h-4 w-4" />
-            <span>Browse Guided Courses</span>
-          </Link>
-          <button
-            type="button"
-            onClick={onViewOutline}
-            className="inline-flex items-center gap-2 rounded-xl border border-border px-5 py-3 text-xs font-bold hover:bg-muted transition-all"
-          >
-            <span>Explore Catalog Below</span>
-          </button>
-        </div>
-      </div>
+      </section>
     );
   }
 
-  const workspaceHref = nextLessonId
-    ? `/student/workspace?courseId=${course.courseId}&lessonId=${nextLessonId}`
+  const resolvedLessonId =
+    nextLessonInfo.courseId === course.courseId ? nextLessonInfo.lessonId : null;
+  const resolvedLessonTitle =
+    nextLessonInfo.courseId === course.courseId ? nextLessonInfo.lessonTitle : null;
+
+  const workspaceHref = resolvedLessonId
+    ? `/student/workspace?courseId=${course.courseId}&lessonId=${resolvedLessonId}`
     : `/student/workspace?courseId=${course.courseId}`;
 
+  const progress = Math.min(100, Math.max(0, Number(course.progressPercent || 0)));
+  const isCompleted = progress >= 100 || course.status === "completed";
   const thumbnail =
     course.thumbnailUrl ||
     "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=800";
 
-  const isCompleted = course.progressPercent >= 100 || course.status === "completed";
+  const reasonLabel = isCompleted
+    ? "Completed Track"
+    : spotlight.reason === "top-gap"
+      ? "Recommended to Close Top Gap"
+      : "Last Active";
 
   return (
-    <div className="relative rounded-3xl border border-border/80 bg-card p-6 sm:p-8 shadow-lg hover:border-sky-500/40 transition-all overflow-hidden">
-      {/* Decorative Subtle Background Glow */}
-      <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
-
-      <div className="flex flex-col md:flex-row items-stretch gap-8 relative z-10">
-        {/* Left: Thumbnail Image */}
-        <div className="relative w-full md:w-80 h-52 rounded-2xl overflow-hidden bg-muted shrink-0 shadow-md">
+    <section
+      aria-label="Continue Learning"
+      className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    >
+      <div className="grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)]">
+        {/* Left Thumbnail */}
+        <div className="relative h-48 md:h-auto md:min-h-[220px] bg-slate-900 overflow-hidden">
           <Image
             src={thumbnail}
             alt={course.courseTitle}
             fill
+            sizes="(max-width: 768px) 100vw, 260px"
             className="object-cover"
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-          <div className="absolute bottom-3 left-3 text-white flex items-center gap-1.5">
-            <span className="text-[11px] font-extrabold uppercase bg-sky-500 px-3 py-1 rounded-lg shadow-sm flex items-center gap-1">
-              <Sparkles className="h-3 w-3" /> {isCompleted ? "Completed Course" : "Running Course"}
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent" />
+          <div className="absolute bottom-3 left-3">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-950/65 backdrop-blur-sm text-white text-[11px] font-medium">
+              {course.category}
             </span>
           </div>
         </div>
 
-        {/* Right: Course Details & Progress */}
-        <div className="flex-1 flex flex-col justify-between space-y-4 w-full">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-block text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-3.5 py-1 rounded-full border border-amber-500/20 font-heading">
-                {course.category} • {course.difficulty}
+        {/* Right Content */}
+        <div className="p-5 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${isCompleted
+                  ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-500/30"
+                  : "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200/80 dark:border-sky-500/30"
+                  }`}
+              >
+                {isCompleted ? (
+                  <CheckCircle2 className="h-3 w-3" />
+                ) : (
+                  <Sparkles className="h-3 w-3" />
+                )}
+                <span>{reasonLabel}</span>
               </span>
+              <span className="capitalize">{course.difficulty}</span>
               {course.instructorName && (
-                <span className="text-xs text-muted-foreground font-medium">
-                  Instructor: <strong className="text-foreground">{course.instructorName}</strong>
-                </span>
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate">
+                    <span className="text-slate-700 dark:text-slate-300 font-medium">
+                      {course.instructorName}
+                    </span>
+                  </span>
+                </>
               )}
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground font-heading tracking-tight leading-snug">
-              {course.courseTitle}
-            </h2>
+
+            <div className="space-y-1">
+              <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-50 tracking-[-0.01em] leading-snug">
+                {course.courseTitle}
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-400 line-clamp-1">
+                {resolvedLessonTitle
+                  ? `Up next: ${resolvedLessonTitle}`
+                  : isCompleted
+                    ? "All lessons completed — review concepts or access your certificate."
+                    : "Continue right where you left off inside the AI-assisted workspace."}
+              </p>
+            </div>
           </div>
 
           {/* Progress Bar */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold">
-              <span className="text-muted-foreground">Overall Completion Progress</span>
-              <span className="text-emerald-500 font-extrabold text-sm">{course.progressPercent}%</span>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-600 dark:text-slate-400">
+                Course Progress
+              </span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                {progress}% complete
+              </span>
             </div>
-            <div className="w-full h-3.5 rounded-full bg-muted overflow-hidden">
+            <div
+              role="progressbar"
+              aria-valuenow={progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${course.courseTitle} completion progress`}
+              className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+            >
               <div
-                className="h-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, Math.max(0, course.progressPercent))}%` }}
+                className={`h-full rounded-full transition-[width] duration-500 ${isCompleted ? "bg-emerald-600 dark:bg-emerald-500" : "bg-sky-600 dark:bg-sky-500"
+                  }`}
+                style={{ width: `${progress}%` }}
               />
             </div>
           </div>
 
-          {/* Completion Status */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <p className="text-xs sm:text-sm font-extrabold text-emerald-500 flex items-center gap-2">
-              <CheckCircle2 className="h-4.5 w-4.5" />
-              <span>
-                {isCompleted
-                  ? "Congratulations! You have completed all lessons in this course."
-                  : `${course.progressPercent}% Completed — Keep up the momentum!`}
-              </span>
-            </p>
-
-            {isCompleted && (
-              <button
-                onClick={() => setShowGrade((v) => !v)}
-                className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 flex items-center gap-1.5 bg-sky-500/10 px-3 py-1.5 rounded-xl border border-sky-500/20 transition-colors"
+          {/* Action Row: Single Tier 1 Primary CTA + Tier 2 Secondary */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href={workspaceHref}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
               >
-                <Award className="h-4 w-4" />
-                <span>Certificate Status</span>
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${showGrade ? "rotate-180" : ""}`} />
-              </button>
-            )}
+                <PlayCircle className="h-4 w-4" />
+                <span>{isCompleted ? "Review Course" : "Resume in Workspace"}</span>
+              </Link>
+
+              <Link
+                href={`/courses/${course.courseId}`}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-slate-300 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+              >
+                <BookOpen className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+                <span>Course Outline</span>
+              </Link>
+            </div>
           </div>
 
-          {/* Primary Action Buttons */}
-          <div className="flex flex-wrap items-center gap-4 pt-2">
-            <Link
-              href={workspaceHref}
-              className="inline-flex items-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white px-6 py-3 text-xs font-extrabold transition-all shadow-md shadow-sky-500/20 hover:scale-[1.02]"
-            >
-              <PlayCircle className="h-4.5 w-4.5" />
-              <span>Continue Course Workspace</span>
-            </Link>
-
-            <button
-              onClick={onViewOutline}
-              className="inline-flex items-center gap-2 rounded-xl border border-sky-500/40 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10 px-6 py-3 text-xs font-extrabold transition-all"
-            >
-              <BookOpen className="h-4.5 w-4.5" />
-              <span>Course Outline</span>
-            </button>
-          </div>
+          {/* Unobtrusive Switcher for Additional In-Progress Courses */}
+          {spotlight.alternatives.length > 0 && (
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-500 dark:text-slate-400 font-medium">
+                Also in progress:
+              </span>
+              {spotlight.alternatives.slice(0, 2).map((alt) => (
+                <button
+                  key={alt.courseId}
+                  type="button"
+                  onClick={() => setSpotlightOverride(alt.courseId)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+                >
+                  <span className="truncate max-w-[210px]">{alt.courseTitle}</span>
+                  <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+                    ({alt.progressPercent}%)
+                  </span>
+                  <ArrowRight className="h-3 w-3 text-sky-600 dark:text-sky-400" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Completion info panel */}
-      {showGrade && isCompleted && (
-        <div className="mt-6 pt-6 border-t border-border/60 animate-in fade-in slide-in-from-top-2 duration-200 relative z-10">
-          <div className="flex items-center justify-between p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
-            <div className="flex items-center gap-3">
-              <Award className="h-6 w-6 text-emerald-500" />
-              <div>
-                <p className="text-xs font-extrabold text-foreground font-heading">Course Requirement Fulfilled (100%)</p>
-                <p className="text-[11px] text-muted-foreground">Your verified certificate of completion is ready in the Certificates tab.</p>
-              </div>
-            </div>
-            <button
-              onClick={onContinueCourse}
-              className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline"
-            >
-              View Certificate Tab →
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+    </section>
   );
 }

@@ -1,243 +1,246 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { 
-  Flame, 
-  CheckCircle2, 
-  Megaphone,
-  BookOpen,
-  RefreshCw
-} from "lucide-react";
-import Link from "next/link";
+import { Check, CheckCircle2, Flame, Sparkles, ArrowRight, Bug, Compass } from "lucide-react";
+import { NoticePanel } from "./NoticePanel";
+import { useStudentDashboard } from "./StudentDashboardContext";
+import { computeLevelProgress } from "./dashboard-view-helpers";
 
-interface DashboardData {
-  stats: {
-    enrolledCoursesCount: number;
-    completedCoursesCount: number;
-    completedLessonsCount: number;
-    averageProgressPercent: number;
-    activeProjectsCount: number;
-    level: number;
-    xp: number;
-  };
-  activeCourses: Array<{
-    courseId: string;
-    courseTitle: string;
-    progressPercent: number;
-  }>;
-  activeProjects: Array<{
-    projectId: string;
-    projectTitle: string;
-    status: string;
-  }>;
-  unreadNotifications: Array<{
-    id: string;
-    title: string;
-    message: string;
-    createdAt: string;
-  }>;
+interface ChecklistItem {
+  id: number;
+  text: string;
+  done: boolean;
+  tag: string;
 }
 
-export function RightSidebar() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+const DEFAULT_ACTIVE_TASKS: ChecklistItem[] = [
+  { id: 1, text: "Review next course lesson video", done: false, tag: "Curriculum" },
+  { id: 2, text: "Commit code progress to GitHub", done: false, tag: "GitHub" },
+  { id: 3, text: "Complete knowledge check quiz", done: false, tag: "Quiz" },
+];
 
-  // Local task checklist with localStorage persistence
-  const [tasks, setTasks] = useState([
-    { id: 1, text: "Review next course lesson video", done: false, tag: "Curriculum" },
-    { id: 2, text: "Commit code progress to GitHub", done: false, tag: "GitHub" },
-    { id: 3, text: "Test knowledge check quiz assessment", done: false, tag: "Quiz" },
-  ]);
+const DEFAULT_COLD_START_TASKS: ChecklistItem[] = [
+  { id: 1, text: "Complete baseline career diagnostic", done: false, tag: "Setup" },
+  { id: 2, text: "Map your CS coursework subjects", done: false, tag: "Bridge" },
+  { id: 3, text: "Start your first guided lesson", done: false, tag: "Track" },
+];
+
+interface RightSidebarProps {
+  onOpenAIAssistant?: (starterPrompt?: string) => void;
+}
+
+export function RightSidebar({ onOpenAIAssistant }: RightSidebarProps) {
+  const { dashboard, isColdStart } = useStudentDashboard();
+  const [tasks, setTasks] = useState<ChecklistItem[]>(DEFAULT_ACTIVE_TASKS);
+  const [hasSavedTasks, setHasSavedTasks] = useState(false);
 
   useEffect(() => {
     void Promise.resolve().then(() => {
       try {
-        const savedTasks = localStorage.getItem("qbitx_student_checklist");
-        if (savedTasks) {
-          setTasks(JSON.parse(savedTasks));
-        }
-      } catch {}
-    });
-
-    async function fetchDashboardSummary() {
-      try {
-        const res = await fetch("/api/student/dashboard");
-        const json = await res.json();
-        if (res.ok && json.success && json.data) {
-          setData(json.data);
-        } else {
-          setData({
-            stats: {
-              enrolledCoursesCount: 0,
-              completedCoursesCount: 0,
-              completedLessonsCount: 0,
-              averageProgressPercent: 0,
-              activeProjectsCount: 0,
-              level: 1,
-              xp: 0,
-            },
-            activeCourses: [],
-            activeProjects: [],
-            unreadNotifications: [],
-          });
+        const saved = localStorage.getItem("qbitx_student_checklist");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setTasks(parsed);
+            setHasSavedTasks(true);
+          }
         }
       } catch {
-        setData({
-          stats: {
-            enrolledCoursesCount: 0,
-            completedCoursesCount: 0,
-            completedLessonsCount: 0,
-            averageProgressPercent: 0,
-            activeProjectsCount: 0,
-            level: 1,
-            xp: 0,
-          },
-          activeCourses: [],
-          activeProjects: [],
-          unreadNotifications: [],
-        });
-      } finally {
-        setLoading(false);
+        // ignore storage errors
       }
-    }
-
-    fetchDashboardSummary();
+    });
   }, []);
 
+  const displayedTasks = hasSavedTasks
+    ? tasks
+    : isColdStart
+    ? DEFAULT_COLD_START_TASKS
+    : tasks;
+
   const toggleTask = (id: number) => {
-    const updated = tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
+    const updated = displayedTasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
     setTasks(updated);
+    setHasSavedTasks(true);
     try {
       localStorage.setItem("qbitx_student_checklist", JSON.stringify(updated));
-    } catch {}
+    } catch {
+      // ignore storage errors
+    }
   };
 
-  const completedCount = tasks.filter((t) => t.done).length;
+  const level = dashboard.data?.stats?.level ?? 1;
+  const xp = dashboard.data?.stats?.xp ?? 0;
+  const completedLessonsCount = dashboard.data?.stats?.completedLessonsCount ?? 0;
+
+  const { xpToNextLevel, progressPercent: levelProgressPct } = computeLevelProgress(xp, 500);
+
+  const completedTasksCount = displayedTasks.filter((t) => t.done).length;
 
   return (
-    <aside className="hidden xl:block w-80 border-l border-border/40 bg-card/40 backdrop-blur-md p-4 space-y-6 shrink-0 h-[calc(100vh-4rem)] sticky top-16 z-20 overflow-y-auto custom-scrollbar">
-      {/* 1. Academic Level & XP Card */}
-      <div className="rounded-2xl border border-sky-500/20 bg-gradient-to-br from-sky-500/10 via-indigo-500/5 to-transparent p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sky-500 font-bold text-sm font-heading">
-            <Flame className="h-5 w-5 animate-pulse" />
-            <span>Academic Level</span>
-          </div>
-          <span className="text-xs font-mono font-extrabold text-sky-500 bg-sky-500/20 px-2.5 py-0.5 rounded-full font-heading">
-            Level {data?.stats?.level || 1}
-          </span>
-        </div>
-        <p className="text-xs text-muted-foreground leading-snug">
-          Total Earned XP: <strong className="text-foreground">{data?.stats?.xp || 0} XP</strong> across{" "}
-          <strong className="text-foreground">{data?.stats?.completedLessonsCount || 0}</strong> completed lessons.
-        </p>
-      </div>
-
-      {/* 2. Today's Tasks Checklist */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold text-sm text-foreground flex items-center gap-2 font-heading">
-            <CheckCircle2 className="h-4 w-4 text-sky-500" />
-            <span>Today&apos;s Focus Checklist</span>
-          </h3>
-          <span className="text-xs font-semibold text-muted-foreground">
-            {completedCount}/{tasks.length} Done
-          </span>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
-          <div 
-            className="h-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all duration-300"
-            style={{ width: `${(completedCount / tasks.length) * 100}%` }}
-          />
-        </div>
-
-        <div className="space-y-2 pt-1">
-          {tasks.map((task) => (
-            <div
-              key={task.id}
-              onClick={() => toggleTask(task.id)}
-              className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer ${
-                task.done
-                  ? "bg-emerald-500/5 border-emerald-500/20 text-muted-foreground line-through opacity-80"
-                  : "bg-card hover:bg-muted/60 border-border text-foreground"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={task.done}
-                onChange={() => {}}
-                className="mt-0.5 h-4 w-4 rounded border-border text-sky-500 focus:ring-sky-500 cursor-pointer"
-              />
-              <div className="flex-1 text-xs font-medium leading-snug">
-                <span>{task.text}</span>
-                <span className="block text-[10px] text-muted-foreground mt-0.5 no-underline font-normal">
-                  {task.tag}
-                </span>
+    <aside
+      aria-label="Daily momentum, updates, and AI copilot"
+      className="w-full space-y-5 xl:sticky xl:top-20"
+    >
+      {/* Card 1: Daily Momentum (Academic Level + Today's Focus Checklist) */}
+      <section
+        aria-label="Daily Momentum"
+        className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+      >
+        {/* Top Band: Level & XP */}
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                <Flame
+                  className={`h-3.5 w-3.5 ${
+                    xp > 0 ? "text-amber-500" : "text-slate-400"
+                  }`}
+                />
+                <span>Academic Level</span>
+              </span>
+              <div className="text-base font-bold text-slate-900 dark:text-slate-50 tabular-nums mt-0.5">
+                Level {level}
               </div>
             </div>
-          ))}
+
+            <span className="px-2.5 py-1 rounded-full bg-sky-50 dark:bg-sky-500/15 border border-sky-200/80 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs font-semibold tabular-nums shrink-0">
+              {xp.toLocaleString()} XP
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <div
+              role="progressbar"
+              aria-valuenow={levelProgressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Level ${level} XP progress`}
+              className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+            >
+              <div
+                className="h-full rounded-full bg-sky-600 dark:bg-sky-500 transition-[width] duration-500"
+                style={{ width: `${levelProgressPct}%` }}
+              />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              {xp === 0
+                ? "Complete your first lesson to earn 50 XP"
+                : `${completedLessonsCount} completed ${
+                    completedLessonsCount === 1 ? "lesson" : "lessons"
+                  } · ${xpToNextLevel.toLocaleString()} XP to Level ${level + 1}`}
+            </p>
+          </div>
         </div>
-      </div>
 
-      {/* 3. Active Enrolled Courses */}
-      <div className="space-y-3">
-        <h3 className="font-bold text-sm text-foreground flex items-center gap-2 font-heading">
-          <BookOpen className="h-4 w-4 text-purple-500" />
-          <span>Curriculum Progress</span>
-        </h3>
+        <div className="my-4 border-t border-slate-100 dark:border-slate-800" />
 
-        {loading ? (
-          <div className="p-4 text-center text-xs text-muted-foreground">
-            <RefreshCw className="h-4 w-4 animate-spin mx-auto mb-1 text-sky-500" />
-            <span>Syncing progress...</span>
+        {/* Bottom Band: Today's Focus Checklist */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+              <span>Today&apos;s Focus</span>
+            </h2>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+              {completedTasksCount}/{displayedTasks.length} done
+            </span>
           </div>
-        ) : !data?.activeCourses || data.activeCourses.length === 0 ? (
-          <div className="p-3 rounded-xl bg-card border border-border text-xs text-muted-foreground text-center">
-            No active courses enrolled yet.
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {data.activeCourses.slice(0, 3).map((c) => (
-              <Link
-                key={c.courseId}
-                href={`/student/workspace?courseId=${c.courseId}`}
-                className="block p-3 rounded-xl bg-card border border-border space-y-1.5 hover:border-sky-500/40 transition-colors"
+
+          <div className="space-y-1.5">
+            {displayedTasks.map((task) => (
+              <button
+                key={task.id}
+                type="button"
+                role="checkbox"
+                aria-checked={task.done}
+                onClick={() => toggleTask(task.id)}
+                className={`w-full min-h-[42px] px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
+                  task.done
+                    ? "bg-emerald-50/50 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/20"
+                    : "bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800 border-slate-200/70 dark:border-slate-700/70"
+                }`}
               >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-foreground truncate max-w-[170px] font-heading">{c.courseTitle}</span>
-                  <span className="text-[10px] font-bold text-sky-500">{c.progressPercent}%</span>
-                </div>
-                <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-sky-500"
-                    style={{ width: `${c.progressPercent}%` }}
-                  />
-                </div>
-              </Link>
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className={`h-4 w-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                      task.done
+                        ? "bg-sky-600 border-sky-600 text-white"
+                        : "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600"
+                    }`}
+                  >
+                    {task.done && <Check className="h-3 w-3 stroke-[3]" />}
+                  </span>
+                  <span
+                    className={`text-[13px] leading-snug ${
+                      task.done
+                        ? "line-through text-slate-400 dark:text-slate-500"
+                        : "text-slate-700 dark:text-slate-200 font-medium"
+                    }`}
+                  >
+                    {task.text}
+                  </span>
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                  {task.tag}
+                </span>
+              </button>
             ))}
           </div>
-        )}
-      </div>
-
-      {/* 4. Platform Announcements & Notifications */}
-      <div className="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-3.5 space-y-2 text-xs">
-        <div className="flex items-center gap-2 font-bold text-sky-600 dark:text-sky-400 font-heading">
-          <Megaphone className="h-4 w-4" />
-          <span>Platform Announcements</span>
         </div>
-        {data?.unreadNotifications && data.unreadNotifications.length > 0 ? (
-          <div className="space-y-1">
-            <p className="font-bold text-foreground">{data.unreadNotifications[0].title}</p>
-            <p className="text-muted-foreground leading-relaxed">{data.unreadNotifications[0].message}</p>
+      </section>
+
+      {/* Card 2: Unified Updates & Notices */}
+      <NoticePanel />
+
+      {/* Card 3: Docked AI Study Copilot Launcher (Replaces Overlapping Floating Pill) */}
+      <section
+        aria-label="QbitX AI Study Copilot"
+        className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 to-slate-800 text-white p-5 space-y-4 shadow-sm"
+      >
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-sky-300">
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>QbitX AI Copilot · Multi-Agent</span>
           </div>
-        ) : (
-          <p className="text-muted-foreground leading-relaxed">
-            Welcome to QbitX! Build industry-grade software engineering projects with real-time AI mentoring.
+          <p className="text-sm text-slate-100 font-medium leading-snug">
+            Stuck on a bug, concept, or system design trade-off?
           </p>
-        )}
-      </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              onOpenAIAssistant?.("Help me debug a TypeScript or PostgreSQL error step by step.")
+            }
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-medium text-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          >
+            <Bug className="h-3.5 w-3.5 text-sky-300" />
+            <span>Debug my code</span>
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenAIAssistant?.("Explain my top skill gap topic with a concise real-world example.")
+            }
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-medium text-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          >
+            <Compass className="h-3.5 w-3.5 text-sky-300" />
+            <span>Explain a gap topic</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onOpenAIAssistant?.()}
+          aria-label="Open AI Mentor Support"
+          className="w-full h-9 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+        >
+          <span>Open AI Mentor</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </section>
     </aside>
   );
 }

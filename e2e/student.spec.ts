@@ -170,7 +170,7 @@ test.describe("Student End-to-End Browser Journey", () => {
     await ensureStudentLoggedIn(page);
     await page.goto("/student/dashboard");
     await page.waitForLoadState("domcontentloaded");
-    await expect(page.locator("text=Cohort Notice Board").first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("text=Updates & Notices").first()).toBeVisible({ timeout: 10000 });
 
     const skipTour = page.getByRole("button", { name: /Skip Tour/i });
     const hasTour = await skipTour

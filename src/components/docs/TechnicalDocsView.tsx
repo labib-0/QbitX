@@ -1,461 +1,399 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import type { LiveSystemStatusPayload } from "./LiveAISystemsView";
 import {
-  Layers,
-  Cpu,
-  Database,
-  Workflow,
-  Sparkles,
-  GitBranch,
-  Gauge,
-  CheckCircle2,
-  Activity,
-  Server,
-  Lock,
-} from "lucide-react";
-import { ArchitectureDiagramSvg } from "./ArchitectureDiagramSvg";
-import { DataFlowDiagramSvg } from "./DataFlowDiagramSvg";
-import {
-  featureMatrix,
-  techStackItems,
-  roadmapQuarters,
-  changelogEntries,
-  securityRbacPolicies,
-  dataPrivacyPillars,
   aiLayerSpecifications,
+  changelogEntries,
+  dataPrivacyPillars,
+  featureMatrix,
   performanceScalabilitySpecs,
+  roadmapQuarters,
+  securityRbacPolicies,
+  techStackItems,
 } from "@/lib/docsData";
 
 interface TechnicalDocsViewProps {
-  searchQuery?: string;
   systemStatus?: LiveSystemStatusPayload | null;
   onOpenLiveSystems?: () => void;
 }
 
+const TOC_ITEMS = [
+  { id: "wp-overview", label: "System Overview" },
+  { id: "wp-dual-ai", label: "Dual AI & Memory" },
+  { id: "wp-router", label: "LLM Router & Tokens" },
+  { id: "wp-rag", label: "Hybrid RAG & Data" },
+  { id: "wp-langgraph", label: "LangGraph.js Agents" },
+  { id: "wp-mcp", label: "MCP Protocol" },
+  { id: "wp-workflows", label: "Workflows & Lifecycle" },
+  { id: "wp-evals", label: "Evaluations Policy" },
+  { id: "wp-deploy", label: "Hobby vs. Localhost" },
+  { id: "wp-features", label: "Feature Matrix" },
+  { id: "wp-changelog", label: "Release Notes" },
+] as const;
+
 export function TechnicalDocsView({
-  searchQuery = "",
   systemStatus,
   onOpenLiveSystems,
 }: TechnicalDocsViewProps) {
-  const [selectedTechCategory, setSelectedTechCategory] = useState<string>("all");
+  const [activeId, setActiveId] = useState<string>(TOC_ITEMS[0].id);
 
-  const filteredFeatures = featureMatrix.filter((item) => {
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      item.feature.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q)
+  useEffect(() => {
+    const sections = TOC_ITEMS.map((item) => document.getElementById(item.id)).filter(
+      (el): el is HTMLElement => Boolean(el)
     );
-  });
+    if (sections.length === 0) return;
 
-  const techCategories = ["all", "Frontend", "Backend & Gateway", "Data Layer", "AI & ML", "Testing & DevOps"];
-
-  const filteredTech = techStackItems.filter((item) => {
-    if (selectedTechCategory !== "all" && item.category !== selectedTechCategory) return false;
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      item.name.toLowerCase().includes(q) ||
-      item.purpose.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q)
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveId(visible[0].target.id);
+        }
+      },
+      { rootMargin: "-90px 0px -65% 0px", threshold: 0.01 }
     );
-  });
+
+    for (const s of sections) observer.observe(s);
+    return () => observer.disconnect();
+  }, []);
+
+  const ragSub = systemStatus?.subsystems.find((s) => s.id === "rag-hybrid");
+  const dbSub = systemStatus?.subsystems.find((s) => s.id === "db-postgres");
 
   return (
-    <div className="space-y-12">
-      {/* Overview Card */}
-      <section id="tech-overview" className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-4">
-        <div className="flex items-center gap-2 text-sky-500 text-xs font-bold font-mono uppercase tracking-wider">
-          <Layers className="h-4 w-4" />
-          <span>System Whitepaper</span>
-        </div>
-        <h2 className="text-2xl font-bold text-foreground font-heading">
-          Technical Architecture & Whitepaper
-        </h2>
-        <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-          QbitX is engineered on a modular hybrid architecture utilizing Next.js 16 (App Router), React 19, Neon Serverless PostgreSQL / Docker pgvector / PGlite with Drizzle ORM (74 tables across migrations 0000–0011), Better-Auth cryptographic RBAC, sliding-window rate limiting, and our unified Multi-LLM + Hybrid RAG + LangGraph.js stack.
+    <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-10 items-start">
+      {/* Sticky Left Table of Contents */}
+      <aside className="hidden lg:block sticky top-20 space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-400 px-3">
+          On this page
         </p>
+        <nav aria-label="Technical whitepaper sections" className="space-y-0.5">
+          {TOC_ITEMS.map((item) => {
+            const active = activeId === item.id;
+            return (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                onClick={() => setActiveId(item.id)}
+                className={`block py-1.5 pl-3 pr-2 text-xs transition-colors border-l-2 ${
+                  active
+                    ? "border-sky-600 text-sky-700 dark:text-sky-400 font-medium"
+                    : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:border-slate-300"
+                }`}
+              >
+                {item.label}
+              </a>
+            );
+          })}
+        </nav>
+      </aside>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-          <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 space-y-1">
-            <span className="text-xs text-muted-foreground">Frontend Delivery</span>
-            <div className="text-sm font-bold text-foreground">Next.js 16 + React 19</div>
-            <p className="text-[11px] text-muted-foreground">Server Components &amp; Sandboxed Web Worker IDE</p>
-          </div>
-          <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 space-y-1">
-            <span className="text-xs text-muted-foreground">Data &amp; Hybrid RAG</span>
-            <div className="text-sm font-bold text-foreground">74 PostgreSQL Tables</div>
-            <p className="text-[11px] text-muted-foreground">
-              {systemStatus
-                ? `${systemStatus.subsystems.find((s) => s.id === "rag-hybrid")?.detail || "Drizzle ORM + pgvector + GIN"}`
-                : "Drizzle ORM across Neon Serverless, pgvector & local PGlite"}
+      {/* Main Editorial Prose Column */}
+      <article className="max-w-3xl space-y-12 min-w-0">
+        {/* 1. System Overview */}
+        <section id="wp-overview" className="space-y-5 scroll-mt-24">
+          <div className="space-y-2">
+            <p className="text-xs font-mono font-medium text-sky-700 dark:text-sky-400">
+              01 · Architecture Whitepaper
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] leading-[1.15] text-slate-950 dark:text-white">
+              QbitX Engineering Architecture
+            </h2>
+            <p className="text-[15px] leading-[1.7] text-slate-600 dark:text-slate-400">
+              QbitX is an AI-native Software Engineering Academy built on Next.js 16.2.10 (App Router, Turbopack), React 19.2.4, TypeScript strict mode, Drizzle ORM (0.45.2), PostgreSQL / Neon Serverless with <code className="font-mono text-[12.5px] text-slate-800 dark:text-slate-200">pgvector</code>, Better-Auth (1.7.25), and Tailwind CSS v4.
             </p>
           </div>
-          <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 space-y-1">
-            <span className="text-xs text-muted-foreground">Multi-LLM &amp; LangGraph</span>
-            <div className="text-sm font-bold text-foreground">Pretrained APIs + Local Ollama</div>
-            <p className="text-[11px] text-muted-foreground">
-              {systemStatus
-                ? `${systemStatus.tokenOptimization.totalLiveCalls} live call(s) tracked; zero LoRA/QLoRA fine-tuning`
-                : "6-stage token pipeline + LangGraph supervisor + MCP"}
-            </p>
-          </div>
-        </div>
 
-        {onOpenLiveSystems && (
-          <div className="pt-1">
+          {/* Minimal Block Architecture Diagram */}
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 p-5 space-y-3">
+            <p className="text-xs font-mono text-slate-500">End-to-end layer topology</p>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+              {[
+                { title: "Portals & Chat", detail: "Student · Mentor · Admin · Quick Chat · /ai-mentor" },
+                { title: "API & Auth", detail: "Next.js Routes · Better-Auth · Rate Limits" },
+                { title: "AI Stack", detail: "Multi-LLM · Token Opt · LangGraph · MCP" },
+                { title: "Data & Events", detail: "Neon PG · pgvector · EventBus · Evals" },
+              ].map((block, idx) => (
+                <div
+                  key={block.title}
+                  className="rounded-lg border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 space-y-1"
+                >
+                  <div className="font-mono text-[11px] text-sky-600 dark:text-sky-400">
+                    0{idx + 1}
+                  </div>
+                  <div className="font-semibold text-slate-900 dark:text-white">{block.title}</div>
+                  <p className="text-xs text-slate-500 leading-snug">{block.detail}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {onOpenLiveSystems && (
             <button
               type="button"
               onClick={onOpenLiveSystems}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 border border-sky-500/30 text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 dark:text-sky-400 hover:text-sky-800 transition-colors"
             >
-              <Activity className="h-3.5 w-3.5" />
-              <span>Open Live AI Systems Telemetry &amp; Eval Benchmarks</span>
+              <span>View live subsystem telemetry</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
 
-      {/* Feature Matrix */}
-      <section id="feature-matrix" className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-6 scroll-mt-24">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-border/60">
-          <div>
-            <h3 className="text-xl font-bold text-foreground font-heading flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-              <span>System Feature Matrix</span>
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Live status mapping of platform capabilities across core modules
-            </p>
-          </div>
-          <span className="text-xs font-mono text-muted-foreground">
-            {filteredFeatures.length} capabilities tracked
-          </span>
-        </div>
-
-        <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-border/70 text-muted-foreground font-semibold">
-                <th className="py-3 px-4">Feature / Module</th>
-                <th className="py-3 px-4">Category</th>
-                <th className="py-3 px-4">Description</th>
-                <th className="py-3 px-4">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/40">
-              {filteredFeatures.map((item, idx) => (
-                <tr key={idx} className="hover:bg-muted/30 transition-colors">
-                  <td className="py-3.5 px-4 font-bold text-foreground font-mono">
-                    {item.feature}
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <span className="px-2 py-0.5 rounded-md bg-muted text-[11px] text-muted-foreground font-medium">
-                      {item.category}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 text-muted-foreground max-w-md leading-relaxed">
-                    {item.description}
-                  </td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold uppercase text-[10px] ${
-                        item.status === "live"
-                          ? "bg-emerald-500/15 text-emerald-500 border border-emerald-500/30"
-                          : item.status === "beta"
-                          ? "bg-sky-500/15 text-sky-500 border border-sky-500/30"
-                          : "bg-amber-500/15 text-amber-500 border border-amber-500/30"
-                      }`}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                      {item.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Architecture Diagram Section */}
-      <section id="architecture-diagram" className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-6 scroll-mt-24">
-        <div>
-          <h3 className="text-xl font-bold text-foreground font-heading flex items-center gap-2">
-            <Server className="h-5 w-5 text-sky-500" />
-            <span>End-to-End Architecture Topology</span>
+        {/* 2. Dual-Interface AI Chatbot & Learner Memory */}
+        <section id="wp-dual-ai" className="pt-8 border-t border-slate-200/80 dark:border-slate-800 space-y-4 scroll-mt-24">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+            Dual-Interface AI Chatbot &amp; Learner Memory
           </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Click any layer in the topology below to inspect its operational role and integration surface.
+          <p className="text-[15px] leading-[1.7] text-slate-600 dark:text-slate-400">
+            Learners interact with one unified persistence layer across two interfaces: the global <code className="font-mono text-[12.5px]">QuickChatWidget</code> mounted in the root layout (with zero-401 public previews and automatic suppression on chat routes) and the full-page 3-pane <code className="font-mono text-[12.5px]">/ai-mentor</code> workspace.
           </p>
-        </div>
-
-        <ArchitectureDiagramSvg />
-      </section>
-
-      {/* Data Flow Diagram Section */}
-      <section id="data-flow-diagram" className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-6 scroll-mt-24">
-        <div>
-          <h3 className="text-xl font-bold text-foreground font-heading flex items-center gap-2">
-            <Workflow className="h-5 w-5 text-purple-500" />
-            <span>Data Flow & Pedagogical Execution Loop</span>
-          </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Traces the student telemetry lifecycle from code keystroke through Socratic reasoning and mentor alerts.
-          </p>
-        </div>
-
-        <DataFlowDiagramSvg />
-      </section>
-
-      {/* Technology Stack Grid */}
-      <section id="tech-stack" className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-6 scroll-mt-24">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/60">
-          <div>
-            <h3 className="text-xl font-bold text-foreground font-heading flex items-center gap-2">
-              <Cpu className="h-5 w-5 text-sky-500" />
-              <span>Technology Stack Inventory</span>
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Production libraries, frameworks, runtime environments, and foundational models.
-            </p>
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+            <div>
+              <strong className="font-medium text-slate-900 dark:text-white">Tables (migration 0012):</strong>{" "}
+              <code className="font-mono text-[12.5px]">ai_conversations</code> (<code className="font-mono text-[12.5px]">mode</code>, <code className="font-mono text-[12.5px]">context_title</code>),{" "}
+              <code className="font-mono text-[12.5px]">ai_messages</code> (<code className="font-mono text-[12.5px]">metadata</code> JSONB for citations, traces, feedback), and{" "}
+              <code className="font-mono text-[12.5px]">ai_session_memories</code>.
+            </div>
+            <div>
+              <strong className="font-medium text-slate-900 dark:text-white">Privacy &amp; Cold Start:</strong>{" "}
+              Every thread and feedback write checks <code className="font-mono text-[12.5px]">session.user.id</code> (returning <code className="font-mono text-[12.5px]">404</code> cross-user). New accounts report honest empty memory baselines, and <code className="font-mono text-[12.5px]">DELETE /api/ai/memory</code> clears summaries without deleting threads.
+            </div>
           </div>
+        </section>
 
-          {/* Category Filter Pills */}
-          <div className="flex flex-wrap gap-1.5">
-            {techCategories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedTechCategory(cat)}
-                className={`px-2.5 py-1 rounded-xl text-xs font-medium transition-all ${
-                  selectedTechCategory === cat
-                    ? "bg-sky-500 text-white shadow-xs"
-                    : "bg-muted/50 text-muted-foreground hover:bg-muted"
-                }`}
+        {/* 3. Multi-Provider LLM Router */}
+        <section id="wp-router" className="pt-8 border-t border-slate-200/80 dark:border-slate-800 space-y-4 scroll-mt-24">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+            Multi-Provider LLM Router &amp; 6-Stage Token Optimization
+          </h3>
+          <p className="text-[15px] leading-[1.7] text-slate-600 dark:text-slate-400">
+            All chat, code-review, and agent calls route through <code className="font-mono text-[12.5px]">src/lib/ai/router.ts</code>, defaulting to <code className="font-mono text-[12.5px]">gemini-3.5-flash-lite</code> (with <code className="font-mono text-[12.5px]">gemini-flash-lite-latest</code> fallback), alongside Anthropic Claude, OpenAI, DeepSeek, Kimi, and optional local Ollama open weights.
+          </p>
+          <div className="divide-y divide-slate-200/80 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900">
+            {aiLayerSpecifications.map((spec) => (
+              <div key={spec.module} className="p-4 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                <div className="space-y-1">
+                  <div className="text-sm font-medium text-slate-900 dark:text-white">{spec.module}</div>
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">{spec.description}</p>
+                </div>
+                <span className="font-mono text-xs text-slate-500 whitespace-nowrap shrink-0">
+                  {spec.latency}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 4. Hybrid RAG & Data Layer */}
+        <section id="wp-rag" className="pt-8 border-t border-slate-200/80 dark:border-slate-800 space-y-4 scroll-mt-24">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+            Hybrid Retrieval &amp; Data Layer (74 Tables · 13 Migrations)
+          </h3>
+          <p className="text-[15px] leading-[1.7] text-slate-600 dark:text-slate-400">
+            Migrations <code className="font-mono text-[12.5px]">0000</code>–<code className="font-mono text-[12.5px]">0012</code> execute idempotently across Neon PostgreSQL, Docker <code className="font-mono text-[12.5px]">pgvector:pg16</code>, and embedded PGlite. Retrieval fuses <code className="font-mono text-[12.5px]">vector(768)</code> HNSW cosine similarity with PostgreSQL <code className="font-mono text-[12.5px]">tsvector</code> GIN full-text search via Reciprocal Rank Fusion (RRF).
+          </p>
+          {(dbSub || ragSub) && (
+            <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 text-xs font-mono text-slate-700 dark:text-slate-300 space-y-1">
+              {dbSub && <div>DB: {dbSub.detail}</div>}
+              {ragSub && <div>RAG: {ragSub.detail}</div>}
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {dataPrivacyPillars.map((p) => (
+              <div
+                key={p.title}
+                className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-1.5"
               >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filteredTech.map((item, idx) => (
-            <div
-              key={idx}
-              className="p-4 rounded-2xl bg-muted/20 border border-border/70 hover:border-sky-500/40 transition-all space-y-2"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sm text-foreground font-mono">{item.name}</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border/60">
-                  {item.version}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">{item.purpose}</p>
-              <div className="text-[10px] text-sky-600 dark:text-sky-400 font-medium">
-                Category: {item.category}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Data Layer & AI Layer Specifications */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Data Layer */}
-        <section id="data-layer" className="p-6 rounded-3xl bg-card border border-border shadow-xs space-y-4 scroll-mt-24">
-          <h3 className="text-lg font-bold text-foreground font-heading flex items-center gap-2">
-            <Database className="h-4 w-4 text-amber-500" />
-            <span>Data Layer & Schema Design</span>
-          </h3>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            59 relational tables are strictly typed in Drizzle ORM (migrations 0000–0005) targeting Neon Serverless PostgreSQL and local PGlite, with indexed foreign keys and JSONB telemetry payloads.
-          </p>
-
-          <div className="space-y-2.5">
-            {dataPrivacyPillars.map((pillar, pIdx) => (
-              <div key={pIdx} className="p-3 rounded-2xl bg-muted/20 border border-border/60 space-y-1">
-                <div className="text-xs font-bold text-foreground">{pillar.title}</div>
-                <div className="text-[11px] text-muted-foreground leading-relaxed">{pillar.description}</div>
+                <div className="text-sm font-medium text-slate-900 dark:text-white">{p.title}</div>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">{p.description}</p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* AI Layer */}
-        <section id="ai-layer" className="p-6 rounded-3xl bg-card border border-border shadow-xs space-y-4 scroll-mt-24">
-          <h3 className="text-lg font-bold text-foreground font-heading flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-purple-500" />
-            <span>AI Layer & Socratic Framework</span>
+        {/* 5. LangGraph.js */}
+        <section id="wp-langgraph" className="pt-8 border-t border-slate-200/80 dark:border-slate-800 space-y-4 scroll-mt-24">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+            Scoped LangGraph.js Multi-Agent Orchestration
           </h3>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Rather than spoon-feeding solutions, QbitX routes requests through AIProviderFactory supporting Gemini, OpenAI, Anthropic, and DemoAI fallback across mentoring, code review, mock interviews, and course authoring.
+          <p className="text-[15px] leading-[1.7] text-slate-600 dark:text-slate-400">
+            Data access, Hybrid RAG, RRF scoring, deduplication, and memory persistence remain in native TypeScript + Drizzle. <code className="font-mono text-[12.5px]">@langchain/langgraph</code> is strictly scoped to <code className="font-mono text-[12.5px]">src/lib/agents/</code> for bounded supervisor state-graph routing (<code className="font-mono text-[12.5px]">maxHops = 4</code>, <code className="font-mono text-[12.5px]">recursionLimit = 8</code>) across Tutor, Code Debugger, and Career Coach over JSON or SSE.
           </p>
+        </section>
 
-          <div className="space-y-2.5">
-            {aiLayerSpecifications.map((spec, sIdx) => (
-              <div key={sIdx} className="p-3 rounded-2xl bg-muted/20 border border-border/60 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-foreground">{spec.module}</span>
-                  <span className="text-[10px] font-mono text-purple-500 bg-purple-500/10 px-2 py-0.5 rounded-full">
-                    {spec.latency}
-                  </span>
+        {/* 6. MCP */}
+        <section id="wp-mcp" className="pt-8 border-t border-slate-200/80 dark:border-slate-800 space-y-4 scroll-mt-24">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+            Model Context Protocol (MCP)
+          </h3>
+          <p className="text-[15px] leading-[1.7] text-slate-600 dark:text-slate-400">
+            Built with <code className="font-mono text-[12.5px]">@modelcontextprotocol/sdk</code>, QbitX exposes 4 real database/RAG tools and 2 architecture/index resources over both <code className="font-mono text-[12.5px]">Streamable HTTP</code> at <code className="font-mono text-[12.5px]">/api/mcp</code> (Better-Auth session or Bearer <code className="font-mono text-[12.5px]">MCP_API_KEY</code>) and a local <code className="font-mono text-[12.5px]">stdio</code> server (<code className="font-mono text-[12.5px]">scripts/mcp-stdio-server.ts</code>).
+          </p>
+        </section>
+
+        {/* 7. Workflows & Data Lifecycle */}
+        <section id="wp-workflows" className="pt-8 border-t border-slate-200/80 dark:border-slate-800 space-y-4 scroll-mt-24">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+            Workflow Automation &amp; Data Lifecycle
+          </h3>
+          <p className="text-[15px] leading-[1.7] text-slate-600 dark:text-slate-400">
+            A unified Trigger-Condition-Action <code className="font-mono text-[12.5px]">WorkflowEngine</code> subscribes to <code className="font-mono text-[12.5px]">EventBus</code> and writes audit trails to <code className="font-mono text-[12.5px]">automation_logs</code>. Outbound/inbound n8n hooks use timing-safe HMAC-SHA256 verification. Heavy Temporal and Dagster workers stay isolated inside <code className="font-mono text-[12.5px]">infra/</code> so Vercel bundles remain lean.
+          </p>
+        </section>
+
+        {/* 8. Evaluations */}
+        <section id="wp-evals" className="pt-8 border-t border-slate-200/80 dark:border-slate-800 space-y-4 scroll-mt-24">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+            Evaluation Framework &amp; No-Fine-Tuning Policy
+          </h3>
+          <p className="text-[15px] leading-[1.7] text-slate-600 dark:text-slate-400">
+            Automated evaluation runs (<code className="font-mono text-[12.5px]">evals/datasets/qbitx-golden.json</code>) compare Naive RAG vs. Hybrid RRF using <code className="font-mono text-[12.5px]">Recall@3</code>, <code className="font-mono text-[12.5px]">Recall@5</code>, <code className="font-mono text-[12.5px]">MRR</code>, and Zod LLM-as-a-Judge scores persisted to <code className="font-mono text-[12.5px]">ai_eval_runs</code>. QbitX intentionally does not use LoRA/QLoRA fine-tuning in this release—relying on grounded pretrained inference and reproducible retrieval metrics.
+          </p>
+        </section>
+
+        {/* 9. Two-Branch Deployment & Security */}
+        <section id="wp-deploy" className="pt-8 border-t border-slate-200/80 dark:border-slate-800 space-y-5 scroll-mt-24">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+            Vercel Hobby (<code className="font-mono text-lg">main</code>) vs. Localhost Showcase (<code className="font-mono text-lg">development</code>)
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
+            {performanceScalabilitySpecs.map((item) => (
+              <div key={item.metric} className="p-4 space-y-0.5">
+                <div className="font-mono text-lg font-semibold text-slate-950 dark:text-white tabular-nums">
+                  {item.value}
                 </div>
-                <div className="text-[11px] text-muted-foreground leading-relaxed">{spec.description}</div>
+                <div className="text-xs font-medium text-slate-700 dark:text-slate-300">{item.metric}</div>
+                <p className="text-xs text-slate-500">{item.description}</p>
               </div>
             ))}
           </div>
-        </section>
-      </div>
-
-      {/* Security & RBAC Matrix */}
-      <section id="security-rbac" className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-5 scroll-mt-24">
-        <div>
-          <h3 className="text-xl font-bold text-foreground font-heading flex items-center gap-2">
-            <Lock className="h-5 w-5 text-emerald-500" />
-            <span>Security Architecture & RBAC Permissions</span>
-          </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Strict role-based access control with cryptographically signed session tokens and route-level guards.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {securityRbacPolicies.map((pol, idx) => (
-            <div key={idx} className="p-4 rounded-2xl bg-muted/20 border border-border/70 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-foreground font-heading uppercase tracking-wide">
-                  {pol.role}
-                </span>
-                <span className="text-[10px] font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                  Verified
-                </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {securityRbacPolicies.map((pol) => (
+              <div key={pol.role} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-1.5">
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">{pol.role}</div>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">{pol.scope}</p>
+                <div className="font-mono text-xs text-slate-500">{pol.guard}</div>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">{pol.scope}</p>
-              <div className="text-[11px] font-mono text-foreground/80 bg-background/50 p-2 rounded-xl border border-border/50">
-                Guard: {pol.guard}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Performance & Scalability */}
-      <section id="scalability" className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-5 scroll-mt-24">
-        <div>
-          <h3 className="text-xl font-bold text-foreground font-heading flex items-center gap-2">
-            <Gauge className="h-5 w-5 text-sky-500" />
-            <span>Performance Targets & Scalability Profile</span>
-          </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Engineered for high concurrent student workspace loads and rapid round-trip AI reasoning.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {performanceScalabilitySpecs.map((item, idx) => (
-            <div key={idx} className="p-4 rounded-2xl bg-muted/30 border border-border/70 text-center space-y-1">
-              <div className="text-xl font-extrabold text-foreground font-mono">{item.value}</div>
-              <div className="text-xs font-bold text-foreground">{item.metric}</div>
-              <p className="text-[10px] text-muted-foreground">{item.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Product Roadmap */}
-      <section id="roadmap" className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-6 scroll-mt-24">
-        <div>
-          <h3 className="text-xl font-bold text-foreground font-heading flex items-center gap-2">
-            <GitBranch className="h-5 w-5 text-sky-500" />
-            <span>Technical & Product Roadmap</span>
-          </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Key architectural milestones and engineering deliverables across upcoming quarters.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {roadmapQuarters.map((quarter, qIdx) => (
-            <div
-              key={qIdx}
-              className={`p-5 rounded-2xl border space-y-3 ${
-                quarter.status === "completed"
-                  ? "bg-emerald-500/5 border-emerald-500/30"
-                  : quarter.status === "in-progress"
-                  ? "bg-sky-500/5 border-sky-500/30"
-                  : "bg-muted/20 border-border/70"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-xs font-mono uppercase text-foreground">
-                  {quarter.quarter}
-                </span>
-                <span
-                  className={`text-[10px] font-mono px-2 py-0.5 rounded-full uppercase font-semibold ${
-                    quarter.status === "completed"
-                      ? "bg-emerald-500/10 text-emerald-500"
-                      : quarter.status === "in-progress"
-                      ? "bg-sky-500/10 text-sky-500"
-                      : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  {quarter.status}
-                </span>
-              </div>
-              <h4 className="text-sm font-bold text-foreground font-heading">{quarter.focus}</h4>
-              <ul className="space-y-1.5 pt-1">
-                {quarter.deliverables.map((item, dIdx) => (
-                  <li key={dIdx} className="text-xs text-muted-foreground flex items-start gap-2">
-                    <span className="text-sky-500 mt-1">•</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Changelog */}
-      <section id="changelog" className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-6 scroll-mt-24">
-        <div>
-          <h3 className="text-xl font-bold text-foreground font-heading flex items-center gap-2">
-            <Activity className="h-5 w-5 text-sky-500" />
-            <span>Changelog & Release Notes</span>
-          </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Detailed record of version releases, features, and security patches.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          {changelogEntries.map((log, lIdx) => (
-            <div key={lIdx} className="p-4 rounded-2xl bg-muted/20 border border-border/70 space-y-2">
-              <div className="flex items-center justify-between">
+            ))}
+          </div>
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-200/80 dark:divide-slate-800">
+            {techStackItems.map((t) => (
+              <div key={t.name} className="px-4 py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded-md">
-                    {log.version}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{log.date}</span>
+                  <span className="font-mono font-medium text-slate-900 dark:text-white">{t.name}</span>
+                  <span className="text-slate-400">·</span>
+                  <span className="text-slate-500">{t.category}</span>
                 </div>
-                <span className="text-[10px] text-sky-500 font-mono font-medium">{log.title}</span>
+                <span className="font-mono text-slate-500">{t.version}</span>
               </div>
-              <ul className="space-y-1 pt-1">
-                {log.changes.map((change, cIdx) => (
-                  <li key={cIdx} className="text-xs text-muted-foreground flex items-start gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{change}</span>
-                  </li>
+            ))}
+          </div>
+        </section>
+
+        {/* 10. Feature Matrix */}
+        <section id="wp-features" className="pt-8 border-t border-slate-200/80 dark:border-slate-800 space-y-4 scroll-mt-24">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+            Shipped Feature Matrix
+          </h3>
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 text-slate-500 font-medium">
+                  <th className="py-2.5 px-4">Capability</th>
+                  <th className="py-2.5 px-4">Domain</th>
+                  <th className="py-2.5 px-4">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {featureMatrix.map((item) => (
+                  <tr key={item.feature} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                    <td className="py-3 px-4 space-y-0.5">
+                      <div className="font-medium text-slate-900 dark:text-white">{item.feature}</div>
+                      <p className="text-slate-500 leading-relaxed max-w-lg">{item.description}</p>
+                    </td>
+                    <td className="py-3 px-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      {item.category}
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-medium capitalize">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            item.status === "live"
+                              ? "bg-emerald-500"
+                              : item.status === "beta"
+                              ? "bg-sky-500"
+                              : "bg-slate-400"
+                          }`}
+                        />
+                        {item.status}
+                      </span>
+                    </td>
+                  </tr>
                 ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* 11. Roadmap & Changelog */}
+        <section id="wp-changelog" className="pt-8 border-t border-slate-200/80 dark:border-slate-800 space-y-6 scroll-mt-24">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+            Roadmap &amp; Release Notes
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {roadmapQuarters.map((q) => (
+              <div
+                key={q.quarter}
+                className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-mono font-medium text-slate-900 dark:text-white">{q.quarter}</span>
+                  <span className="inline-flex items-center gap-1.5 text-slate-500 capitalize">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    {q.status}
+                  </span>
+                </div>
+                <p className="text-xs font-medium text-slate-800 dark:text-slate-200">{q.focus}</p>
+                <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
+                  {q.deliverables.map((d) => (
+                    <li key={d}>· {d}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-4">
+            {changelogEntries.map((entry) => (
+              <div
+                key={entry.version}
+                className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                      {entry.version}
+                    </span>
+                    <span className="text-slate-400">·</span>
+                    <span className="text-slate-500">{entry.date}</span>
+                  </div>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">{entry.title}</span>
+                </div>
+                <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {entry.changes.map((c) => (
+                    <li key={c}>· {c}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      </article>
     </div>
   );
 }

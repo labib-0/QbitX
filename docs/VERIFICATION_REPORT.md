@@ -69,3 +69,19 @@ curl -s -X POST http://localhost:3000/api/mcp \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+
+---
+
+## v2.0.0 Addendum: Dual-Interface AI Chatbot, Learner Memory & Minimalistic `/docs` Redesign
+
+- **Additive Migration `0012`:** `src/server/db/migrations/0012_dual_ai_chat_metadata.sql` (idempotent `ADD COLUMN IF NOT EXISTS` for `ai_conversations.mode`, `ai_conversations.context_title`, and `ai_messages.metadata`, bringing the schema to **74 tables / 13 migrations `0000`–`0012`**).
+- **Dual-Interface AI Chat & Learner Memory:**
+  - Global Quick Chat popup (`src/components/ai-chat/QuickChatWidget.tsx`, mounted in `src/app/layout.tsx`) with zero-401 public preview, calm non-bouncing launcher, `Escape` dismissal, and 1-click expand to `/ai-mentor`.
+  - Full-page 3-pane workspace (`src/app/ai-mentor/page.tsx` + `src/components/ai-chat/AIMentorWorkspace.tsx`, redirect at `/student/ai-mentor`) with grouped persistent threads, `Standard | Multi-Agent` modes, RAG citations, LangGraph trace pills, and live **Learner Memory Inspector** (`DELETE /api/ai/memory`).
+  - APIs: `/api/ai/threads`, `/api/ai/threads/[id]`, `/api/ai/memory`, `/api/ai/feedback`, plus upgraded `/api/ai/chat` and `/api/ai/agent` (zero `db.transaction()` calls).
+- **Minimalistic `/docs` Redesign (`Stripe / Linear / Vercel` Aesthetic):**
+  - `src/app/docs/page.tsx` + `src/components/docs/{PitchDeckView,TechnicalDocsView,ApiDirectoryView,LiveAISystemsView,DocsAccessRestrictedView,AdminDocsControlBar}.tsx`.
+  - Live `/api/docs/stats` returns real PostgreSQL counts with zero hardcoded fallbacks; `/api/system/status` surfaces `dual-ai-chat` and `aiConversationsCount`.
+  - Zero `gemini-2.5` references across active `/docs` UI/data (`gemini-3.5-flash-lite` primary default).
+  - Tests: `src/tests/integration/phase11-dual-ai-chat.test.ts` and `src/tests/unit/docs-sync.test.ts`.

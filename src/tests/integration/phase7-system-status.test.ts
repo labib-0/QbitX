@@ -51,10 +51,13 @@ describe("Phase 7: Live /api/system/status & /docs Telemetry Integration", () =>
     const geminiSub = json.subsystems.find((s: { id: string }) => s.id === "llm-gemini");
     const n8nSub = json.subsystems.find((s: { id: string }) => s.id === "orch-n8n");
     const mcpSub = json.subsystems.find((s: { id: string }) => s.id === "mcp-server");
+    const dualAiSub = json.subsystems.find((s: { id: string }) => s.id === "dual-ai-chat");
 
     expect(geminiSub.status).toBe("unconfigured");
     expect(n8nSub.status).toBe("unconfigured");
     expect(mcpSub.status).toBe("active");
+    expect(dualAiSub.status).toBe("active");
+    expect(typeof json.tokenOptimization.aiConversationsCount).toBe("number");
     expect(json.topology.mcp.tools.length).toBeGreaterThanOrEqual(4);
     expect(json.topology.mcp.resources.length).toBeGreaterThanOrEqual(2);
   });

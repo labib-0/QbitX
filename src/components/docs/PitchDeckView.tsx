@@ -1,266 +1,290 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import {
-  Sparkles,
-  Zap,
-  CheckCircle2,
-  Mail,
-  Play,
-  ShieldCheck,
-} from "lucide-react";
-import { TeamMember } from "@/types/docs";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Mail } from "lucide-react";
+import type { LiveSystemMetrics, TeamMember } from "@/types/docs";
 import { ycPitchDeckSections } from "@/lib/docsData";
+import type { LiveSystemStatusPayload } from "./LiveAISystemsView";
 
 interface PitchDeckViewProps {
   teamMembers?: TeamMember[];
-  searchQuery?: string;
+  stats?: LiveSystemMetrics | null;
+  systemStatus?: LiveSystemStatusPayload | null;
+  onOpenLiveSystems?: () => void;
 }
 
-export function PitchDeckView({ teamMembers, searchQuery = "" }: PitchDeckViewProps) {
+export function PitchDeckView({
+  teamMembers = [],
+  stats = null,
+  systemStatus = null,
+  onOpenLiveSystems,
+}: PitchDeckViewProps) {
+  const [slideIndex, setSlideIndex] = useState(0);
   const [avatarErrors, setAvatarErrors] = useState<Record<string, boolean>>({});
 
-  const filteredSections = ycPitchDeckSections.filter((section) => {
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      section.title.toLowerCase().includes(q) ||
-      section.subtitle.toLowerCase().includes(q) ||
-      section.highlight.toLowerCase().includes(q) ||
-      section.bullets.some((b) => b.toLowerCase().includes(q))
-    );
-  });
+  const totalSlides = ycPitchDeckSections.length;
+  const current = ycPitchDeckSections[slideIndex] || ycPitchDeckSections[0];
 
-  const getInitials = (name: string) => {
-    return name
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowRight") {
+        setSlideIndex((i) => Math.min(totalSlides - 1, i + 1));
+      } else if (e.key === "ArrowLeft") {
+        setSlideIndex((i) => Math.max(0, i - 1));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [totalSlides]);
+
+  const liveValues = useMemo(() => {
+    const ragSub = systemStatus?.subsystems.find((s) => s.id === "rag-hybrid");
+    const dbSub = systemStatus?.subsystems.find((s) => s.id === "db-postgres");
+    const hybridEval = systemStatus?.evaluations.comparison.hybrid;
+    const docsCount = Number(ragSub?.metrics?.documents ?? 0);
+    const chunksCount = Number(ragSub?.metrics?.chunks ?? 0);
+    const latency = Number(dbSub?.metrics?.latencyMs ?? stats?.databaseLatencyMs ?? 0);
+
+    return {
+      students: stats ? String(stats.totalStudents) : "—",
+      mentors: stats ? String(stats.totalMentors) : "—",
+      courses: stats ? String(stats.totalCourses) : "—",
+      submissions: stats ? String(stats.totalSubmissions) : "—",
+      tables: String(stats?.tableCount ?? 74),
+      migrations: String(stats?.migrationCount ?? 13),
+      ragDocs: docsCount > 0 ? String(docsCount) : "—",
+      ragChunks: chunksCount > 0 ? String(chunksCount) : "—",
+      evalPassed: hybridEval ? `${hybridEval.casesPassed}/${hybridEval.casesTotal}` : "—",
+      latency: latency > 0 ? `${latency}ms` : "—",
+    };
+  }, [stats, systemStatus]);
+
+  const progressPct = ((slideIndex + 1) / totalSlides) * 100;
+
+  const getInitials = (name: string) =>
+    name
       .split(" ")
       .map((part) => part[0])
       .join("")
-      .substring(0, 2)
+      .slice(0, 2)
       .toUpperCase();
-  };
-
-  const members = teamMembers && teamMembers.length > 0 ? teamMembers : [];
 
   return (
-    <div className="space-y-12">
-      {/* Intro Pitch Deck Banner */}
-      <div className="p-8 rounded-3xl bg-linear-to-br from-sky-500/10 via-card to-background border border-sky-500/20 shadow-sm relative overflow-hidden">
-        <div className="max-w-3xl space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-600 dark:text-sky-400 text-xs font-bold tracking-wide uppercase">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>YC Demo Day Deck Format</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground font-heading">
-            QbitX: The Adaptive AI-Native Engineering Academy
-          </h2>
-          <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-            Bridging the 82% CS graduate employability gap through real-time Socratic AI mentorship, production code sandboxes, and early intervention alerts.
-          </p>
-        </div>
-      </div>
-
-      {/* Grid of Pitch Sections */}
-      <div className="space-y-10">
-        {filteredSections.map((sec, idx) => {
-          const isTeamSection = sec.id === "team";
-
+    <div className="max-w-5xl mx-auto space-y-6">
+      {/* Slide Overview Strip */}
+      <div className="flex items-center md:flex-wrap md:justify-center gap-1 overflow-x-auto md:overflow-visible pb-1 custom-scrollbar">
+        {ycPitchDeckSections.map((slide, idx) => {
+          const active = idx === slideIndex;
           return (
-            <section
-              key={sec.id}
-              id={sec.id}
-              className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-6 transition-all hover:border-border/80 scroll-mt-24"
+            <button
+              key={slide.id}
+              type="button"
+              onClick={() => setSlideIndex(idx)}
+              className={`px-2 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors shrink-0 ${
+                active
+                  ? "bg-slate-900 text-white dark:bg-sky-600"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+              }`}
             >
-              {/* Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border/60">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-sky-500 px-2 py-0.5 rounded-md bg-sky-500/10">
-                      SLIDE {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                      {sec.subtitle}
-                    </span>
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-bold text-foreground font-heading">
-                    {sec.title}
-                  </h3>
-                </div>
-
-                {/* Highlight Badge */}
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-muted/60 border border-border/80 text-foreground text-xs font-semibold">
-                  <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                  <span>{sec.highlight}</span>
-                </div>
-              </div>
-
-              {/* Special Rendering: Team Section */}
-              {isTeamSection ? (
-                <div className="space-y-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>QbitX Core Founding & Engineering Roster</span>
-                    <span className="inline-flex items-center gap-1 text-sky-500 font-medium">
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      100% Verified Technical Leadership
-                    </span>
-                  </div>
-
-                  {/* Team Cards Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {members.map((member) => {
-                      const hasError = avatarErrors[member.id];
-                      return (
-                        <div
-                          key={member.id}
-                          className="group relative p-5 rounded-2xl bg-muted/20 border border-border/80 hover:border-sky-500/40 hover:bg-muted/40 transition-all flex flex-col items-center text-center space-y-3"
-                        >
-                          {/* Uniform Frame & Aspect Ratio Avatar */}
-                          <div className="relative w-20 h-20 rounded-2xl overflow-hidden ring-2 ring-border group-hover:ring-sky-500/50 shadow-sm shrink-0 transition-all">
-                            {member.avatarUrl && !hasError ? (
-                              <Image
-                                src={member.avatarUrl}
-                                alt={member.name}
-                                fill
-                                unoptimized
-                                className="object-cover object-center"
-                                onError={() =>
-                                  setAvatarErrors((prev) => ({ ...prev, [member.id]: true }))
-                                }
-                              />
-                            ) : (
-                              <div className="w-full h-full bg-linear-to-br from-sky-500 to-indigo-600 text-white font-bold text-lg flex items-center justify-center font-mono">
-                                {getInitials(member.name)}
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Member Meta */}
-                          <div className="space-y-1 w-full">
-                            <h4 className="font-bold text-foreground text-sm font-heading group-hover:text-sky-500 transition-colors">
-                              {member.name}
-                            </h4>
-                            <p className="text-xs text-sky-600 dark:text-sky-400 font-medium line-clamp-1">
-                              {member.role}
-                            </p>
-                            {member.affiliation && (
-                              <p className="text-[11px] text-muted-foreground line-clamp-1">
-                                {member.affiliation}
-                              </p>
-                            )}
-                          </div>
-
-                          {/* Bio */}
-                          {member.bio && (
-                            <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-3">
-                              {member.bio}
-                            </p>
-                          )}
-
-                          {/* Contact & Links */}
-                          <div className="pt-2 mt-auto w-full border-t border-border/60 flex items-center justify-center gap-2">
-                            <a
-                              href={`mailto:${member.email}`}
-                              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                              title={`Email ${member.email}`}
-                            >
-                              <Mail className="h-3.5 w-3.5" />
-                            </a>
-                            {member.linkedinUrl && (
-                              <a
-                                href={member.linkedinUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                                title="LinkedIn"
-                              >
-                                <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
-                                  <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
-                                </svg>
-                              </a>
-                            )}
-                            {member.githubUrl && (
-                              <a
-                                href={member.githubUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                                title="GitHub"
-                              >
-                                <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
-                                  <path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.1-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/>
-                                </svg>
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Special Demo Section Interactive Mockup */}
-              {sec.id === "product-demo" && (
-                <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 text-slate-200 space-y-4">
-                  <div className="flex items-center justify-between text-xs pb-3 border-b border-slate-800">
-                    <span className="font-mono text-sky-400">interactive_sandbox.ts</span>
-                    <span className="text-emerald-400 font-medium">● Gemini 2.5 Active</span>
-                  </div>
-                  <div className="font-mono text-xs text-slate-300 space-y-1">
-                    <p className="text-slate-500">{"// Student queries: \"How does binary search achieve O(log n)?\""}</p>
-                    <p className="text-sky-300">
-                      {"AI Mentor: \"Let's inspect how the array search space shrinks when dividing by 2 at each step...\""}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3 pt-2">
-                    <Link
-                      href="/courses"
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs hover:bg-sky-400 transition-all"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>Launch Interactive Student Demo</span>
-                    </Link>
-                  </div>
-                </div>
-              )}
-
-              {/* Bullet Points */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                {sec.bullets.map((bullet, bIdx) => (
-                  <div
-                    key={bIdx}
-                    className="flex items-start gap-3 p-3.5 rounded-xl bg-muted/20 border border-border/50 text-xs sm:text-sm text-foreground/90 leading-relaxed"
-                  >
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" />
-                    <span>{bullet}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Metrics row if present */}
-              {sec.metrics && sec.metrics.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
-                  {sec.metrics.map((m, mIdx) => (
-                    <div
-                      key={mIdx}
-                      className="p-3.5 rounded-2xl bg-muted/40 border border-border/70 text-center"
-                    >
-                      <div className="text-lg sm:text-xl font-extrabold text-foreground font-mono">
-                        {m.value}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground mt-0.5 font-medium">
-                        {m.label}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
+              <span className="font-mono text-[11px] opacity-70 mr-1 tabular-nums">
+                {String(idx + 1).padStart(2, "0")}
+              </span>
+              {slide.label}
+            </button>
           );
         })}
       </div>
+
+      {/* Focused Single-Slide Canvas */}
+      <article className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+        {/* Progress Hairline */}
+        <div className="h-[2px] w-full bg-slate-100 dark:bg-slate-800">
+          <div
+            className="h-full bg-sky-600 transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        <div className="p-6 sm:p-10 lg:p-12 space-y-10 min-h-[460px] flex flex-col justify-between">
+          <div className="space-y-8">
+            {/* Top Metadata Row */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5 text-xs min-w-0">
+                <span className="font-mono font-medium text-slate-900 dark:text-slate-100 tabular-nums whitespace-nowrap shrink-0">
+                  {String(slideIndex + 1).padStart(2, "0")} / {String(totalSlides).padStart(2, "0")}
+                </span>
+                <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                  ·
+                </span>
+                <span className="font-medium text-slate-500 dark:text-slate-400 uppercase tracking-[0.06em]">
+                  {current.label}
+                </span>
+              </div>
+
+              <span className="px-2.5 py-1 rounded-full border border-slate-200/80 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                {current.highlight}
+              </span>
+            </div>
+
+            {/* Slide Headline */}
+            <div className="space-y-3 max-w-3xl">
+              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] leading-[1.15] text-slate-950 dark:text-white">
+                {current.title}
+              </h2>
+              <p className="text-[15px] leading-[1.7] text-slate-600 dark:text-slate-400">
+                {current.subtitle}
+              </p>
+            </div>
+
+            {/* Key Points: Clean Two-Column Hairline Grid */}
+            {current.id === "team" && teamMembers.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {teamMembers.map((member) => {
+                  const hasErr = avatarErrors[member.id];
+                  return (
+                    <div
+                      key={member.id}
+                      className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4 space-y-3"
+                    >
+                      <div className="relative h-12 w-12 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900 text-white flex items-center justify-center text-xs font-semibold font-mono">
+                        <span>{getInitials(member.name)}</span>
+                        {member.avatarUrl && !hasErr && (
+                          <Image
+                            src={member.avatarUrl}
+                            alt={member.name}
+                            fill
+                            unoptimized
+                            className="object-cover"
+                            onError={() =>
+                              setAvatarErrors((prev) => ({ ...prev, [member.id]: true }))
+                            }
+                          />
+                        )}
+                      </div>
+                      <div className="space-y-0.5">
+                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {member.name}
+                        </h3>
+                        <p className="text-xs text-sky-700 dark:text-sky-400 font-medium">
+                          {member.role}
+                        </p>
+                        {member.affiliation && (
+                          <p className="text-xs text-slate-500 truncate">{member.affiliation}</p>
+                        )}
+                      </div>
+                      <a
+                        href={`mailto:${member.email}`}
+                        className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        <span className="truncate">{member.email}</span>
+                      </a>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                {current.bullets.map((bullet, bIdx) => (
+                  <div key={bIdx} className="flex items-start gap-3">
+                    <span className="font-mono text-xs text-sky-600 dark:text-sky-400 mt-1 tabular-nums shrink-0">
+                      0{bIdx + 1}
+                    </span>
+                    <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                      {bullet}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Slide-Specific Compact Action Strip */}
+            {current.id === "product-demo" && (
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link
+                  href="/ai-mentor"
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 text-white text-xs font-medium transition-colors"
+                >
+                  <span>Open AI Mentor Workspace</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link
+                  href="/courses"
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors"
+                >
+                  <span>Browse Course Catalog</span>
+                </Link>
+              </div>
+            )}
+
+            {current.id === "ai-architecture" && onOpenLiveSystems && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={onOpenLiveSystems}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 dark:text-sky-400 hover:text-sky-800 transition-colors"
+                >
+                  <span>Inspect live telemetry &amp; Naive vs. Hybrid evals</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Metrics Row (Borderless hairline-divided numbers) */}
+          {current.metrics && current.metrics.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 border-t border-slate-200/80 dark:border-slate-800 pt-6">
+              {current.metrics.map((m) => {
+                const displayValue = m.liveKey ? liveValues[m.liveKey] : m.value;
+                return (
+                  <div
+                    key={m.label}
+                    className="py-3 sm:py-0 sm:px-5 first:sm:pl-0 last:sm:pr-0 space-y-1"
+                  >
+                    <div className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white font-mono tabular-nums">
+                      {displayValue}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{m.label}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Footer Slide Controls */}
+        <div className="px-6 sm:px-10 py-3.5 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-between gap-4">
+          <p className="text-xs text-slate-500 hidden sm:block">
+            Use <kbd className="font-mono px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">←</kbd> and{" "}
+            <kbd className="font-mono px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">→</kbd> keys to navigate slides
+          </p>
+
+          <div className="flex items-center gap-2 ml-auto">
+            <button
+              type="button"
+              disabled={slideIndex === 0}
+              onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
+              className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Previous</span>
+            </button>
+            <button
+              type="button"
+              disabled={slideIndex === totalSlides - 1}
+              onClick={() => setSlideIndex((i) => Math.min(totalSlides - 1, i + 1))}
+              className="h-8 px-3 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-40 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors"
+            >
+              <span>Next</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </article>
     </div>
   );
 }

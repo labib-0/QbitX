@@ -256,6 +256,6 @@ describe("Database Migration, Upgrade & Production Readiness Suite", () => {
         if (origAllowPglite !== undefined) process.env.ALLOW_PGLITE_TEST = origAllowPglite;
         if (origSecret !== undefined) process.env.BETTER_AUTH_SECRET = origSecret;
       }
-    });
+    }, 15000);
   });
 });

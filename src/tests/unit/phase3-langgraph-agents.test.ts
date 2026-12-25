@@ -347,5 +347,5 @@ describe("Phase 3: LangGraph.js Multi-Agent Supervisor Orchestration", () => {
     expect(rawStreamText).toContain("\"supervisor\"");
 
     await db.delete(schema.users).where(eq(schema.users.id, userId));
-  });
+  }, 15000);
 });

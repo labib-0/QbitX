@@ -166,13 +166,15 @@ test.describe("v1.8.0 Fresh-User Cold-Start, Milestone Approval & Portfolio Flow
       page.locator("text=Milestone 1: Double-Entry Ledger Schema & ACID Transactions").first()
     ).toBeVisible({ timeout: 15000 });
 
-    const feedbackTextarea = page
-      .locator('textarea[placeholder*="milestone deliverable"]')
-      .first();
+    await page.getByRole("button", { name: /^Review Milestone$/i }).first().click();
+    const drawer = page.getByRole("dialog", { name: /Review Milestone/i });
+    await expect(drawer).toBeVisible({ timeout: 10000 });
+
+    const feedbackTextarea = drawer.locator("#milestone-rubric-feedback");
     await expect(feedbackTextarea).toBeVisible({ timeout: 10000 });
     await feedbackTextarea.fill("E2E Mentor Approved: Atomic transfer isolation looks production-ready.");
 
-    await page.getByRole("button", { name: /Approve Milestone/i }).first().click();
+    await drawer.getByRole("button", { name: /^Approve$/i }).click();
     await expect(page.locator("text=approved").first()).toBeVisible({ timeout: 15000 });
 
     // 3. Visit public portfolio and verify Copy Link, Milestone Proof drawer & Certificate verification link

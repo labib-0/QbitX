@@ -67,11 +67,15 @@ test.describe("Mentor End-to-End Browser Journey", () => {
     await page.waitForLoadState("domcontentloaded");
 
     await expect(page).toHaveURL(/\/mentor\/builder/);
+    await expect(page.locator("text=Course Builder Studio").first()).toBeVisible({ timeout: 10000 });
     const skipTour = page.getByRole("button", { name: /Skip Tour/i });
-    if (await skipTour.isVisible().catch(() => false)) {
+    const hasTour = await skipTour
+      .waitFor({ state: "visible", timeout: 2500 })
+      .then(() => true)
+      .catch(() => false);
+    if (hasTour) {
       await skipTour.click();
     }
-    await expect(page.locator("text=Course Builder Studio").first()).toBeVisible({ timeout: 10000 });
 
     // Create new draft course
     const draftTitle = `E2E Distributed Systems ${Date.now()}`;

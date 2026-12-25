@@ -51,6 +51,9 @@ export interface LiveSystemMetrics {
   totalSubmissions: number;
   totalEnrollments: number;
   totalAiConversations: number;
+  totalMemorySessions?: number;
+  tableCount?: number;
+  migrationCount?: number;
   systemStatus: "Operational" | "Degraded" | "Maintenance";
   databaseLatencyMs: number;
   version: string;
@@ -72,4 +75,5 @@ export interface ApiEndpointItem {
   sampleResponse?: Record<string, unknown>;
   requestBody?: Record<string, unknown>;
   responseExample?: Record<string, unknown>;
+  runtimeLimit?: string;
 }

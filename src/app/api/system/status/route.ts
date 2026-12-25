@@ -52,6 +52,7 @@ export async function GET() {
   let automationLogsCount = 0;
   let demoCallsCount = 0;
   let rollingMemorySessionsCount = 0;
+  let aiConversationsCount = 0;
 
   try {
     const start = performance.now();
@@ -98,6 +99,11 @@ export async function GET() {
       .select({ count: sql<number>`count(*)::int` })
       .from(schema.aiSessionMemories);
     rollingMemorySessionsCount = Number(memRow?.count || 0);
+
+    const [convRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.aiConversations);
+    aiConversationsCount = Number(convRow?.count || 0);
   } catch {
     dbConnected = false;
   }
@@ -333,6 +339,17 @@ export async function GET() {
       },
     },
     {
+      id: "dual-ai-chat",
+      name: "Dual-Interface AI Chat & Memory",
+      category: "agents",
+      status: dbConnected ? "active" : "fallback",
+      detail: `Global Quick Chat + /ai-mentor workspace; ${aiConversationsCount} persisted thread(s), ${rollingMemorySessionsCount} rolling memory session(s).`,
+      metrics: {
+        conversations: aiConversationsCount,
+        memorySessions: rollingMemorySessionsCount,
+      },
+    },
+    {
       id: "mcp-server",
       name: "MCP Server (/api/mcp + stdio)",
       category: "mcp",
@@ -408,6 +425,7 @@ export async function GET() {
       avgLatencyMs: usageSummary.avgLatencyMs,
       totalEstimatedCostUsd: usageSummary.totalEstimatedCostUsd,
       rollingMemorySessionsCount,
+      aiConversationsCount,
       routingSplit: {
         cheap: Math.max(0, usageSummary.simpleCalls - localOllamaCalls),
         flagship: usageSummary.complexCalls,

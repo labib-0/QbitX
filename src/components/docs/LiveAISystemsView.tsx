@@ -1,23 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Activity,
-  BarChart3,
-  Bot,
-  Cpu,
-  Database,
-  Download,
-  GitBranch,
-  Layers,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Terminal,
-  TrendingUp,
-  Workflow,
-  Zap,
-} from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -32,6 +16,25 @@ import {
 import type { LifecycleDescriptiveAnalytics } from "@/lib/evals/stats";
 
 export type LiveSubsystemStatusKind = "active" | "fallback" | "local-only" | "unconfigured";
+
+export interface EvalRunSnapshot {
+  id: string;
+  runLabel: string;
+  datasetVersion: string;
+  retrievalMode: string;
+  judgeProvider: string;
+  judgeModel: string;
+  recallAt3: number;
+  recallAt5: number;
+  mrr: number;
+  avgFaithfulness: number | null;
+  avgTechnicalCorrectness: number | null;
+  avgPedagogicalClarity: number | null;
+  avgLatencyMs: number;
+  casesTotal: number;
+  casesPassed: number;
+  createdAt: string;
+}
 
 export interface LiveSystemStatusPayload {
   success: boolean;
@@ -68,6 +71,7 @@ export interface LiveSystemStatusPayload {
     avgLatencyMs: number;
     totalEstimatedCostUsd: number;
     rollingMemorySessionsCount: number;
+    aiConversationsCount?: number;
     routingSplit: {
       cheap: number;
       flagship: number;
@@ -116,60 +120,37 @@ export interface LiveSystemStatusPayload {
   };
 }
 
-export interface EvalRunSnapshot {
-  id: string;
-  runLabel: string;
-  datasetVersion: string;
-  retrievalMode: string;
-  judgeProvider: string;
-  judgeModel: string;
-  recallAt3: number;
-  recallAt5: number;
-  mrr: number;
-  avgFaithfulness: number | null;
-  avgTechnicalCorrectness: number | null;
-  avgPedagogicalClarity: number | null;
-  avgLatencyMs: number;
-  casesTotal: number;
-  casesPassed: number;
-  createdAt: string;
-}
-
 interface LiveAISystemsViewProps {
   data: LiveSystemStatusPayload | null;
   loading?: boolean;
   onRefresh?: () => void;
-  searchQuery?: string;
 }
 
-const STATUS_BADGE_MAP: Record<LiveSubsystemStatusKind, { label: string; classes: string }> = {
-  active: {
-    label: "Active",
-    classes: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
-  },
-  fallback: {
-    label: "Fallback",
-    classes: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
-  },
-  "local-only": {
-    label: "Local-Only",
-    classes: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30",
-  },
-  unconfigured: {
-    label: "Unconfigured",
-    classes: "bg-muted text-muted-foreground border-border",
-  },
+const STATUS_DOT: Record<LiveSubsystemStatusKind, { label: string; dot: string }> = {
+  active: { label: "Active", dot: "bg-emerald-500" },
+  fallback: { label: "Fallback", dot: "bg-amber-500" },
+  "local-only": { label: "Local-only", dot: "bg-slate-400" },
+  unconfigured: { label: "Unconfigured", dot: "bg-slate-300 dark:bg-slate-600" },
+};
+
+const CATEGORY_LABEL: Record<string, string> = {
+  database: "Data",
+  rag: "RAG",
+  llm: "LLM",
+  agents: "Agents",
+  mcp: "Protocol",
+  workflows: "Workflows",
+  orchestrator: "Bridges",
 };
 
 export function LiveAISystemsView({
   data,
   loading = false,
   onRefresh,
-  searchQuery = "",
 }: LiveAISystemsViewProps) {
-  const [explorerTab, setExplorerTab] = useState<"langgraph" | "mcp" | "workflows" | "aidlc">(
-    "langgraph"
-  );
+  const [explorerTab, setExplorerTab] = useState<
+    "langgraph" | "dual_ai" | "mcp" | "workflows" | "aidlc"
+  >("langgraph");
   const [exportNote, setExportNote] = useState<string | null>(null);
   const [exportingFormat, setExportingFormat] = useState<"json" | "csv" | null>(null);
 
@@ -179,7 +160,7 @@ export function LiveAISystemsView({
     try {
       const res = await fetch(`/api/docs/export?format=${format}`);
       if (res.status === 401) {
-        setExportNote("Sign in as any QbitX user to download aggregated telemetry exports.");
+        setExportNote("Sign in to download aggregated telemetry exports.");
         return;
       }
       if (!res.ok) {
@@ -205,417 +186,237 @@ export function LiveAISystemsView({
 
   if (!data) {
     return (
-      <div className="p-8 rounded-3xl bg-card border border-border flex flex-col items-center justify-center gap-3 text-center">
-        <RefreshCw className={`h-6 w-6 text-sky-500 ${loading ? "animate-spin" : ""}`} />
-        <p className="text-sm font-medium text-foreground">
-          {loading ? "Probing live QbitX AI subsystems..." : "Live system telemetry unavailable."}
+      <div className="max-w-6xl mx-auto py-16 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 flex flex-col items-center justify-center gap-3 text-center">
+        <RefreshCw className={`h-5 w-5 text-slate-500 ${loading ? "animate-spin" : ""}`} />
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          {loading ? "Probing live subsystems..." : "Live system telemetry unavailable."}
         </p>
         {onRefresh && (
           <button
             type="button"
             onClick={onRefresh}
-            className="px-4 py-2 rounded-xl bg-sky-500 text-white text-xs font-bold"
+            className="h-8 px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-800 dark:text-slate-200"
           >
-            Retry Live Probe
+            Retry probe
           </button>
         )}
       </div>
     );
   }
 
-  const q = searchQuery.trim().toLowerCase();
-  const filteredSubsystems = data.subsystems.filter((sub) => {
-    if (!q) return true;
-    return (
-      sub.name.toLowerCase().includes(q) ||
-      sub.category.toLowerCase().includes(q) ||
-      sub.status.toLowerCase().includes(q) ||
-      sub.detail.toLowerCase().includes(q)
-    );
-  });
-
   const tok = data.tokenOptimization;
-  const splitTotal = Math.max(
-    1,
-    tok.routingSplit.cheap + tok.routingSplit.flagship + tok.routingSplit.local
-  );
   const naiveEval = data.evaluations.comparison.naive;
   const hybridEval = data.evaluations.comparison.hybrid;
+  const dbSub = data.subsystems.find((s) => s.id === "db-postgres");
+  const ragSub = data.subsystems.find((s) => s.id === "rag-hybrid");
+
+  const dbLatency = Number(dbSub?.metrics?.latencyMs ?? 0);
+  const pgvectorOn = Boolean(dbSub?.metrics?.pgvectorEnabled);
+  const ragDocs = Number(ragSub?.metrics?.documents ?? 0);
+  const ragChunks = Number(ragSub?.metrics?.chunks ?? 0);
 
   return (
-    <div className="space-y-8">
-      {/* Header Banner */}
-      <section className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sky-500 text-xs font-bold font-mono uppercase tracking-wider">
-              <Activity className="h-4 w-4" />
-              <span>Real-Time Server Telemetry</span>
-            </div>
-            <h2 className="text-2xl font-bold text-foreground font-heading">
-              Live AI Systems, Optimization &amp; Evaluation Matrix
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Runtime Profile:{" "}
-              <span className="font-mono font-bold text-foreground">{data.runtimeProfile.mode}</span>{" "}
-              · Node {data.runtimeProfile.nodeVersion} · Next.js {data.runtimeProfile.nextVersion} ·{" "}
-              <span suppressHydrationWarning>
-                Checked {new Date(data.checkedAt).toLocaleTimeString()}
-              </span>
-            </p>
-          </div>
+    <div className="max-w-6xl mx-auto space-y-10">
+      {/* Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-slate-800">
+        <div className="space-y-1.5">
+          <p className="text-xs font-mono font-medium text-sky-700 dark:text-sky-400">
+            Observability · Node {data.runtimeProfile.nodeVersion} · Next.js {data.runtimeProfile.nextVersion}
+          </p>
+          <h2 className="text-3xl font-semibold tracking-[-0.03em] text-slate-950 dark:text-white">
+            Live AI Systems
+          </h2>
+          <p className="text-xs text-slate-500 font-mono" suppressHydrationWarning>
+            Last probed {new Date(data.checkedAt).toLocaleTimeString()} · zero simulated metrics
+          </p>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleExportTelemetry("csv")}
+            disabled={exportingFormat !== null}
+            className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Download className="h-3.5 w-3.5 text-slate-500" />
+            <span>{exportingFormat === "csv" ? "Exporting..." : "Export CSV"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleExportTelemetry("json")}
+            disabled={exportingFormat !== null}
+            className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Download className="h-3.5 w-3.5 text-slate-500" />
+            <span>{exportingFormat === "json" ? "Exporting..." : "Export JSON"}</span>
+          </button>
+
+          {onRefresh && (
             <button
               type="button"
-              onClick={() => void handleExportTelemetry("csv")}
-              disabled={exportingFormat !== null}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-muted/40 hover:bg-muted text-xs font-bold transition-colors"
+              onClick={onRefresh}
+              disabled={loading}
+              className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors"
             >
-              <Download className="h-3.5 w-3.5 text-emerald-500" />
-              <span>{exportingFormat === "csv" ? "Exporting..." : "Export CSV"}</span>
+              <RefreshCw className={`h-3.5 w-3.5 text-sky-600 ${loading ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => void handleExportTelemetry("json")}
-              disabled={exportingFormat !== null}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-muted/40 hover:bg-muted text-xs font-bold transition-colors"
-            >
-              <Download className="h-3.5 w-3.5 text-sky-500" />
-              <span>{exportingFormat === "json" ? "Exporting..." : "Export JSON"}</span>
-            </button>
-
-            {onRefresh && (
-              <button
-                type="button"
-                onClick={onRefresh}
-                disabled={loading}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border bg-muted/40 hover:bg-muted text-xs font-bold transition-colors"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 text-sky-500 ${loading ? "animate-spin" : ""}`} />
-                <span>Refresh Live Probes</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {exportNote && (
-          <div className="px-3.5 py-2 rounded-xl bg-muted/50 border border-border text-xs text-muted-foreground">
-            {exportNote}
-          </div>
-        )}
-
-        <div className="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-start gap-2.5 text-xs text-foreground">
-          <ShieldCheck className="h-4 w-4 text-sky-500 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-bold">Inference Model Policy:</span>{" "}
-            <span className="text-muted-foreground">{data.evaluations.fineTuningStatus}</span>
-          </div>
-        </div>
-      </section>
-
-      {/* 1. Subsystem Verification Matrix */}
-      <section className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-5">
-        <div className="flex items-center justify-between border-b border-border/60 pb-4">
-          <div>
-            <h3 className="text-lg font-bold text-foreground font-heading flex items-center gap-2">
-              <Cpu className="h-5 w-5 text-emerald-500" />
-              <span>Subsystem Verification Matrix</span>
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Honest server-side probes reflecting real database, API key, and localhost orchestrator state.
-            </p>
-          </div>
-          <span className="text-xs font-mono text-muted-foreground">
-            {filteredSubsystems.length} modules
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {filteredSubsystems.map((sub) => {
-            const badge = STATUS_BADGE_MAP[sub.status];
-            return (
-              <div
-                key={sub.id}
-                className="p-4 rounded-2xl border border-border/80 bg-muted/20 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-foreground">{sub.name}</span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.classes}`}
-                  >
-                    {badge.label}
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">{sub.detail}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 2. Token Optimization & Cost Panel */}
-      <section className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-4">
-          <div>
-            <h3 className="text-lg font-bold text-foreground font-heading flex items-center gap-2">
-              <Zap className="h-5 w-5 text-amber-500" />
-              <span>Token Optimization &amp; Telemetry Pipeline</span>
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Aggregated strictly from PostgreSQL <code className="font-mono">ai_usage_logs</code> (live inferences only; {tok.demoCallsExcludedCount} DemoAI call(s) excluded).
-            </p>
-          </div>
-          <span className="text-xs font-mono font-bold text-foreground">
-            {tok.rollingMemorySessionsCount} Rolling Memory Session(s)
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div className="p-3.5 rounded-2xl bg-muted/30 border border-border/70">
-            <div className="text-[11px] text-muted-foreground">Live LLM Calls</div>
-            <div className="text-xl font-extrabold font-mono text-foreground mt-1">
-              {tok.totalLiveCalls}
-            </div>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-muted/30 border border-border/70">
-            <div className="text-[11px] text-muted-foreground">Gemini Cached Tokens</div>
-            <div className="text-xl font-extrabold font-mono text-emerald-500 mt-1">
-              {tok.cachedTokensSaved}
-            </div>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-muted/30 border border-border/70">
-            <div className="text-[11px] text-muted-foreground">Deduped Chunks Saved</div>
-            <div className="text-xl font-extrabold font-mono text-sky-500 mt-1">
-              {tok.dedupedChunksSaved}
-            </div>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-muted/30 border border-border/70">
-            <div className="text-[11px] text-muted-foreground">Avg Latency</div>
-            <div className="text-xl font-extrabold font-mono text-foreground mt-1">
-              {tok.avgLatencyMs}ms
-            </div>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-muted/30 border border-border/70">
-            <div className="text-[11px] text-muted-foreground">Total I/O Tokens</div>
-            <div className="text-lg font-extrabold font-mono text-foreground mt-1">
-              {tok.totalInputTokens + tok.totalOutputTokens}
-            </div>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-muted/30 border border-border/70">
-            <div className="text-[11px] text-muted-foreground">Est. Cloud Cost</div>
-            <div className="text-xl font-extrabold font-mono text-foreground mt-1">
-              ${tok.totalEstimatedCostUsd.toFixed(4)}
-            </div>
-          </div>
-        </div>
-
-        {/* Routing Split Bar */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-foreground">
-              Complexity Routing Split (Cheap vs. Flagship vs. Local Ollama)
-            </span>
-            <span className="font-mono text-muted-foreground">
-              Cheap: {tok.routingSplit.cheap} · Flagship: {tok.routingSplit.flagship} · Local:{" "}
-              {tok.routingSplit.local}
-            </span>
-          </div>
-          <div className="h-3 rounded-full bg-muted overflow-hidden flex">
-            <div
-              className="bg-emerald-500 h-full transition-all"
-              style={{
-                width: `${tok.totalLiveCalls > 0 ? Math.round((tok.routingSplit.cheap / splitTotal) * 100) : 0}%`,
-              }}
-              title="Cheap-Model Routing"
-            />
-            <div
-              className="bg-sky-500 h-full transition-all"
-              style={{
-                width: `${tok.totalLiveCalls > 0 ? Math.round((tok.routingSplit.flagship / splitTotal) * 100) : 0}%`,
-              }}
-              title="Flagship Model"
-            />
-            <div
-              className="bg-indigo-500 h-full transition-all"
-              style={{
-                width: `${tok.totalLiveCalls > 0 ? Math.round((tok.routingSplit.local / splitTotal) * 100) : 0}%`,
-              }}
-              title="Local Ollama"
-            />
-          </div>
-          {tok.totalLiveCalls === 0 && (
-            <p className="text-xs text-muted-foreground">
-              No live cloud or local Ollama API calls have been logged yet. Set a provider key or{" "}
-              <code className="font-mono">OLLAMA_BASE_URL</code> and chat with QbitX AI Tutor to
-              populate live token telemetry.
-            </p>
           )}
         </div>
+      </div>
 
-        {/* Recharts Visualization: Live Routing Split & Descriptive Telemetry Stats */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
-          <div className="p-4 rounded-2xl bg-muted/20 border border-border/70 space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <BarChart3 className="h-4 w-4 text-sky-500" />
-                <span>LLM Routing Split &amp; Token Savings</span>
-              </h4>
-              <span className="text-[11px] font-mono text-muted-foreground">
-                ai_usage_logs (n={data.statistics?.usageLatencyMs.n ?? tok.totalLiveCalls})
-              </span>
-            </div>
+      {exportNote && (
+        <p className="text-xs text-slate-600 dark:text-slate-400 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 px-3.5 py-2">
+          {exportNote}
+        </p>
+      )}
 
-            {tok.totalLiveCalls === 0 ? (
-              <div className="h-[220px] flex items-center justify-center rounded-xl border border-dashed border-border/70 text-xs text-muted-foreground px-4 text-center">
-                Waiting for live LLM telemetry rows in PostgreSQL ai_usage_logs.
-              </div>
-            ) : (
-              <div className="h-[220px] w-full min-w-0">
-                <ResponsiveContainer
-                  width="100%"
-                  height={220}
-                  initialDimension={{ width: 420, height: 220 }}
-                >
-                  <BarChart
-                    data={[
-                      { label: "Cheap Route", count: tok.routingSplit.cheap, fill: "#10b981" },
-                      { label: "Flagship", count: tok.routingSplit.flagship, fill: "#0ea5e9" },
-                      { label: "Local Ollama", count: tok.routingSplit.local, fill: "#6366f1" },
-                    ]}
-                    margin={{ top: 8, right: 12, left: -12, bottom: 4 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "var(--card)",
-                        borderColor: "var(--border)",
-                        borderRadius: "10px",
-                        fontSize: "12px",
-                      }}
-                    />
-                    <Bar dataKey="count" name="Calls" radius={[6, 6, 0, 0]}>
-                      <Cell fill="#10b981" />
-                      <Cell fill="#0ea5e9" />
-                      <Cell fill="#6366f1" />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
+      {/* 1. Minimal KPI Metric Strip (Borderless grid divided by hairlines) */}
+      <div className="grid grid-cols-2 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-slate-200/80 dark:divide-slate-800 border-y border-slate-200/80 dark:border-slate-800 py-5">
+        <div className="py-2 md:py-0 md:px-5 first:md:pl-0 space-y-1">
+          <div className="text-xs text-slate-500">Runtime Mode</div>
+          <div className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
+            {data.runtimeProfile.mode === "vercel-hobby" ? "Vercel Hobby" : "Localhost"}
           </div>
+          <div className="text-xs font-mono text-slate-500">max {data.runtimeProfile.limits.maxDurationSeconds}s</div>
+        </div>
 
-          {/* Descriptive Latency & Token Statistics */}
-          <div className="p-4 rounded-2xl bg-muted/20 border border-border/70 space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <TrendingUp className="h-4 w-4 text-emerald-500" />
-                <span>Descriptive Latency &amp; RAG Lift Stats (SQL/TS)</span>
-              </h4>
-              <span className="text-[11px] font-mono text-muted-foreground">
-                Pure Math (Zero ML)
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
-              <div className="p-2.5 rounded-xl bg-card border border-border/70">
-                <div className="text-[10px] text-muted-foreground">Sample Size (n)</div>
-                <div className="font-bold text-foreground mt-0.5">
-                  {data.statistics?.usageLatencyMs.n ?? 0}
-                </div>
-              </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/70">
-                <div className="text-[10px] text-muted-foreground">Mean Latency</div>
-                <div className="font-bold text-foreground mt-0.5">
-                  {data.statistics ? `${data.statistics.usageLatencyMs.mean}ms` : "0ms"}
-                </div>
-              </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/70">
-                <div className="text-[10px] text-muted-foreground">Median (p50)</div>
-                <div className="font-bold text-sky-500 mt-0.5">
-                  {data.statistics ? `${data.statistics.usageLatencyMs.p50}ms` : "0ms"}
-                </div>
-              </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/70">
-                <div className="text-[10px] text-muted-foreground">p95 / StdDev</div>
-                <div className="font-bold text-amber-500 mt-0.5">
-                  {data.statistics
-                    ? `${data.statistics.usageLatencyMs.p95} / ${data.statistics.usageLatencyMs.sampleStdDev}`
-                    : "0 / 0"}
-                </div>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-card border border-border/70 text-[11px] font-mono flex flex-wrap items-center justify-between gap-2">
-              <span className="text-muted-foreground">
-                Hybrid vs. Naive RAG Relative Lift:
-              </span>
-              {data.statistics?.ragLift &&
-              (data.statistics.ragLift.recallAt3LiftPct !== null ||
-                data.statistics.ragLift.mrrLiftPct !== null) ? (
-                <span className="font-bold text-emerald-500">
-                  Recall@3:{" "}
-                  {data.statistics.ragLift.recallAt3LiftPct !== null
-                    ? `${data.statistics.ragLift.recallAt3LiftPct >= 0 ? "+" : ""}${data.statistics.ragLift.recallAt3LiftPct}%`
-                    : "N/A"}{" "}
-                  · MRR:{" "}
-                  {data.statistics.ragLift.mrrLiftPct !== null
-                    ? `${data.statistics.ragLift.mrrLiftPct >= 0 ? "+" : ""}${data.statistics.ragLift.mrrLiftPct}%`
-                    : "N/A"}
-                </span>
-              ) : (
-                <span className="text-muted-foreground">
-                  Run both Naive &amp; Hybrid evals to compute lift
-                </span>
-              )}
-            </div>
+        <div className="py-2 md:py-0 md:px-5 space-y-1">
+          <div className="text-xs text-slate-500">RAG Knowledge Base</div>
+          <div className="text-lg font-semibold font-mono text-slate-950 dark:text-white tabular-nums">
+            {ragDocs} docs
           </div>
+          <div className="text-xs font-mono text-slate-500 tabular-nums">{ragChunks} chunks</div>
+        </div>
+
+        <div className="py-2 md:py-0 md:px-5 space-y-1">
+          <div className="text-xs text-slate-500">DB Latency</div>
+          <div className="text-lg font-semibold font-mono text-slate-950 dark:text-white tabular-nums">
+            {dbLatency > 0 ? `${dbLatency}ms` : "—"}
+          </div>
+          <div className="text-xs text-slate-500">
+            {pgvectorOn ? "pgvector HNSW" : "JSONB cosine"}
+          </div>
+        </div>
+
+        <div className="py-2 md:py-0 md:px-5 space-y-1">
+          <div className="text-xs text-slate-500">Live Eval Runs</div>
+          <div className="text-lg font-semibold font-mono text-slate-950 dark:text-white tabular-nums">
+            {hybridEval ? `${hybridEval.casesPassed}/${hybridEval.casesTotal}` : "—"}
+          </div>
+          <div className="text-xs text-slate-500 tabular-nums">
+            {data.evaluations.totalRunsRecorded} recorded
+          </div>
+        </div>
+
+        <div className="py-2 md:py-0 md:px-5 last:md:pr-0 space-y-1">
+          <div className="text-xs text-slate-500">Live AI Calls</div>
+          <div className="text-lg font-semibold font-mono text-slate-950 dark:text-white tabular-nums">
+            {tok.totalLiveCalls}
+          </div>
+          <div className="text-xs font-mono text-slate-500 tabular-nums">
+            p50 {data.statistics ? `${data.statistics.usageLatencyMs.p50}ms` : "0ms"}
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Subsystem Verification Matrix (Hairline Table) */}
+      <section className="space-y-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <div>
+            <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+              Subsystem Verification Matrix
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Live server-side probes across database, LLM providers, agents, MCP, and workflow bridges.
+            </p>
+          </div>
+          <span className="font-mono text-xs text-slate-500 tabular-nums">
+            {data.subsystems.length} modules
+          </span>
+        </div>
+
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 text-slate-500 font-medium">
+                <th className="py-2.5 px-4">Subsystem</th>
+                <th className="py-2.5 px-4">Domain</th>
+                <th className="py-2.5 px-4">Status</th>
+                <th className="py-2.5 px-4">Runtime Detail</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {data.subsystems.map((sub) => {
+                const st = STATUS_DOT[sub.status];
+                return (
+                  <tr key={sub.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                    <td className="py-3 px-4 font-medium text-slate-900 dark:text-white whitespace-nowrap">
+                      {sub.name}
+                    </td>
+                    <td className="py-3 px-4 text-slate-500 whitespace-nowrap">
+                      {CATEGORY_LABEL[sub.category] || sub.category}
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
+                        <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                        {st.label}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-slate-600 dark:text-slate-400 leading-relaxed min-w-[260px]">
+                      {sub.detail}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </section>
 
-      {/* 3. RAG & Evaluation Benchmarks Panel */}
-      <section className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-4">
+      {/* 3. RAG & Evaluation Benchmarks */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
           <div>
-            <h3 className="text-lg font-bold text-foreground font-heading flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-purple-500" />
-              <span>RAG &amp; Evaluation Benchmarks (Naive vs. Hybrid RRF)</span>
+            <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+              RAG &amp; Evaluation Benchmarks
             </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Powered directly by <code className="font-mono">ai_eval_runs</code> against{" "}
-              <code className="font-mono">{data.evaluations.datasetPath}</code>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Naive vs. Hybrid RRF persisted in <code className="font-mono">ai_eval_runs</code> · {data.evaluations.fineTuningStatus}
             </p>
           </div>
-          <span className="text-xs font-mono text-muted-foreground">
-            {data.evaluations.totalRunsRecorded} recorded run(s)
-          </span>
+          {data.statistics?.ragLift &&
+            (data.statistics.ragLift.recallAt3LiftPct !== null ||
+              data.statistics.ragLift.mrrLiftPct !== null) && (
+              <span className="font-mono text-xs font-medium text-sky-700 dark:text-sky-400 tabular-nums">
+                Recall@3 lift{" "}
+                {data.statistics.ragLift.recallAt3LiftPct !== null
+                  ? `${data.statistics.ragLift.recallAt3LiftPct >= 0 ? "+" : ""}${data.statistics.ragLift.recallAt3LiftPct}%`
+                  : "N/A"}{" "}
+                · MRR lift{" "}
+                {data.statistics.ragLift.mrrLiftPct !== null
+                  ? `${data.statistics.ragLift.mrrLiftPct >= 0 ? "+" : ""}${data.statistics.ragLift.mrrLiftPct}%`
+                  : "N/A"}
+              </span>
+            )}
         </div>
 
         {!naiveEval && !hybridEval ? (
-          <div className="p-5 rounded-2xl bg-muted/30 border border-border/70 text-xs text-muted-foreground space-y-1.5">
-            <p className="font-bold text-foreground">No evaluation benchmark runs persisted yet.</p>
-            <p>
-              Execute <code className="font-mono px-1.5 py-0.5 rounded bg-muted">npm run eval</code>{" "}
-              (or{" "}
-              <code className="font-mono px-1.5 py-0.5 rounded bg-muted">npm run eval:retrieval</code>
-              ) locally to compute real Recall@3, Recall@5, MRR, and LLM-as-a-Judge scores.
-            </p>
+          <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-xs text-slate-500">
+            No evaluation runs recorded yet. Run <code className="font-mono">npm run eval</code> to populate live Recall@3, Recall@5, MRR, and LLM-as-a-Judge scores.
           </div>
         ) : (
-          <div className="space-y-6">
-            <div className="p-4 rounded-2xl bg-muted/20 border border-border/70 space-y-2">
-              <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <BarChart3 className="h-4 w-4 text-purple-500" />
-                <span>Naive RAG vs. Hybrid RAG (Recall@3, Recall@5, MRR)</span>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-6 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+              <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                Naive RAG vs. Hybrid RRF
               </div>
               <div className="h-[220px] w-full min-w-0">
                 <ResponsiveContainer
                   width="100%"
                   height={220}
-                  initialDimension={{ width: 620, height: 220 }}
+                  initialDimension={{ width: 520, height: 220 }}
                 >
                   <BarChart
                     data={[
@@ -635,224 +436,328 @@ export function LiveAISystemsView({
                         hybrid: hybridEval?.mrr ?? 0,
                       },
                     ]}
-                    margin={{ top: 10, right: 16, left: -10, bottom: 4 }}
+                    margin={{ top: 8, right: 12, left: -12, bottom: 4 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                    <XAxis dataKey="metric" tick={{ fontSize: 11 }} />
-                    <YAxis domain={[0, 1]} tick={{ fontSize: 11 }} />
+                    <CartesianGrid vertical={false} stroke="#f1f5f9" />
+                    <XAxis dataKey="metric" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 1]} tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "var(--card)",
-                        borderColor: "var(--border)",
-                        borderRadius: "10px",
+                        backgroundColor: "#ffffff",
+                        borderColor: "#e2e8f0",
+                        borderRadius: "8px",
                         fontSize: "12px",
+                        color: "#0f172a",
                       }}
                     />
-                    <Legend wrapperStyle={{ fontSize: "11px" }} />
-                    <Bar dataKey="naive" name="Naive RAG" fill="#94a3b8" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="hybrid" name="Hybrid RRF" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
+                    <Legend wrapperStyle={{ fontSize: "12px" }} />
+                    <Bar dataKey="naive" name="Naive RAG" fill="#0f172a" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="hybrid" name="Hybrid RRF" fill="#0284c7" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="lg:col-span-6 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-border text-muted-foreground">
-                    <th className="py-2.5 px-3">Retrieval Mode</th>
-                    <th className="py-2.5 px-3">Recall@3</th>
-                    <th className="py-2.5 px-3">Recall@5</th>
+                  <tr className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 text-slate-500 font-medium">
+                    <th className="py-2.5 px-3">Mode</th>
+                    <th className="py-2.5 px-3">R@3</th>
+                    <th className="py-2.5 px-3">R@5</th>
                     <th className="py-2.5 px-3">MRR</th>
-                    <th className="py-2.5 px-3">Passed</th>
-                    <th className="py-2.5 px-3">Latency</th>
-                    <th className="py-2.5 px-3">Faithfulness</th>
-                    <th className="py-2.5 px-3">Tech Accuracy</th>
+                    <th className="py-2.5 px-3">Faithful</th>
+                    <th className="py-2.5 px-3">Tech</th>
                     <th className="py-2.5 px-3">Clarity</th>
-                    <th className="py-2.5 px-3">Judge</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/50 font-mono">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono tabular-nums">
                   {[naiveEval, hybridEval]
                     .filter((row): row is EvalRunSnapshot => Boolean(row))
                     .map((row) => (
-                      <tr key={row.id} className="hover:bg-muted/20">
-                        <td className="py-3 px-3 font-bold uppercase text-foreground">
+                      <tr key={row.id}>
+                        <td className="py-3 px-3 font-sans font-medium text-slate-900 dark:text-white capitalize">
                           {row.retrievalMode}
                         </td>
-                        <td className="py-3 px-3">{row.recallAt3.toFixed(4)}</td>
-                        <td className="py-3 px-3">{row.recallAt5.toFixed(4)}</td>
-                        <td className="py-3 px-3 font-bold text-emerald-500">
-                          {row.mrr.toFixed(4)}
+                        <td className="py-3 px-3">{row.recallAt3.toFixed(3)}</td>
+                        <td className="py-3 px-3">{row.recallAt5.toFixed(3)}</td>
+                        <td className="py-3 px-3 font-semibold text-sky-700 dark:text-sky-400">
+                          {row.mrr.toFixed(3)}
                         </td>
                         <td className="py-3 px-3">
-                          {row.casesPassed}/{row.casesTotal}
-                        </td>
-                        <td className="py-3 px-3">{row.avgLatencyMs}ms</td>
-                        <td className="py-3 px-3">
-                          {row.avgFaithfulness !== null ? row.avgFaithfulness.toFixed(2) : "N/A"}
+                          {row.avgFaithfulness !== null ? row.avgFaithfulness.toFixed(2) : "—"}
                         </td>
                         <td className="py-3 px-3">
                           {row.avgTechnicalCorrectness !== null
                             ? row.avgTechnicalCorrectness.toFixed(2)
-                            : "N/A"}
+                            : "—"}
                         </td>
                         <td className="py-3 px-3">
                           {row.avgPedagogicalClarity !== null
                             ? row.avgPedagogicalClarity.toFixed(2)
-                            : "N/A"}
+                            : "—"}
                         </td>
-                        <td className="py-3 px-3 text-muted-foreground">{row.judgeProvider}</td>
                       </tr>
                     ))}
                 </tbody>
               </table>
+              <div className="px-3 py-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
+                Dataset: <code className="font-mono">{data.evaluations.datasetPath}</code>
+              </div>
             </div>
           </div>
         )}
       </section>
 
-      {/* 4. Interactive Architecture, LangGraph, MCP & AI-DLC Explorer */}
-      <section className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-xs space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
-          <h3 className="text-lg font-bold text-foreground font-heading flex items-center gap-2">
-            <GitBranch className="h-5 w-5 text-sky-500" />
-            <span>Architecture, LangGraph &amp; MCP Explorer</span>
+      {/* 4. Token Optimization & Routing Telemetry */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+          <div>
+            <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+              Token Optimization &amp; Routing Telemetry
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Aggregated strictly from <code className="font-mono">ai_usage_logs</code> ({tok.demoCallsExcludedCount} DemoAI call(s) excluded).
+            </p>
+          </div>
+          <span className="font-mono text-xs text-slate-500 tabular-nums">
+            {tok.rollingMemorySessionsCount} memory session{tok.rollingMemorySessionsCount === 1 ? "" : "s"}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-6 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                Complexity Routing Split
+              </span>
+              <span className="font-mono text-slate-500 tabular-nums">
+                n={data.statistics?.usageLatencyMs.n ?? tok.totalLiveCalls}
+              </span>
+            </div>
+
+            {tok.totalLiveCalls === 0 ? (
+              <div className="h-[220px] flex items-center justify-center rounded-lg border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-500 px-4 text-center">
+                No live LLM calls recorded yet.
+              </div>
+            ) : (
+              <div className="h-[220px] w-full min-w-0">
+                <ResponsiveContainer
+                  width="100%"
+                  height={220}
+                  initialDimension={{ width: 420, height: 220 }}
+                >
+                  <BarChart
+                    data={[
+                      { label: "Cheap", count: tok.routingSplit.cheap },
+                      { label: "Flagship", count: tok.routingSplit.flagship },
+                      { label: "Local Ollama", count: tok.routingSplit.local },
+                    ]}
+                    margin={{ top: 8, right: 12, left: -12, bottom: 4 }}
+                  >
+                    <CartesianGrid vertical={false} stroke="#f1f5f9" />
+                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "#ffffff",
+                        borderColor: "#e2e8f0",
+                        borderRadius: "8px",
+                        fontSize: "12px",
+                        color: "#0f172a",
+                      }}
+                    />
+                    <Bar dataKey="count" name="Calls" radius={[4, 4, 0, 0]}>
+                      <Cell fill="#0284c7" />
+                      <Cell fill="#0f172a" />
+                      <Cell fill="#64748b" />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-6 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+            {[
+              { label: "Mean latency", value: `${data.statistics?.usageLatencyMs.mean ?? tok.avgLatencyMs}ms` },
+              { label: "Median latency (p50)", value: `${data.statistics?.usageLatencyMs.p50 ?? 0}ms` },
+              { label: "p95 / sample std dev", value: `${data.statistics?.usageLatencyMs.p95 ?? 0}ms / ${data.statistics?.usageLatencyMs.sampleStdDev ?? 0}ms` },
+              { label: "Input + output tokens", value: (tok.totalInputTokens + tok.totalOutputTokens).toLocaleString() },
+              { label: "Gemini cached tokens saved", value: tok.cachedTokensSaved.toLocaleString() },
+              { label: "Deduped chunks saved", value: String(tok.dedupedChunksSaved) },
+              { label: "Estimated cloud cost", value: `$${tok.totalEstimatedCostUsd.toFixed(4)}` },
+            ].map((row) => (
+              <div key={row.label} className="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span className="text-slate-600 dark:text-slate-400">{row.label}</span>
+                <span className="font-mono font-medium text-slate-950 dark:text-white tabular-nums">
+                  {row.value}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Architecture & Protocol Explorer */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800">
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white pb-3">
+            Architecture &amp; Protocol Explorer
           </h3>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex items-center gap-4 overflow-x-auto">
             {(
               [
-                { id: "langgraph", label: "LangGraph Topology", icon: Bot },
-                { id: "mcp", label: "MCP Tools & Resources", icon: Terminal },
-                { id: "workflows", label: "EventBus & Bridges", icon: Workflow },
-                { id: "aidlc", label: "AI-DLC Workflow", icon: Layers },
+                { id: "langgraph", label: "LangGraph Topology" },
+                { id: "dual_ai", label: "Dual AI & Memory" },
+                { id: "mcp", label: "MCP Server" },
+                { id: "workflows", label: "EventBus & Bridges" },
+                { id: "aidlc", label: "AI-DLC" },
               ] as const
-            ).map((item) => {
-              const Icon = item.icon;
+            ).map((tab) => {
+              const active = explorerTab === tab.id;
               return (
                 <button
-                  key={item.id}
+                  key={tab.id}
                   type="button"
-                  onClick={() => setExplorerTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                    explorerTab === item.id
-                      ? "bg-sky-500 text-white"
-                      : "bg-muted/50 text-muted-foreground hover:text-foreground"
+                  onClick={() => setExplorerTab(tab.id)}
+                  className={`relative pb-3 text-xs font-medium whitespace-nowrap transition-colors ${
+                    active
+                      ? "text-sky-700 dark:text-sky-400"
+                      : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{item.label}</span>
+                  {tab.label}
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-[2px] bg-sky-600 dark:bg-sky-400"
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {explorerTab === "langgraph" && (
-          <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 flex flex-wrap items-center gap-2 text-xs font-mono">
-              <span className="px-2.5 py-1 rounded-lg bg-card border border-border font-bold">
-                START
-              </span>
-              <span>-&gt;</span>
-              <span className="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 font-bold">
-                supervisor (Zod Intent, maxHops={data.topology.langgraph.maxHops})
-              </span>
-              <span>-&gt;</span>
-              <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">
-                tutor | debugger | career_coach
-              </span>
-              <span>-&gt;</span>
-              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold">
-                END
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Endpoint: <code className="font-mono">{data.topology.langgraph.endpoint}</code>{" "}
-              (supports JSON &amp; SSE streaming with recursionLimit=
-              {data.topology.langgraph.recursionLimit}). Every specialist delegates through Phase 1{" "}
-              <code className="font-mono">aiRouter</code>.
-            </p>
-          </div>
-        )}
-
-        {explorerTab === "mcp" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl bg-muted/20 border border-border space-y-2">
-              <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Database className="h-4 w-4 text-sky-500" />
-                <span>Registered Tools ({data.topology.mcp.tools.length})</span>
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-5 text-xs space-y-3">
+          {explorerTab === "langgraph" && (
+            <>
+              <div className="flex flex-wrap items-center gap-2 font-mono text-slate-800 dark:text-slate-200">
+                <span className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                  START
+                </span>
+                <span className="text-slate-400">→</span>
+                <span className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                  supervisor (maxHops={data.topology.langgraph.maxHops})
+                </span>
+                <span className="text-slate-400">→</span>
+                <span className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                  tutor | debugger | career_coach
+                </span>
+                <span className="text-slate-400">→</span>
+                <span className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                  END
+                </span>
               </div>
-              <ul className="space-y-1.5 text-xs">
-                {data.topology.mcp.tools.map((t) => (
-                  <li key={t.name} className="p-2 rounded-xl bg-card border border-border/60">
-                    <span className="font-mono font-bold text-foreground">{t.name}</span>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">{t.description}</p>
-                  </li>
+              <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                Endpoint: <code className="font-mono">{data.topology.langgraph.endpoint}</code> · recursionLimit={data.topology.langgraph.recursionLimit}. Supports JSON and SSE streaming.
+              </p>
+            </>
+          )}
+
+          {explorerTab === "dual_ai" && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 p-3.5 space-y-1">
+                <div className="font-medium text-slate-900 dark:text-white">Global Quick Chat</div>
+                <p className="text-slate-600 dark:text-slate-400">Mounted globally with zero-401 public preview and 1-click expand to /ai-mentor.</p>
+              </div>
+              <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 p-3.5 space-y-1">
+                <div className="font-medium text-slate-900 dark:text-white">Full-Page /ai-mentor</div>
+                <p className="text-slate-600 dark:text-slate-400">
+                  {tok.aiConversationsCount ?? 0} persisted conversation thread(s) sharing Standard and Multi-Agent modes.
+                </p>
+              </div>
+              <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 p-3.5 space-y-1">
+                <div className="font-medium text-slate-900 dark:text-white">Learner Memory</div>
+                <p className="text-slate-600 dark:text-slate-400">
+                  {tok.rollingMemorySessionsCount} rolling session summary record(s) in ai_session_memories.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {explorerTab === "mcp" && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <div className="font-medium text-slate-900 dark:text-white">
+                  Tools ({data.topology.mcp.tools.length})
+                </div>
+                <ul className="space-y-1.5">
+                  {data.topology.mcp.tools.map((t) => (
+                    <li
+                      key={t.name}
+                      className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 px-3 py-2"
+                    >
+                      <span className="font-mono font-medium text-slate-900 dark:text-white">{t.name}</span>
+                      <p className="text-slate-500 mt-0.5">{t.description}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="space-y-2">
+                <div className="font-medium text-slate-900 dark:text-white">
+                  Resources ({data.topology.mcp.resources.length}) &amp; Transports
+                </div>
+                <ul className="space-y-1.5 font-mono">
+                  {data.topology.mcp.resources.map((r) => (
+                    <li
+                      key={r.uri}
+                      className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 px-3 py-2 text-slate-800 dark:text-slate-200"
+                    >
+                      {r.uri}
+                    </li>
+                  ))}
+                </ul>
+                <div className="text-slate-600 dark:text-slate-400 font-mono space-y-1 pt-1">
+                  <div>HTTP: {data.topology.mcp.httpEndpoint}</div>
+                  <div>stdio: {data.topology.mcp.stdioCommand}</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {explorerTab === "workflows" && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {data.topology.workflows.triggers.map((rule) => (
+                  <div
+                    key={rule.id}
+                    className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 px-3 py-2.5 space-y-0.5"
+                  >
+                    <div className="font-mono font-medium text-sky-700 dark:text-sky-400">
+                      {rule.eventType}
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-400">{rule.description}</p>
+                  </div>
                 ))}
-              </ul>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-muted/20 border border-border space-y-3">
-              <div className="text-xs font-bold text-foreground">
-                Resources ({data.topology.mcp.resources.length}) &amp; Transports
               </div>
-              <ul className="space-y-1.5 text-xs">
-                {data.topology.mcp.resources.map((r) => (
-                  <li key={r.uri} className="p-2 rounded-xl bg-card border border-border/60 font-mono">
-                    {r.uri}
-                  </li>
-                ))}
-              </ul>
-              <div className="text-[11px] text-muted-foreground space-y-1 pt-1">
-                <div>
-                  Streamable HTTP: <code className="font-mono">{data.topology.mcp.httpEndpoint}</code>
-                </div>
-                <div>
-                  Local CLI: <code className="font-mono">{data.topology.mcp.stdioCommand}</code>
-                </div>
-              </div>
+              <p className="text-slate-500 font-mono">
+                HMAC inbound receiver: {data.topology.workflows.n8nWebhookEndpoint}
+              </p>
             </div>
-          </div>
-        )}
+          )}
 
-        {explorerTab === "workflows" && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {data.topology.workflows.triggers.map((rule) => (
-                <div
-                  key={rule.id}
-                  className="p-3.5 rounded-2xl bg-muted/20 border border-border/70 space-y-1"
-                >
-                  <div className="font-mono text-xs font-bold text-sky-500">{rule.eventType}</div>
-                  <p className="text-[11px] text-muted-foreground">{rule.description}</p>
-                </div>
-              ))}
+          {explorerTab === "aidlc" && (
+            <div className="space-y-1.5 text-slate-600 dark:text-slate-400 font-mono">
+              <div>Constitution: {data.topology.aidlc.constitution}</div>
+              <div>Specs: {data.topology.aidlc.specsDir}</div>
+              <div>Branches: {data.topology.aidlc.branches}</div>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Inbound HMAC Webhook Receiver:{" "}
-              <code className="font-mono">{data.topology.workflows.n8nWebhookEndpoint}</code>
-            </p>
-          </div>
-        )}
-
-        {explorerTab === "aidlc" && (
-          <div className="p-4 rounded-2xl bg-muted/20 border border-border space-y-2 text-xs text-muted-foreground">
-            <div>
-              <strong className="text-foreground">Constitution:</strong>{" "}
-              <code className="font-mono">{data.topology.aidlc.constitution}</code>
-            </div>
-            <div>
-              <strong className="text-foreground">Spec-Kit Artifacts:</strong>{" "}
-              <code className="font-mono">{data.topology.aidlc.specsDir}</code>
-            </div>
-            <div>
-              <strong className="text-foreground">Branch Promotion:</strong>{" "}
-              <code className="font-mono">{data.topology.aidlc.branches}</code>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </section>
     </div>
   );

@@ -610,7 +610,7 @@ export function AIMentorWorkspace() {
               </span>
               {memory && memory.totalRememberedTurns > 0 && (
                 <span className="text-[11px] font-medium text-slate-500 tabular-nums">
-                  {memory.totalRememberedTurns} turns
+                  {memory.totalRememberedTurns} {memory.totalRememberedTurns === 1 ? "turn" : "turns"}
                 </span>
               )}
             </div>

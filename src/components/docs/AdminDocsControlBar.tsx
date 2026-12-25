@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ShieldCheck, Settings, Globe, Lock, Clock, Check } from "lucide-react";
+import { Check, Clock, Globe, Lock, Settings, ShieldCheck } from "lucide-react";
 import { DocsAccessStatus, DocsOverrideMode } from "@/types/docs";
 
 interface AdminDocsControlBarProps {
@@ -33,117 +33,86 @@ export function AdminDocsControlBar({ status, onStatusUpdated }: AdminDocsContro
       });
 
       if (res.ok) {
-        setFeedbackMsg(`Updated to ${newMode.replace("_", " ")}`);
-        setTimeout(() => setFeedbackMsg(null), 3000);
+        setFeedbackMsg(`Saved: ${newMode.replace("_", " ")}`);
+        setTimeout(() => setFeedbackMsg(null), 2500);
         onStatusUpdated?.();
       } else {
         const data = await res.json().catch(() => null);
-        alert(data?.error || "Failed to update docs access settings");
+        setFeedbackMsg(data?.error || "Update failed");
       }
-    } catch (e) {
-      console.error(e);
-      alert("Network error updating docs status");
+    } catch {
+      setFeedbackMsg("Network error");
     } finally {
       setIsUpdating(false);
     }
   };
 
+  const modes: Array<{ id: DocsOverrideMode; label: string; icon: typeof Globe; title: string }> = [
+    { id: "force_public", label: "Public", icon: Globe, title: "Force Public: visible to everyone" },
+    { id: "auto", label: "Scheduled", icon: Clock, title: "Auto Schedule: configured window only" },
+    { id: "force_private", label: "Private", icon: Lock, title: "Force Private: admins only" },
+  ];
+
   return (
     <aside
       aria-label="Admin Visibility & Showcase Controls"
-      className="sticky top-16 z-40 w-full bg-slate-900/95 border-b border-sky-500/30 text-white backdrop-blur-md shadow-lg transition-all"
+      className="w-full bg-slate-950 text-slate-200 border-b border-slate-800"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Status Label */}
-          <div className="flex items-center gap-2.5">
-            <span className="p-1.5 rounded-lg bg-sky-500/20 text-sky-400">
-              <ShieldCheck className="h-4 w-4" />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-10 flex items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2 min-w-0">
+          <ShieldCheck className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+          <span className="font-medium text-white truncate">Admin docs control</span>
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-slate-400 font-mono text-[12px]">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                currentMode === "force_public"
+                  ? "bg-emerald-400"
+                  : currentMode === "auto"
+                  ? "bg-sky-400"
+                  : "bg-amber-400"
+              }`}
+            />
+            {currentMode.replace("_", " ")}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {feedbackMsg && (
+            <span className="hidden md:inline-flex items-center gap-1 text-emerald-400 font-medium">
+              <Check className="h-3 w-3" />
+              {feedbackMsg}
             </span>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-sky-300 font-heading">
-                  Admin Showcase Controls
-                </span>
-                <span
-                  className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase ${
-                    currentMode === "force_public"
-                      ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                      : currentMode === "auto"
-                      ? "bg-sky-500/20 text-sky-400 border border-sky-500/30"
-                      : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
+          )}
+
+          <div className="inline-flex items-center rounded-md border border-slate-800 bg-slate-900 p-0.5">
+            {modes.map((m) => {
+              const Icon = m.icon;
+              const active = currentMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={() => void handleUpdateMode(m.id)}
+                  title={m.title}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium transition-colors ${
+                    active ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"
                   }`}
                 >
-                  {currentMode.replace("_", " ")}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 hidden sm:block">
-                Default: June 10 (00:00 UTC) – June 14 (23:59 UTC) | Logged in as Admin
-              </p>
-            </div>
+                  <Icon className="h-3 w-3" />
+                  <span className="hidden sm:inline">{m.label}</span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Quick Override Buttons & Full Panel Link */}
-          <div className="flex items-center gap-2">
-            {feedbackMsg && (
-              <span className="text-xs text-emerald-400 flex items-center gap-1 font-medium animate-in fade-in">
-                <Check className="h-3.5 w-3.5" />
-                {feedbackMsg}
-              </span>
-            )}
-
-            <div className="inline-flex rounded-xl bg-slate-800 p-0.5 border border-slate-700">
-              <button
-                disabled={isUpdating}
-                onClick={() => handleUpdateMode("force_public")}
-                className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 ${
-                  currentMode === "force_public"
-                    ? "bg-emerald-600 text-white shadow-sm"
-                    : "text-slate-300 hover:text-white hover:bg-slate-700/50"
-                }`}
-                title="Force Public: Anyone can see /docs right now"
-              >
-                <Globe className="h-3 w-3" />
-                <span className="hidden md:inline">Force Public</span>
-              </button>
-
-              <button
-                disabled={isUpdating}
-                onClick={() => handleUpdateMode("auto")}
-                className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 ${
-                  currentMode === "auto"
-                    ? "bg-sky-600 text-white shadow-sm"
-                    : "text-slate-300 hover:text-white hover:bg-slate-700/50"
-                }`}
-                title="Auto Schedule: Only open during configured window (June 10-14)"
-              >
-                <Clock className="h-3 w-3" />
-                <span className="hidden md:inline">Auto Schedule</span>
-              </button>
-
-              <button
-                disabled={isUpdating}
-                onClick={() => handleUpdateMode("force_private")}
-                className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 ${
-                  currentMode === "force_private"
-                    ? "bg-rose-600 text-white shadow-sm"
-                    : "text-slate-300 hover:text-white hover:bg-slate-700/50"
-                }`}
-                title="Force Private: Only Admins can see /docs"
-              >
-                <Lock className="h-3 w-3" />
-                <span className="hidden md:inline">Lock Private</span>
-              </button>
-            </div>
-
-            <Link
-              href="/admin/docs"
-              className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 transition-all"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              <span>Full Settings</span>
-            </Link>
-          </div>
+          <Link
+            href="/admin/docs"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white font-medium transition-colors"
+          >
+            <Settings className="h-3 w-3" />
+            <span className="hidden sm:inline">Settings</span>
+          </Link>
         </div>
       </div>
     </aside>

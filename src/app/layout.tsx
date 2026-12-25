@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Inter, Montserrat } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/context/authContext";
+import { QuickChatProvider } from "@/components/ai-chat/QuickChatContext";
+import { QuickChatWidget } from "@/components/ai-chat/QuickChatWidget";
 import "./globals.css";
 
 const inter = Inter({
@@ -70,7 +72,10 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            {children}
+            <QuickChatProvider>
+              {children}
+              <QuickChatWidget />
+            </QuickChatProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

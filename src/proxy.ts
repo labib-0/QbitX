@@ -13,12 +13,16 @@ export function proxy(request: NextRequest) {
   const isMentorRoute = pathname === "/mentor" || pathname.startsWith("/mentor/");
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const isDashboardRoute = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  const isAiMentorRoute = pathname === "/ai-mentor" || pathname.startsWith("/ai-mentor/");
 
   const requestId = request.headers.get("x-request-id") || crypto.randomUUID();
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-request-id", requestId);
 
-  if ((isStudentRoute || isMentorRoute || isAdminRoute || isDashboardRoute) && !sessionToken) {
+  if (
+    (isStudentRoute || isMentorRoute || isAdminRoute || isDashboardRoute || isAiMentorRoute) &&
+    !sessionToken
+  ) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     const redirectResponse = NextResponse.redirect(loginUrl);

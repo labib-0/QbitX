@@ -41,6 +41,8 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   badge?: string;
+  href?: string;
+  highlighted?: boolean;
   onClick?: () => void;
 }
 
@@ -63,7 +65,6 @@ export function LeftSidebar({
   onCloseMobile,
   isCollapsed = false,
   onToggleCollapse,
-  onOpenAIAssistant,
   onOpenHelpDesk,
 }: LeftSidebarProps) {
   const { user, logout } = useAuth();
@@ -99,7 +100,8 @@ export function LeftSidebar({
           label: "AI Mentor Support",
           icon: Sparkles,
           badge: "AI",
-          onClick: onOpenAIAssistant,
+          href: "/ai-mentor",
+          highlighted: true,
         },
         { name: "Career Center", label: "Career & Resume", icon: Briefcase },
         { name: "Certificates", label: "Certificates", icon: Award },
@@ -196,6 +198,67 @@ export function LeftSidebar({
               {group.items.map((item) => {
                 const IconComp = item.icon;
                 const isActive = activeTab === item.name;
+                const className = `group relative w-full h-9 rounded-lg text-[13.5px] flex items-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
+                  collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"
+                } ${
+                  isActive
+                    ? item.highlighted
+                      ? "bg-sky-600 text-white font-semibold border border-sky-600"
+                      : "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/70 dark:border-sky-500/30"
+                    : item.highlighted
+                    ? "bg-sky-50/80 dark:bg-sky-500/10 border border-sky-200/80 dark:border-sky-500/30 text-sky-800 dark:text-sky-200 hover:bg-sky-100/80 dark:hover:bg-sky-500/20 font-semibold"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white font-medium border border-transparent"
+                }`;
+                const inner = (
+                  <>
+                    {isActive && !collapsed && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-r-full bg-sky-600 dark:bg-sky-400"
+                      />
+                    )}
+                    <IconComp
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive
+                          ? item.highlighted
+                            ? "text-white"
+                            : "text-sky-600 dark:text-sky-400"
+                          : item.highlighted
+                          ? "text-sky-600 dark:text-sky-400"
+                          : "text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200"
+                      }`}
+                    />
+                    {!collapsed && (
+                      <>
+                        <span className="truncate flex-1 text-left">{item.label}</span>
+                        {item.badge && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none border ${
+                              isActive && item.highlighted
+                                ? "bg-white/20 text-white border-white/30"
+                                : "bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-200/80 dark:border-violet-500/30"
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </>
+                );
+                if (item.href) {
+                  return (
+                    <Link
+                      key={item.name}
+                      href={item.href}
+                      onClick={() => isMobileDrawer && onCloseMobile()}
+                      title={collapsed ? item.label : undefined}
+                      className={className}
+                    >
+                      {inner}
+                    </Link>
+                  );
+                }
                 return (
                   <button
                     key={item.name}
@@ -210,37 +273,9 @@ export function LeftSidebar({
                       if (isMobileDrawer) onCloseMobile();
                     }}
                     title={collapsed ? item.label : undefined}
-                    className={`group relative w-full h-9 rounded-lg text-[13.5px] flex items-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
-                      collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"
-                    } ${
-                      isActive
-                        ? "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/70 dark:border-sky-500/30"
-                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white font-medium border border-transparent"
-                    }`}
+                    className={className}
                   >
-                    {isActive && !collapsed && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-r-full bg-sky-600 dark:bg-sky-400"
-                      />
-                    )}
-                    <IconComp
-                      className={`h-4 w-4 shrink-0 ${
-                        isActive
-                          ? "text-sky-600 dark:text-sky-400"
-                          : "text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200"
-                      }`}
-                    />
-                    {!collapsed && (
-                      <>
-                        <span className="truncate flex-1 text-left">{item.label}</span>
-                        {item.badge && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30">
-                            {item.badge}
-                          </span>
-                        )}
-                      </>
-                    )}
+                    {inner}
                   </button>
                 );
               })}

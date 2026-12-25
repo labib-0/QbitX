@@ -15,6 +15,7 @@ import {
   Trophy,
   FileText,
   Flame,
+  Sparkles,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/context/authContext";
@@ -276,6 +277,16 @@ export function TopNavbar({
 
           {/* Right: Utility Cluster */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <Link
+              href="/ai-mentor"
+              aria-label="Open Full AI Mentor Workspace"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white ring-1 ring-sky-500/30 shadow-xs text-xs font-semibold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">AI Mentor</span>
+              <span className="sm:hidden">AI</span>
+            </Link>
+
             {/* Compact XP / Onboarding Pill */}
             <div
               className={`hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full border text-xs font-semibold tabular-nums ${
@@ -507,7 +518,7 @@ export function TopNavbar({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 shadow-xl space-y-1"
+          className="fixed bottom-20 right-5 z-50 max-w-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 shadow-xl space-y-1"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-sky-700 dark:text-sky-400">

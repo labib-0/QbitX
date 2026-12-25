@@ -327,10 +327,44 @@ export const projectReviews = pgTable("project_reviews", {
 // 6. AI CONVERSATIONS & REVIEWS
 // ==========================================
 
+export interface AIMessageCitation {
+  documentId?: string;
+  slug?: string;
+  title?: string;
+  sourceType?: string;
+  excerpt?: string;
+  score?: number;
+}
+
+export interface AIMessageTraceEvent {
+  node: string;
+  action: string;
+  detail?: string;
+  timestamp?: string;
+}
+
+export interface AIMessageMetadata {
+  provider?: string;
+  model?: string;
+  isDemo?: boolean;
+  citations?: AIMessageCitation[];
+  traceEvents?: AIMessageTraceEvent[];
+  intent?: string;
+  selectedAgent?: string;
+  feedback?: "liked" | "disliked" | null;
+  pageContext?: {
+    route?: string;
+    courseTitle?: string;
+    lessonTitle?: string;
+  };
+}
+
 export const aiConversations = pgTable("ai_conversations", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   title: text("title").notNull().default("New Conversation"),
+  mode: text("mode").notNull().default("standard"), // 'standard' | 'agent'
+  contextTitle: text("context_title"),
   courseId: text("course_id").references(() => courses.id, { onDelete: "set null" }),
   lessonId: text("lesson_id").references(() => lessons.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -342,6 +376,7 @@ export const aiMessages = pgTable("ai_messages", {
   conversationId: text("conversation_id").notNull().references(() => aiConversations.id, { onDelete: "cascade" }),
   role: text("role").notNull(), // 'user' | 'assistant' | 'system'
   content: text("content").notNull(),
+  metadata: jsonb("metadata").$type<AIMessageMetadata>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

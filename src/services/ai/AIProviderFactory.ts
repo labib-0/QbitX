@@ -130,6 +130,10 @@ export class AIProviderFactory {
       targetRole: typeof ctxRecord.targetRole === "string" ? ctxRecord.targetRole : undefined,
       experienceLevel: typeof ctxRecord.experienceLevel === "string" ? ctxRecord.experienceLevel : undefined,
       mode: (typeof ctxRecord.mode === "string" ? ctxRecord.mode : undefined) as AITutorMode | undefined,
+      learnerMemoryContext:
+        typeof ctxRecord.learnerMemoryContext === "string"
+          ? ctxRecord.learnerMemoryContext
+          : undefined,
     };
 
     const routed = await aiRouter.generate({

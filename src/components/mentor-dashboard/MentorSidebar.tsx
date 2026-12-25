@@ -21,6 +21,7 @@ import {
   MessageSquare,
   Bot,
   Settings,
+  Sparkles,
   LogOut,
   X,
   PanelLeftClose,
@@ -41,6 +42,7 @@ interface NavItem {
   href: string;
   icon: LucideIcon;
   badge?: string;
+  highlighted?: boolean;
 }
 
 interface NavGroup {
@@ -88,7 +90,8 @@ const NAV_GROUPS: NavGroup[] = [
     heading: "Insights & AI",
     items: [
       { label: "Analytics", href: "/mentor/analytics", icon: BarChart2 },
-      { label: "AI Assistant", href: "/mentor/ai", icon: Bot, badge: "AI" },
+      { label: "AI Mentor", href: "/ai-mentor", icon: Sparkles, badge: "AI", highlighted: true },
+      { label: "AI Assistant", href: "/mentor/ai", icon: Bot },
       { label: "Settings", href: "/mentor/settings", icon: Settings },
     ],
   },
@@ -200,7 +203,11 @@ export function MentorSidebar({
                       collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"
                     } ${
                       isActive
-                        ? "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/70 dark:border-sky-500/30"
+                        ? item.highlighted
+                          ? "bg-sky-600 text-white font-semibold border border-sky-600"
+                          : "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/70 dark:border-sky-500/30"
+                        : item.highlighted
+                        ? "bg-sky-50/80 dark:bg-sky-500/10 border border-sky-200/80 dark:border-sky-500/30 text-sky-800 dark:text-sky-200 hover:bg-sky-100/80 dark:hover:bg-sky-500/20 font-semibold"
                         : "text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white font-medium border border-transparent"
                     }`}
                   >

@@ -32,6 +32,7 @@ export function buildDynamicContextText(context?: AIRouteContext): string {
     context.courseTitle ? `Course Context: ${context.courseTitle}` : "",
     context.lessonTitle ? `Lesson Context: ${context.lessonTitle}` : "",
     context.milestoneTitle ? `Project Milestone Rubric: ${context.milestoneTitle}` : "",
+    context.learnerMemoryContext ? `Persistent Learner Memory:\n${context.learnerMemoryContext.slice(0, 2000)}` : "",
     context.codeContext ? `Student Code Snippet:\n${context.codeContext.slice(0, 6000)}` : "",
     context.testError ? `Recent Test/Runtime Output:\n${context.testError.slice(0, 2000)}` : "",
   ]

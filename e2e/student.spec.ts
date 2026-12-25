@@ -263,7 +263,7 @@ test.describe("Student End-to-End Browser Journey", () => {
       await mobileMenu.click();
     }
 
-    await page.getByRole("button", { name: /Career & Resume/i }).click();
+    await page.getByRole("button", { name: "Career & Resume", exact: true }).click();
     await expect(page.locator("text=Career Launchpad").first()).toBeVisible({ timeout: 10000 });
 
     await page.getByRole("button", { name: /Resume Builder/i }).click();

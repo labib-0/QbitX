@@ -71,10 +71,10 @@ test.describe("v1.8.0 Fresh-User Cold-Start, Milestone Approval & Portfolio Flow
     const readinessBadge = page.getByTestId("journey-readiness-score");
     await expect(readinessBadge).toBeVisible({ timeout: 15000 });
     await expect(readinessBadge).toContainText("0%");
-    await expect(page.locator("text=Complete Your Career Diagnostic").first()).toBeVisible({
+    await expect(page.getByRole("link", { name: /Take Readiness Diagnostic/i }).first()).toBeVisible({
       timeout: 10000,
     });
-    await expect(page.locator("text=No Active Course Enrollment").first()).toBeVisible({
+    await expect(page.locator('section[aria-label="Start Your First Track"]').first()).toBeVisible({
       timeout: 10000,
     });
 
@@ -82,7 +82,7 @@ test.describe("v1.8.0 Fresh-User Cold-Start, Milestone Approval & Portfolio Flow
     expect(bodyText).not.toContain("NaN");
 
     // Launch diagnostic via CTA
-    await page.getByRole("link", { name: /Launch Diagnostic/i }).first().click();
+    await page.getByRole("link", { name: /Take Readiness Diagnostic/i }).first().click();
     await page.waitForURL("**/onboarding", { timeout: 15000 });
 
     // Step 1: Select CS subjects & Continue

@@ -153,7 +153,7 @@ export function PlatformOverviewWidget() {
       label: "Database Latency",
       value: isLoading ? "—" : typeof dbLatency === "number" ? `${dbLatency} ms` : "—",
       sub: health?.database
-        ? `${health.database.driver} · ${health.database.appliedMigrations} migrations`
+        ? `${health.database.driver.replace("Neon Serverless PostgreSQL", "Neon PG")} · ${health.database.appliedMigrations} migrations`
         : "PostgreSQL telemetry",
       icon: Activity,
       badge: health ? (isHealthy ? "Healthy" : "Degraded") : undefined,

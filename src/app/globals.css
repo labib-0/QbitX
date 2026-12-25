@@ -79,6 +79,10 @@
   --sidebar-accent-foreground: #0f172a;
   --sidebar-border: #e2e8f0;
   --sidebar-ring: #0284c7;
+  --surface-canvas: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-well: #f8fafc;
+  --border-hairline: #e2e8f0;
 }
 
 .dark {
@@ -113,6 +117,10 @@
   --sidebar-accent-foreground: #f8fafc;
   --sidebar-border: #1e293b;
   --sidebar-ring: #38bdf8;
+  --surface-canvas: #090d16;
+  --surface-card: #0f172a;
+  --surface-well: #111827;
+  --border-hairline: #1e293b;
 }
 
 @layer base {
@@ -132,4 +140,31 @@
   h6 {
     font-family: var(--font-heading), sans-serif;
   }
+}
+
+.student-canvas {
+  background-color: var(--surface-canvas);
+}
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.28);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.45);
 }

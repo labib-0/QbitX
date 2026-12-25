@@ -4,11 +4,9 @@ import React, { useState, useEffect } from "react";
 import { TopNavbar } from "./TopNavbar";
 import { LeftSidebar } from "./LeftSidebar";
 import { RunningCourseCard } from "./RunningCourseCard";
-import { ModuleTrackBar } from "./ModuleTrackBar";
 import { AllCoursesGrid } from "./AllCoursesGrid";
-import { NoticePanel } from "./NoticePanel";
-import { QuickTilesGrid } from "./QuickTilesGrid";
 import { RightSidebar } from "./RightSidebar";
+import { StudentDashboardProvider } from "./StudentDashboardContext";
 
 import { LearningFamilyWidget } from "./LearningFamilyWidget";
 import { GuildsWidget } from "./GuildsWidget";
@@ -29,14 +27,19 @@ import { TeamWorkspaceWidget } from "./TeamWorkspaceWidget";
 
 import { useAuth } from "@/context/authContext";
 import { useRouter } from "next/navigation";
-import { RefreshCw, Bot } from "lucide-react";
+import { RefreshCw, ArrowRight, Briefcase } from "lucide-react";
 
-export function StudentDashboardLayout() {
+function StudentDashboardShell() {
   const { user, isLoading: authLoading } = useAuth();
   const isAuthenticated = !!user;
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState("Dashboard");
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [showAIDrawer, setShowAIDrawer] = useState(false);
+  const [aiStarterPrompt, setAiStarterPrompt] = useState<string | undefined>(undefined);
+  const [showHelpDeskModal, setShowHelpDeskModal] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -49,147 +52,142 @@ export function StudentDashboardLayout() {
     }, 0);
     return () => clearTimeout(t);
   }, []);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [showFloatingAI, setShowFloatingAI] = useState(false);
-  const [showHelpDeskModal, setShowHelpDeskModal] = useState(false);
-  const [dataLoading] = useState(false);
 
-  // Protected Route Check
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       router.push("/login/student");
     }
   }, [isAuthenticated, authLoading, router]);
 
-  if (authLoading || dataLoading) {
+  const openAIAssistant = (starterPrompt?: string) => {
+    setAiStarterPrompt(starterPrompt);
+    setShowAIDrawer(true);
+  };
+
+  if (authLoading) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center space-y-4">
-        <RefreshCw className="h-8 w-8 animate-spin text-sky-500" />
-        <p className="text-xs font-bold text-muted-foreground font-heading uppercase tracking-wider">
-          Loading QbitX Student Dashboard...
+      <div className="min-h-screen student-canvas flex flex-col items-center justify-center space-y-3">
+        <RefreshCw className="h-6 w-6 animate-spin text-sky-600" />
+        <p className="text-xs font-medium text-slate-500">
+          Loading QbitX Student Workspace...
         </p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans antialiased relative">
-      
-      {/* Top Navbar */}
-      <TopNavbar
-        onToggleMobileSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-        onOpenAIAssistant={() => setShowFloatingAI(true)}
+    <div className="min-h-screen student-canvas text-foreground flex font-sans antialiased">
+      {/* Persistent Full-Height Left Sidebar */}
+      <LeftSidebar
+        activeTab={activeTab}
         onSelectTab={(tab) => setActiveTab(tab)}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={() => setIsSidebarCollapsed((v) => !v)}
+        onOpenAIAssistant={() => openAIAssistant()}
+        onOpenHelpDesk={() => setShowHelpDeskModal(true)}
       />
 
-      <div className="flex-1 flex w-full mx-auto">
-        
-        {/* Left Sidebar Navigation (Collapsible / Hideable) */}
-        <LeftSidebar
+      {/* Right App Frame: Sticky Header + Main Canvas */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <TopNavbar
           activeTab={activeTab}
+          onToggleMobileSidebar={() => setIsMobileSidebarOpen((v) => !v)}
+          onOpenAIAssistant={() => openAIAssistant()}
           onSelectTab={(tab) => setActiveTab(tab)}
-          isMobileOpen={isMobileSidebarOpen}
-          onCloseMobile={() => setIsMobileSidebarOpen(false)}
-          isCollapsed={isSidebarCollapsed}
-          onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-          onOpenAIAssistant={() => setShowFloatingAI(true)}
-          onOpenHelpDesk={() => setShowHelpDeskModal(true)}
         />
 
-        {/* Main Content Area (Fluid 100% Responsive Canvas) */}
-        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 xl:p-10 space-y-8">
-          
-          {activeTab === "Dashboard" && (
-            <div className="flex flex-col lg:flex-row items-start gap-8">
-              
-              {/* Main Workspace Segment */}
-              <div className="flex-1 min-w-0 space-y-8 w-full">
-                {/* 0. Continuous Student-to-Industry Journey Hero */}
-                <JourneyHeroCard onSelectTab={(tab) => setActiveTab(tab)} />
+        <main className="flex-1 min-w-0">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            {activeTab === "Dashboard" && (
+              <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+                {/* Main Workspace Column */}
+                <div className="min-w-0 space-y-6">
+                  {/* Unified Command Center: Module A + Module B */}
+                  <div className="space-y-5">
+                    <JourneyHeroCard onSelectTab={(tab) => setActiveTab(tab)} />
+                    <RunningCourseCard />
+                  </div>
 
-                {/* 1. Running Course Hero Card */}
-                <RunningCourseCard
-                  onContinueCourse={() => setActiveTab("My Learning")}
-                  onViewOutline={() => setActiveTab("My Learning")}
-                />
+                  {/* Adaptive Zero-Orphan Course Grid */}
+                  <AllCoursesGrid />
 
-                {/* 2. Module Finish Track Bar */}
-                <ModuleTrackBar />
+                  {/* Compact 2-Column Verified Skill Engine */}
+                  <SkillEngine />
 
-                {/* 3. All Courses Grid */}
+                  {/* Balanced 2x2 Academic-to-Industry Bridge */}
+                  <AcademicEngine />
+
+                  {/* Editorial Recommended Mentors */}
+                  <RecommendedMentorsCard />
+
+                  {/* Quiet Single-Line Portfolio & Capstone Footer Banner */}
+                  <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="h-9 w-9 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center shrink-0">
+                        <Briefcase className="h-4 w-4 text-slate-600 dark:text-slate-300" />
+                      </div>
+                      <p className="text-sm text-slate-700 dark:text-slate-300 leading-snug">
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          Ready to turn verified skills into your portfolio?
+                        </span>{" "}
+                        Ship capstone milestones and export your ATS-ready CV.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("Career Center")}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs font-medium shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+                    >
+                      <span>Open Career & Resume</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Consolidated 340px Right Context Rail */}
+                <RightSidebar onOpenAIAssistant={openAIAssistant} />
+              </div>
+            )}
+
+            {activeTab === "My Learning" && (
+              <div className="space-y-6">
+                <RunningCourseCard />
                 <AllCoursesGrid />
-
-                {/* 4. Intelligent Mentor Matching */}
-                <RecommendedMentorsCard />
-
-                {/* 5. Academic-to-Industry Bridge & Verified Skills */}
-                <AcademicEngine />
-                <SkillEngine />
-
-                {/* 6. Quick Action Tiles */}
-                <QuickTilesGrid onSelectTab={(tab) => setActiveTab(tab)} />
               </div>
+            )}
 
-              {/* Right Notice & Deadlines Segment */}
-              <div className="w-full lg:w-80 xl:w-96 2xl:w-[400px] shrink-0 space-y-6 lg:sticky lg:top-20">
-                <NoticePanel />
-                <RightSidebar />
+            {activeTab === "Learning Families" && (
+              <div className="space-y-6">
+                <TeamWorkspaceWidget />
+                <LearningFamilyWidget />
+                <GuildsWidget />
               </div>
-            </div>
-          )}
-
-          {activeTab === "My Learning" && (
-            <>
-              <RunningCourseCard
-                onContinueCourse={() => setActiveTab("My Learning")}
-                onViewOutline={() => setActiveTab("My Learning")}
-              />
-              <AllCoursesGrid />
-            </>
-          )}
-
-          {activeTab === "Learning Families" && (
-            <div className="space-y-8">
-              <TeamWorkspaceWidget />
-              <LearningFamilyWidget />
-              <GuildsWidget />
-            </div>
-          )}
-          {activeTab === "Projects" && <ProjectsWidget />}
-          {activeTab === "Assignments" && <AssignmentsWidget />}
-          {activeTab === "Career Center" && <CareerCenterWidget />}
-          {activeTab === "Certificates" && <CertificatesWidget />}
-          {activeTab === "Settings" && <SettingsWidget />}
-          {activeTab === "Profile" && <ProfileWidget />}
-          {activeTab === "Achievements" && <AchievementsWidget />}
-
-        </main>
-
-      </div>
-
-      {/* Floating AI Chatbot Button (Right Bottom Corner) */}
-      <div className="fixed bottom-6 right-6 z-40">
-        <button
-          onClick={() => setShowFloatingAI(!showFloatingAI)}
-          className="flex items-center gap-2.5 px-4.5 py-3 rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-600 text-white font-extrabold text-xs shadow-2xl shadow-sky-500/30 hover:scale-105 active:scale-95 transition-all group font-heading"
-          title="Open AI Mentor Support"
-          aria-label="Open AI Mentor Support"
-        >
-          <div className="relative flex items-center justify-center">
-            <Bot className="h-5 w-5 text-white" />
-            <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-            </span>
+            )}
+            {activeTab === "Projects" && <ProjectsWidget />}
+            {activeTab === "Assignments" && <AssignmentsWidget />}
+            {activeTab === "Career Center" && <CareerCenterWidget />}
+            {activeTab === "Certificates" && <CertificatesWidget />}
+            {activeTab === "Settings" && <SettingsWidget />}
+            {activeTab === "Profile" && <ProfileWidget />}
+            {activeTab === "Achievements" && <AchievementsWidget />}
           </div>
-          <span className="hidden sm:inline tracking-wide font-bold">AI Mentor</span>
-        </button>
+        </main>
       </div>
 
-      {/* Floating AI Assistant Drawer */}
-      {showFloatingAI && (
-        <AIAssistantWidget isFloating onCloseFloating={() => setShowFloatingAI(false)} />
+      {/* On-Demand AI Mentor Drawer (no floating pill obscuring content) */}
+      {showAIDrawer && (
+        <AIAssistantWidget
+          key={aiStarterPrompt || "default"}
+          isFloating
+          initialPrompt={aiStarterPrompt}
+          onCloseFloating={() => {
+            setShowAIDrawer(false);
+            setAiStarterPrompt(undefined);
+          }}
+        />
       )}
 
       {/* Help Desk Modal */}
@@ -197,8 +195,14 @@ export function StudentDashboardLayout() {
         isOpen={showHelpDeskModal}
         onClose={() => setShowHelpDeskModal(false)}
       />
-
     </div>
   );
 }
 
+export function StudentDashboardLayout() {
+  return (
+    <StudentDashboardProvider>
+      <StudentDashboardShell />
+    </StudentDashboardProvider>
+  );
+}

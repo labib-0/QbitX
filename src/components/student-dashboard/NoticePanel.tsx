@@ -1,132 +1,233 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Megaphone, Pin, Bell } from "lucide-react";
+import { useState } from "react";
+import { Megaphone, Pin, Bell, ChevronDown } from "lucide-react";
 import { useRealtimeEvents } from "@/hooks/useRealtimeEvents";
+import { useStudentDashboard } from "./StudentDashboardContext";
 
-interface AnnouncementItem {
+type NoticeTab = "all" | "cohort" | "platform";
+
+interface UnifiedNoticeItem {
   id: string;
+  source: "cohort" | "platform";
   title: string;
   message: string;
-  authorName: string;
+  author: string;
   priority: string;
   isPinned: boolean;
   createdAt: string;
 }
 
 export function NoticePanel() {
-  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const loadAnnouncements = useCallback(async () => {
-    try {
-      const res = await fetch("/api/student/dashboard", { cache: "no-store" });
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data?.announcements)) {
-        setAnnouncements(json.data.announcements);
-      }
-    } catch {
-      // Keep current announcements
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    void Promise.resolve().then(() => {
-      if (active) void loadAnnouncements();
-    });
-    return () => {
-      active = false;
-    };
-  }, [loadAnnouncements]);
+  const { dashboard, prependAnnouncement, refreshDashboard } = useStudentDashboard();
+  const [activeTab, setActiveTab] = useState<NoticeTab>("all");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useRealtimeEvents({
     eventTypes: ["announcement:new"],
-    onPollFallback: () => void loadAnnouncements(),
+    onPollFallback: () => void refreshDashboard(),
     onEvent: (evt) => {
       if (evt.type === "announcement:new") {
-        const incoming = evt.payload as unknown as Partial<AnnouncementItem>;
-        const incId = incoming?.id;
-        const incTitle = incoming?.title;
-        if (!incId || !incTitle) {
-          void loadAnnouncements();
+        const incoming = evt.payload as unknown as Partial<{
+          id: string;
+          title: string;
+          message: string;
+          authorName: string;
+          priority: string;
+          isPinned: boolean;
+          createdAt: string;
+        }>;
+        if (!incoming?.id || !incoming?.title) {
+          void refreshDashboard();
           return;
         }
-        setAnnouncements((prev) =>
-          prev.some((a) => a.id === incId)
-            ? prev
-            : [
-                {
-                  id: incId,
-                  title: incTitle,
-                  message: String(incoming.message || ""),
-                  authorName: String(incoming.authorName || "Mentor"),
-                  priority: String(incoming.priority || "normal"),
-                  isPinned: Boolean(incoming.isPinned),
-                  createdAt: String(incoming.createdAt || new Date().toISOString()),
-                },
-                ...prev,
-              ]
-        );
+        prependAnnouncement({
+          id: incoming.id,
+          title: incoming.title,
+          message: String(incoming.message || ""),
+          authorName: String(incoming.authorName || "Mentor"),
+          priority: String(incoming.priority || "normal"),
+          isPinned: Boolean(incoming.isPinned),
+          createdAt: String(incoming.createdAt || new Date().toISOString()),
+        });
       }
     },
   });
 
+  const announcements = dashboard.data?.announcements || [];
+  const platformNotifications = dashboard.data?.unreadNotifications || [];
+
+  const unified: UnifiedNoticeItem[] = [
+    ...announcements.map((a) => ({
+      id: `cohort-${a.id}`,
+      source: "cohort" as const,
+      title: a.title,
+      message: a.message,
+      author: a.authorName || "Cohort Mentor",
+      priority: a.priority || "normal",
+      isPinned: Boolean(a.isPinned),
+      createdAt: a.createdAt,
+    })),
+    ...platformNotifications.map((n) => ({
+      id: `platform-${n.id}`,
+      source: "platform" as const,
+      title: n.title,
+      message: n.message,
+      author: "QbitX Platform",
+      priority: "normal",
+      isPinned: false,
+      createdAt: n.createdAt,
+    })),
+  ].sort((a, b) => {
+    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  const filtered =
+    activeTab === "all" ? unified : unified.filter((item) => item.source === activeTab);
+
+  const visibleItems = filtered.slice(0, 4);
+
   return (
-    <div className="rounded-3xl bg-card border border-border p-5 space-y-4 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
-          <Megaphone className="h-4 w-4 text-sky-500" />
-          <span>Cohort Notice Board</span>
+    <section
+      aria-label="Updates and Notices"
+      className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Megaphone className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+            Updates & Notices
+          </h2>
         </div>
-        <span className="text-[11px] font-bold text-sky-500">{announcements.length} active</span>
+        <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums shrink-0">
+          {unified.length}
+        </span>
       </div>
 
-      {loading ? (
-        <div className="space-y-2.5">
+      {/* Segmented Mini-Tabs */}
+      <div
+        role="tablist"
+        aria-label="Filter updates and notices"
+        className="grid grid-cols-3 gap-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium"
+      >
+        {(
+          [
+            { key: "all", label: "All" },
+            { key: "cohort", label: "Cohort" },
+            { key: "platform", label: "Platform" },
+          ] as const
+        ).map((tab) => {
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.key)}
+              className={`h-7 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
+                isActive
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xs font-semibold"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Feed List */}
+      {dashboard.loading && !dashboard.data ? (
+        <div className="space-y-3">
           {[1, 2].map((i) => (
-            <div key={i} className="h-16 rounded-2xl bg-muted/40 animate-pulse" />
+            <div
+              key={i}
+              className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse"
+            />
           ))}
         </div>
-      ) : announcements.length === 0 ? (
-        <div className="p-4 rounded-2xl bg-muted/30 border border-border text-xs text-muted-foreground flex items-center gap-2">
-          <Bell className="h-4 w-4 shrink-0" />
-          <span>No new mentor or cohort announcements right now.</span>
+      ) : visibleItems.length === 0 ? (
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/60 p-4 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
+          <Bell className="h-4 w-4 shrink-0 text-slate-400" />
+          <span>
+            {activeTab === "platform"
+              ? "Welcome to QbitX! Build industry-grade projects with AI mentoring — no unread platform alerts."
+              : "No new mentor or cohort announcements right now."}
+          </span>
         </div>
       ) : (
-        <div className="space-y-3">
-          {announcements.slice(0, 3).map((ann) => (
-            <div
-              key={ann.id}
-              className="p-3.5 rounded-2xl bg-background/70 border border-border space-y-1.5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  {ann.isPinned && <Pin className="h-3 w-3 text-purple-500 shrink-0 fill-purple-500" />}
-                  <h4 className="text-xs font-extrabold truncate">{ann.title}</h4>
-                </div>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase shrink-0 ${
-                    ann.priority === "urgent"
-                      ? "bg-rose-500/15 text-rose-600"
-                      : ann.priority === "high"
-                      ? "bg-amber-500/15 text-amber-600"
-                      : "bg-sky-500/15 text-sky-600"
-                  }`}
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          {visibleItems.map((item) => {
+            const isExpanded = expandedId === item.id;
+            const showPriority = item.priority === "urgent" || item.priority === "high";
+            return (
+              <div key={item.id} className="py-3 first:pt-0 last:pb-0">
+                <button
+                  type="button"
+                  onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                  aria-expanded={isExpanded}
+                  className="w-full text-left space-y-1.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 rounded-lg"
                 >
-                  {ann.priority}
-                </span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-1.5 min-w-0">
+                      {item.isPinned && (
+                        <Pin
+                          className="h-3 w-3 text-sky-600 dark:text-sky-400 shrink-0 mt-1"
+                          aria-label="Pinned"
+                        />
+                      )}
+                      <h3 className="text-[13.5px] font-semibold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors">
+                        {item.title}
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                      {showPriority && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize border ${
+                            item.priority === "urgent"
+                              ? "bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border-red-200/80 dark:border-red-500/30"
+                              : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-500/30"
+                          }`}
+                        >
+                          {item.priority}
+                        </span>
+                      )}
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                          isExpanded ? "rotate-180" : ""
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  <p
+                    className={`text-xs text-slate-600 dark:text-slate-400 leading-relaxed ${
+                      isExpanded ? "" : "line-clamp-2"
+                    }`}
+                  >
+                    {item.message}
+                  </p>
+
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="font-medium text-slate-600 dark:text-slate-300">
+                      {item.author}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">
+                      {new Date(item.createdAt).toLocaleDateString()}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="capitalize">{item.source}</span>
+                  </div>
+                </button>
               </div>
-              <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">{ann.message}</p>
-              <div className="text-[10px] text-muted-foreground">
-                By <strong>{ann.authorName}</strong> • {new Date(ann.createdAt).toLocaleDateString()}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

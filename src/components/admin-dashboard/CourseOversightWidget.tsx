@@ -26,7 +26,7 @@ export function CourseOversightWidget() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/courses");
+      const res = await fetch("/api/admin/courses", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || "Failed to load courses");
       setCourses(json.data || []);
@@ -41,7 +41,7 @@ export function CourseOversightWidget() {
     let active = true;
     async function initCourses() {
       try {
-        const res = await fetch("/api/admin/courses");
+        const res = await fetch("/api/admin/courses", { cache: "no-store" });
         const json = await res.json();
         if (!active) return;
         if (!res.ok || !json.success) throw new Error(json.error || "Failed to load courses");
@@ -72,9 +72,7 @@ export function CourseOversightWidget() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || "Course update failed");
-      setCourses((prev) =>
-        prev.map((c) => (c.id === id ? { ...c, ...json.data } : c))
-      );
+      setCourses((prev) => prev.map((c) => (c.id === id ? { ...c, ...json.data } : c)));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Could not update course status");
     } finally {
@@ -84,120 +82,170 @@ export function CourseOversightWidget() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-extrabold flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-red-500" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-slate-50 flex items-center gap-2">
+            <BookOpen className="h-5 w-5 text-sky-600 dark:text-sky-400" />
             <span>Platform Course Oversight</span>
-          </h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Publish, feature, unpublish, or archive courses across the live QbitX catalog
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Publish, feature, unpublish, or archive courses across the live QbitX catalog.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={loadCourses}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-muted/60 hover:bg-muted border border-border text-xs font-bold"
+          onClick={() => void loadCourses()}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 self-start sm:self-auto"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw className={`h-3.5 w-3.5 text-slate-500 ${loading ? "animate-spin" : ""}`} />
           <span>Refresh</span>
         </button>
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-semibold flex items-center gap-2">
+        <div className="rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-300 flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 rounded-3xl bg-muted/40 animate-pulse border border-border" />
-          ))}
-        </div>
-      ) : courses.length === 0 ? (
-        <div className="p-10 rounded-3xl bg-card border border-border text-center text-xs text-muted-foreground">
-          No courses exist yet in the curriculum catalog.
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {courses.map((course) => (
-            <div
-              key={course.id}
-              className="p-5 rounded-3xl bg-card border border-border flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-muted text-muted-foreground uppercase">
-                    {course.category}
-                  </span>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                      course.isPublished
-                        ? "bg-emerald-500/15 text-emerald-600"
-                        : course.status === "archived"
-                        ? "bg-zinc-500/15 text-zinc-500"
-                        : "bg-amber-500/15 text-amber-600"
-                    }`}
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        {loading ? (
+          <div className="p-5 space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : courses.length === 0 ? (
+          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            No courses exist yet in the curriculum catalog.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[780px]">
+              <thead>
+                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                  <th className="px-5 py-3">Course</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Lessons</th>
+                  <th className="px-4 py-3">Enrolled</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                {courses.map((course) => (
+                  <tr
+                    key={course.id}
+                    className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
                   >
-                    {course.isPublished ? "published" : course.status}
-                  </span>
-                  {course.isFeatured && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-600 inline-flex items-center gap-1">
-                      <Star className="h-3 w-3 fill-amber-500 text-amber-500" /> Featured
-                    </span>
-                  )}
-                </div>
+                    <td className="px-5 py-3.5 max-w-md">
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                        <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                          {course.category}
+                        </span>
+                        {course.isFeatured && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-medium">
+                            <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                            <span>Featured</span>
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {course.title}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {course.instructorName || "Faculty"}
+                      </div>
+                    </td>
 
-                <h3 className="text-sm font-extrabold text-foreground truncate">{course.title}</h3>
-                <p className="text-xs text-muted-foreground">
-                  Instructor: <strong className="text-foreground">{course.instructorName || "Faculty"}</strong> •{" "}
-                  {course.lessonsCount} lessons • {course.enrollmentsCount} enrolled students
-                </p>
-              </div>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium border capitalize ${
+                          course.isPublished
+                            ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-500/30"
+                            : course.status === "archived"
+                            ? "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                            : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-500/30"
+                        }`}
+                      >
+                        {course.isPublished ? "Active" : course.status}
+                      </span>
+                    </td>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={busyId === course.id}
-                  onClick={() => handleAction(course.id, course.isPublished ? "unpublish" : "publish")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${
-                    course.isPublished
-                      ? "bg-muted/50 border-border hover:bg-muted"
-                      : "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700"
-                  }`}
-                >
-                  {course.isPublished ? <EyeOff className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                  {course.isPublished ? "Unpublish" : "Publish"}
-                </button>
+                    <td className="px-4 py-3.5 text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                      {course.lessonsCount}
+                    </td>
 
-                <button
-                  type="button"
-                  disabled={busyId === course.id}
-                  onClick={() => handleAction(course.id, course.isFeatured ? "unfeature" : "feature")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-border bg-card hover:bg-muted"
-                >
-                  <Star className={`h-3.5 w-3.5 ${course.isFeatured ? "fill-amber-500 text-amber-500" : ""}`} />
-                  {course.isFeatured ? "Unfeature" : "Feature"}
-                </button>
+                    <td className="px-4 py-3.5 text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                      {course.enrollmentsCount}
+                    </td>
 
-                <button
-                  type="button"
-                  disabled={busyId === course.id || course.status === "archived"}
-                  onClick={() => handleAction(course.id, "archive")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400 disabled:opacity-40"
-                >
-                  <Archive className="h-3.5 w-3.5" />
-                  Archive
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+                    <td className="px-5 py-3.5 whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busyId === course.id}
+                          onClick={() =>
+                            void handleAction(
+                              course.id,
+                              course.isPublished ? "unpublish" : "publish"
+                            )
+                          }
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                            course.isPublished
+                              ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+                              : "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700"
+                          }`}
+                        >
+                          {course.isPublished ? (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          ) : (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          )}
+                          <span>{course.isPublished ? "Unpublish" : "Publish"}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={busyId === course.id}
+                          onClick={() =>
+                            void handleAction(
+                              course.id,
+                              course.isFeatured ? "unfeature" : "feature"
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-slate-700 dark:text-slate-200 transition-colors"
+                        >
+                          <Star
+                            className={`h-3.5 w-3.5 ${
+                              course.isFeatured ? "fill-amber-500 text-amber-500" : "text-slate-400"
+                            }`}
+                          />
+                          <span>{course.isFeatured ? "Unfeature" : "Feature"}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={busyId === course.id || course.status === "archived"}
+                          onClick={() => void handleAction(course.id, "archive")}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-red-200 dark:border-red-500/30 bg-white dark:bg-slate-900 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10 disabled:opacity-40 transition-colors"
+                        >
+                          <Archive className="h-3.5 w-3.5" />
+                          <span>Archive</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

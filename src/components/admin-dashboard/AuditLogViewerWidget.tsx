@@ -37,7 +37,7 @@ export function AuditLogViewerWidget() {
       if (roleFilter !== "all") params.set("role", roleFilter);
       if (search.trim()) params.set("search", search.trim());
 
-      const res = await fetch(`/api/admin/audit?${params.toString()}`);
+      const res = await fetch(`/api/admin/audit?${params.toString()}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.error || "Failed to load audit logs");
@@ -54,7 +54,7 @@ export function AuditLogViewerWidget() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadLogs();
+      void loadLogs();
     }, 200);
     return () => clearTimeout(timer);
   }, [loadLogs]);
@@ -62,22 +62,22 @@ export function AuditLogViewerWidget() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-extrabold flex items-center gap-2">
-            <Shield className="h-5 w-5 text-red-500" />
+        <div className="space-y-1">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-slate-50 flex items-center gap-2">
+            <Shield className="h-5 w-5 text-sky-600 dark:text-sky-400" />
             <span>System Audit Trail &amp; Security Ledger</span>
-          </h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Immutable administrative, mentor, and automated governance events ({total} recorded)
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 tabular-nums">
+            Immutable administrative, mentor, and automated governance events ({total} recorded).
           </p>
         </div>
 
         <button
           type="button"
-          onClick={loadLogs}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold border border-border self-start sm:self-auto"
+          onClick={() => void loadLogs()}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 self-start sm:self-auto"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw className={`h-3.5 w-3.5 text-slate-500 ${loading ? "animate-spin" : ""}`} />
           <span>Refresh</span>
         </button>
       </div>
@@ -85,7 +85,7 @@ export function AuditLogViewerWidget() {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={search}
@@ -94,16 +94,17 @@ export function AuditLogViewerWidget() {
               setSearch(e.target.value);
             }}
             placeholder="Search actor, action type, target ID, or event details..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-card border border-border text-xs font-medium outline-none focus:ring-2 focus:ring-red-500/20"
+            className="w-full h-9 pl-9 pr-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
           />
         </div>
         <select
+          aria-label="Filter audit logs by role"
           value={roleFilter}
           onChange={(e) => {
             setPage(1);
             setRoleFilter(e.target.value);
           }}
-          className="px-4 py-2.5 rounded-2xl bg-card border border-border text-xs font-bold outline-none"
+          className="h-9 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
         >
           <option value="all">All Roles</option>
           <option value="super_admin">Super Admin</option>
@@ -114,66 +115,92 @@ export function AuditLogViewerWidget() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-semibold flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs font-medium flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-16 rounded-2xl bg-muted/40 animate-pulse border border-border" />
-          ))}
-        </div>
-      ) : logs.length === 0 ? (
-        <div className="p-10 rounded-3xl bg-card border border-border text-center text-xs text-muted-foreground">
-          No audit events match your current search filters.
-        </div>
-      ) : (
-        <div className="rounded-3xl border border-border bg-card overflow-hidden">
-          <div className="divide-y divide-border">
-            {logs.map((log) => (
-              <div key={log.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/20 transition-colors">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
-                      {log.actionType}
-                    </span>
-                    <span className="text-xs font-bold text-foreground">
-                      {log.actorName || "System"}
-                    </span>
-                    {log.actorRole && (
-                      <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-                        {log.actorRole}
-                      </span>
-                    )}
-                    {log.targetType && (
-                      <span className="text-[11px] text-muted-foreground">
-                        • {log.targetType}: <code className="text-foreground/80">{log.targetId || "—"}</code>
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {typeof log.details === "string"
-                      ? log.details
-                      : log.details
-                      ? JSON.stringify(log.details)
-                      : "Event logged"}
-                  </p>
-                </div>
-                <div className="text-[11px] text-muted-foreground font-mono shrink-0 text-right">
-                  <div>{new Date(log.createdAt).toLocaleString()}</div>
-                  {log.ipAddress && <div className="text-[10px] opacity-75">IP: {log.ipAddress}</div>}
-                </div>
-              </div>
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        {loading ? (
+          <div className="p-5 space-y-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="h-14 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse"
+              />
             ))}
           </div>
-        </div>
-      )}
+        ) : logs.length === 0 ? (
+          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            No audit events match your current search filters.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[680px]">
+              <thead>
+                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                  <th className="px-5 py-3">Action &amp; Details</th>
+                  <th className="px-4 py-3">Actor</th>
+                  <th className="px-5 py-3 text-right">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                {logs.map((log) => (
+                  <tr
+                    key={log.id}
+                    className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                  >
+                    <td className="px-5 py-3.5 max-w-lg">
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-300">
+                          {log.actionType}
+                        </span>
+                        {log.targetType && (
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {log.targetType}:{" "}
+                            <code className="text-slate-700 dark:text-slate-300">
+                              {log.targetId || "—"}
+                            </code>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                        {typeof log.details === "string"
+                          ? log.details
+                          : log.details
+                          ? JSON.stringify(log.details)
+                          : "Event logged"}
+                      </p>
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        {log.actorName || "System"}
+                      </div>
+                      {log.actorRole && (
+                        <span className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          {log.actorRole.replace("_", " ")}
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums text-right whitespace-nowrap">
+                      <div>{new Date(log.createdAt).toLocaleString()}</div>
+                      {log.ipAddress && (
+                        <div className="text-[11px] opacity-80">IP: {log.ipAddress}</div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
+      <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 tabular-nums">
         <span>
           Page {page} of {totalPages}
         </span>
@@ -182,18 +209,18 @@ export function AuditLogViewerWidget() {
             type="button"
             disabled={page <= 1 || loading}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border bg-card disabled:opacity-40 font-bold"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40 font-medium"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
-            Prev
+            <span>Prev</span>
           </button>
           <button
             type="button"
             disabled={page >= totalPages || loading}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border bg-card disabled:opacity-40 font-bold"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40 font-medium"
           >
-            Next
+            <span>Next</span>
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>

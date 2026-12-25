@@ -17,35 +17,12 @@ interface MentorRecord {
   isApproved: boolean;
 }
 
-const FALLBACK_AVATAR =
-  "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=200";
-
-const FALLBACK_MENTOR_APPROVALS: MentorRecord[] = [
-  {
-    id: "app-1",
-    userId: "usr-app-1",
-    name: "Dr. Shamsul Arefin",
-    email: "s.arefin@cuet.ac.bd",
-    image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=200",
-    headline: "Professor of CSE at CUET | Bengali NLP Researcher",
-    company: "CUET / Machine Learning Lab",
-    expertise: ["Bengali NLP", "Machine Learning", "Distributed Systems"],
-    yearsOfExperience: 12,
-    isApproved: false,
-  },
-  {
-    id: "app-2",
-    userId: "usr-app-2",
-    name: "Eng. Kazi Moinul Islam",
-    email: "kazi.moinul@qbitx.com",
-    image: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=200",
-    headline: "Principal Cloud Architect (ex-TigerIT, BUET Alum)",
-    company: "TigerIT / Cloud Solutions",
-    expertise: ["Cloud Infrastructure", "Kubernetes", "FinTech Security"],
-    yearsOfExperience: 9,
-    isApproved: false,
-  },
-];
+function getInitials(name?: string | null) {
+  if (!name) return "MN";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export function MentorApprovalWidget() {
   const [mentors, setMentors] = useState<MentorRecord[]>([]);
@@ -68,13 +45,10 @@ export function MentorApprovalWidget() {
       }
 
       const json = await res.json();
-      if (Array.isArray(json?.data) && json.data.length > 0) {
-        setMentors(json.data);
-      } else {
-        setMentors(FALLBACK_MENTOR_APPROVALS);
-      }
-    } catch {
-      setMentors(FALLBACK_MENTOR_APPROVALS);
+      setMentors(Array.isArray(json?.data) ? json.data : []);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load mentor applications.");
+      setMentors([]);
     } finally {
       setIsLoading(false);
     }
@@ -109,10 +83,9 @@ export function MentorApprovalWidget() {
         );
       }
 
-      // Re-read from the server so the list reflects the persisted state.
       await loadMentors();
     } catch (err: unknown) {
-      setError((err instanceof Error ? err.message : "") || "Failed to update mentor application.");
+      setError(err instanceof Error ? err.message : "Failed to update mentor application.");
     } finally {
       setPendingId(null);
     }
@@ -122,92 +95,106 @@ export function MentorApprovalWidget() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-foreground font-heading flex items-center gap-2">
-            <UserCheck className="h-6 w-6 text-amber-500" />
-            <span>Senior Mentor Application Approvals & Workload</span>
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Review mentor applications, approve portal access, and monitor teaching workload.
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-slate-50 flex items-center gap-2">
+            <UserCheck className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+            <span>Mentor Approvals &amp; Access</span>
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Review mentor applications and grant or revoke verified portal access.
           </p>
         </div>
 
-        <span className="text-xs font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-300 px-3.5 py-1.5 rounded-full border border-amber-500/20 shrink-0">
-          {pendingCount} Applications Pending
+        <span className="px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium tabular-nums self-start sm:self-auto">
+          {pendingCount} Pending
         </span>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-xs font-semibold text-red-600 dark:text-red-300">
+        <div className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-300">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
           <button
+            type="button"
             onClick={() => {
               setIsLoading(true);
-              loadMentors();
+              void loadMentors();
             }}
-            className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-1 font-bold hover:bg-red-500/10"
+            className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 dark:border-red-500/30 bg-white dark:bg-slate-900 px-3 py-1 font-medium"
           >
-            <RefreshCw className="h-3 w-3" /> Retry
+            <RefreshCw className="h-3 w-3" />
+            <span>Retry</span>
           </button>
         </div>
       )}
 
-      {isLoading ? (
-        <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-10 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-          <RefreshCw className="h-4 w-4 animate-spin text-amber-500" />
-          Loading Mentor Applications...
-        </div>
-      ) : mentors.length === 0 ? (
-        <div className="rounded-3xl border border-border bg-card p-10 text-center text-xs text-muted-foreground">
-          No mentor applications found.
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {mentors.map((mentor) => (
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        {isLoading ? (
+          <div className="flex items-center justify-center gap-2 p-10 text-xs font-medium text-slate-500">
+            <RefreshCw className="h-4 w-4 animate-spin text-sky-600" />
+            <span>Loading mentor applications...</span>
+          </div>
+        ) : mentors.length === 0 ? (
+          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            No mentor applications found.
+          </div>
+        ) : (
+          mentors.map((mentor) => (
             <div
               key={mentor.id}
-              className="rounded-3xl border border-border bg-card p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm"
+              className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
             >
-              <div className="flex items-center gap-3">
-                <Image
-                  src={mentor.image || FALLBACK_AVATAR}
-                  alt={mentor.name}
-                  width={48}
-                  height={48}
-                  className="rounded-2xl object-cover shrink-0"
-                />
-                <div className="space-y-1">
-                  <h3 className="font-extrabold text-base text-foreground font-heading">
-                    {mentor.name}
-                    {mentor.isApproved ? (
-                      <span className="ml-2 text-[10px] font-extrabold uppercase text-emerald-600 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                        Approved
-                      </span>
-                    ) : (
-                      <span className="ml-2 text-[10px] font-extrabold uppercase text-amber-600 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
-                        Pending
-                      </span>
-                    )}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
+              <div className="flex items-start gap-3 min-w-0">
+                {mentor.image ? (
+                  <Image
+                    src={mentor.image}
+                    alt={mentor.name}
+                    width={42}
+                    height={42}
+                    className="h-[42px] w-[42px] rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                  />
+                ) : (
+                  <div className="h-[42px] w-[42px] rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">
+                    {getInitials(mentor.name)}
+                  </div>
+                )}
+
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-semibold text-sm text-slate-900 dark:text-slate-100">
+                      {mentor.name}
+                    </h2>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                        mentor.isApproved
+                          ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-500/30"
+                          : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-500/30"
+                      }`}
+                    >
+                      {mentor.isApproved ? "Active" : "Pending"}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
                     {mentor.email}
-                    {mentor.headline ? ` • ${mentor.headline}` : ""}
-                    {mentor.company ? ` • ${mentor.company}` : ""}
+                    {mentor.headline ? ` · ${mentor.headline}` : ""}
+                    {mentor.company ? ` · ${mentor.company}` : ""}
                   </p>
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {(mentor.expertise || []).map((exp, i) => (
+
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {(mentor.expertise || []).slice(0, 4).map((exp, i) => (
                       <span
                         key={`${mentor.id}-exp-${i}`}
-                        className="text-[10px] font-bold bg-muted px-2 py-0.5 rounded-md text-foreground"
+                        className="text-[11px] font-medium bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-slate-700 dark:text-slate-300"
                       >
                         {exp}
                       </span>
                     ))}
                     {typeof mentor.yearsOfExperience === "number" && (
-                      <span className="text-[10px] font-bold bg-muted px-2 py-0.5 rounded-md text-muted-foreground flex items-center gap-1">
-                        <Clock className="h-3 w-3" /> {mentor.yearsOfExperience} yrs experience
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 tabular-nums px-1">
+                        <Clock className="h-3 w-3" />
+                        <span>{mentor.yearsOfExperience} yrs</span>
                       </span>
                     )}
                   </div>
@@ -216,35 +203,37 @@ export function MentorApprovalWidget() {
 
               {mentor.isApproved ? (
                 <button
-                  onClick={() => handleDecision(mentor, false)}
+                  type="button"
+                  onClick={() => void handleDecision(mentor, false)}
                   disabled={pendingId === mentor.id}
-                  className="px-5 py-2.5 rounded-xl border border-border bg-muted hover:bg-muted/80 text-foreground text-xs font-extrabold flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                  className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-slate-800 dark:text-slate-100 text-xs font-medium inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
                 >
                   {pendingId === mentor.id ? (
-                    <RefreshCw className="h-4 w-4 animate-spin" />
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <ShieldOff className="h-4 w-4" />
+                    <ShieldOff className="h-3.5 w-3.5 text-slate-500" />
                   )}
-                  Revoke Mentor Access
+                  <span>Revoke Mentor Access</span>
                 </button>
               ) : (
                 <button
-                  onClick={() => handleDecision(mentor, true)}
+                  type="button"
+                  onClick={() => void handleDecision(mentor, true)}
                   disabled={pendingId === mentor.id}
-                  className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-md shadow-amber-500/20 flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
                 >
                   {pendingId === mentor.id ? (
-                    <RefreshCw className="h-4 w-4 animate-spin" />
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <CheckCircle2 className="h-4 w-4" />
+                    <CheckCircle2 className="h-3.5 w-3.5" />
                   )}
-                  Approve & Grant Mentor Access
+                  <span>Approve Mentor</span>
                 </button>
               )}
             </div>
-          ))}
-        </div>
-      )}
+          ))
+        )}
+      </div>
     </div>
   );
 }

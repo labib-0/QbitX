@@ -1,19 +1,60 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/authContext";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Search, Bell, LogOut, Shield } from "lucide-react";
+import {
+  Search,
+  Bell,
+  LogOut,
+  Menu,
+  Settings,
+  FileText,
+  Calendar,
+} from "lucide-react";
 import { GuidedOnboardingTour } from "@/components/onboarding/GuidedOnboardingTour";
 import { GlobalOmniboxSearch } from "@/components/search/GlobalOmniboxSearch";
 
-export function MentorTopNavbar() {
+interface MentorTopNavbarProps {
+  onToggleMobileSidebar?: () => void;
+}
+
+const ROUTE_TITLES: Record<string, string> = {
+  "/mentor/dashboard": "Overview",
+  "/mentor/students": "Students",
+  "/mentor/courses": "Courses",
+  "/mentor/builder": "Course Builder",
+  "/mentor/assignments": "Assignments & Milestones",
+  "/mentor/quizzes": "Quizzes",
+  "/mentor/projects": "Projects",
+  "/mentor/teams": "Teams",
+  "/mentor/announcements": "Announcements",
+  "/mentor/resources": "Resources",
+  "/mentor/certificates": "Certificates",
+  "/mentor/analytics": "Analytics",
+  "/mentor/calendar": "Calendar",
+  "/mentor/messages": "Messages",
+  "/mentor/ai": "AI Assistant",
+  "/mentor/settings": "Settings",
+};
+
+function getInitials(name?: string | null) {
+  if (!name) return "MN";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export function MentorTopNavbar({ onToggleMobileSidebar }: MentorTopNavbarProps) {
   const { user, logout } = useAuth();
+  const pathname = usePathname();
   const router = useRouter();
   const [showSearchModal, setShowSearchModal] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -21,96 +62,201 @@ export function MentorTopNavbar() {
         e.preventDefault();
         setShowSearchModal(true);
       }
+      if (e.key === "Escape") {
+        setShowSearchModal(false);
+        setShowProfileMenu(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setShowProfileMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, []);
+
   const name = user?.name || "Senior Mentor";
-  const initials = name
-    .split(" ")
-    .map((n) => n[0])
-    .join("");
+  const matchedTitle =
+    Object.entries(ROUTE_TITLES).find(
+      ([prefix]) => pathname === prefix || (prefix !== "/mentor/dashboard" && pathname?.startsWith(prefix))
+    )?.[1] || "Overview";
+
+  const handleLogout = async () => {
+    await logout();
+    router.push("/login/mentor");
+  };
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center justify-between shadow-xs">
-        {/* Left: Brand Logo & Portal Tag */}
-        <div className="flex items-center gap-3">
-          <Link href="/mentor/dashboard" className="flex items-center gap-2">
-            <Image
-              src="/logo_transparent_low_res.png"
-              alt="QbitX Logo"
-              width={110}
-              height={34}
-              className="object-contain"
-              priority
-            />
-          </Link>
+      <header className="sticky top-0 z-30 h-16 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+        <div className="flex h-full items-center justify-between gap-3 sm:gap-4 px-4 sm:px-6 lg:px-8 max-w-[1440px] mx-auto w-full">
+          {/* Left: Mobile Trigger / Logo + Desktop Breadcrumb */}
+          <div className="flex items-center gap-3 shrink-0 min-w-0">
+            {onToggleMobileSidebar && (
+              <button
+                type="button"
+                onClick={onToggleMobileSidebar}
+                aria-label="Open Navigation Sidebar"
+                className="lg:hidden h-9 w-9 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+            )}
 
-          <div className="h-4 w-px bg-border/60 hidden sm:block" />
+            <Link href="/mentor/dashboard" className="lg:hidden flex items-center shrink-0">
+              <Image
+                src="/logo_transparent_low_res.png"
+                alt="QbitX Logo"
+                width={108}
+                height={32}
+                className="object-contain h-7 w-auto"
+                priority
+              />
+            </Link>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-500/10 px-3 py-1 text-xs font-bold text-purple-600 dark:text-purple-300 border border-purple-500/20">
-            <Shield className="h-3.5 w-3.5 text-purple-500" />
-            <span>Senior Mentor Portal</span>
-          </span>
-        </div>
-
-        {/* Middle: Search Bar */}
-        <button
-          type="button"
-          onClick={() => setShowSearchModal(true)}
-          aria-label="Open platform search"
-          className="hidden md:flex items-center relative w-72 rounded-2xl bg-muted/40 border border-border pl-9 pr-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/70 transition-colors text-left font-medium"
-        >
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <span>Search students, submissions (Ctrl+K)...</span>
-        </button>
-
-        {/* Right: Actions, Theme Toggle, Profile Menu */}
-        <div className="flex items-center gap-3">
-          <ThemeToggle />
-
-          {/* Notifications */}
-          <button
-            type="button"
-            className="p-2 rounded-xl bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors relative"
-            title="Mentor Notifications"
-            aria-label="Mentor Notifications"
-          >
-            <Bell className="h-4 w-4" />
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-purple-500 animate-pulse" />
-          </button>
-
-          {/* Profile Pill */}
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 font-extrabold text-white text-xs shadow-md shadow-purple-500/20">
-              {initials}
-            </div>
-            <div className="hidden sm:block text-left">
-              <p className="text-xs font-bold text-foreground leading-tight">{name}</p>
-              <p className="text-[10px] text-purple-600 dark:text-purple-400 font-bold">Verified Senior Mentor</p>
+            <div className="hidden lg:flex items-center gap-2 text-sm min-w-0">
+              <span className="font-medium text-slate-500 dark:text-slate-400">
+                Mentor Workspace
+              </span>
+              <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+                /
+              </span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                {matchedTitle}
+              </span>
             </div>
           </div>
 
-          <button
-            onClick={async () => {
-              await logout();
-              router.push("/login/mentor");
-            }}
-            className="flex items-center gap-1.5 rounded-xl bg-muted/40 border border-border px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            title="Sign Out"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Logout</span>
-          </button>
+          {/* Center-Left: Command Search Trigger */}
+          <div className="flex-1 flex justify-end md:justify-start md:ml-4 min-w-0">
+            <button
+              type="button"
+              onClick={() => setShowSearchModal(true)}
+              aria-label="Search platform"
+              title="Search (Ctrl+K / ⌘K)"
+              className="h-9 rounded-lg bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 text-sm flex items-center justify-between gap-3 px-2.5 md:px-3 md:w-full md:max-w-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Search className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="hidden md:inline truncate">
+                  Search students, submissions, courses...
+                </span>
+                <span className="hidden sm:inline md:hidden">Search...</span>
+              </span>
+              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-medium font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                ⌘K
+              </kbd>
+            </button>
+          </div>
+
+          {/* Right: Utility Cluster */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <span className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium">
+              Mentor
+            </span>
+
+            <ThemeToggle />
+
+            <Link
+              href="/mentor/messages"
+              title="Mentor Messages & Alerts"
+              aria-label="Mentor Notifications"
+              className="relative h-9 w-9 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+            >
+              <Bell className="h-[18px] w-[18px]" />
+            </Link>
+
+            {/* Profile Dropdown */}
+            <div className="relative" ref={profileRef}>
+              <button
+                type="button"
+                onClick={() => setShowProfileMenu((v) => !v)}
+                aria-label="Open profile menu"
+                aria-expanded={showProfileMenu}
+                className="flex items-center gap-2 p-0.5 rounded-full ring-1 ring-slate-200 dark:ring-slate-700 hover:ring-sky-500 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+              >
+                {user?.avatarUrl ? (
+                  <Image
+                    src={user.avatarUrl}
+                    alt={name}
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="h-8 w-8 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-xs font-semibold flex items-center justify-center">
+                    {getInitials(name)}
+                  </div>
+                )}
+              </button>
+
+              {showProfileMenu && (
+                <div className="absolute right-0 mt-2 w-60 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg p-1.5 z-50">
+                  <div className="px-3 py-2.5 border-b border-slate-100 dark:border-slate-800 space-y-1">
+                    <p className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">
+                      {name}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      {user?.email || ""}
+                    </p>
+                    <span className="inline-block text-[11px] font-semibold bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-500/30 px-2 py-0.5 rounded-full mt-0.5">
+                      Verified Senior Mentor
+                    </span>
+                  </div>
+
+                  <div className="py-1 space-y-0.5 text-[13px] font-medium">
+                    <Link
+                      href="/mentor/calendar"
+                      onClick={() => setShowProfileMenu(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <Calendar className="h-4 w-4 text-slate-500" />
+                      <span>Office Hours</span>
+                    </Link>
+
+                    <Link
+                      href="/mentor/settings"
+                      onClick={() => setShowProfileMenu(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <Settings className="h-4 w-4 text-slate-500" />
+                      <span>Account Settings</span>
+                    </Link>
+
+                    <Link
+                      href="/docs"
+                      onClick={() => setShowProfileMenu(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <FileText className="h-4 w-4 text-slate-500" />
+                      <span>Live /docs</span>
+                    </Link>
+                  </div>
+
+                  <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => void handleLogout()}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 text-red-600 dark:text-red-400 text-[13px] font-medium transition-colors"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Log Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </header>
 
-      {/* Guided Onboarding Walkthrough */}
       <GuidedOnboardingTour role="mentor" />
-
-      {/* Global Omnibox Search Modal */}
       <GlobalOmniboxSearch isOpen={showSearchModal} onClose={() => setShowSearchModal(false)} />
     </>
   );

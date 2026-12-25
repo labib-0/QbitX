@@ -351,7 +351,7 @@ test.describe("Live Vercel Deployment Exhaustive Audit", () => {
 
         if (label === "Career & Resume") {
           for (const subLabel of ["Skills", "Roadmaps", "Internships", "Resume", "Interview"]) {
-            const subBtn = page.getByRole("button", { name: new RegExp(subLabel, "i") }).first();
+            const subBtn = page.locator("main").getByRole("button", { name: new RegExp(subLabel, "i") }).first();
             if (await subBtn.isVisible().catch(() => false)) {
               await subBtn.click({ timeout: 5000 }).catch(() => {});
               await page.waitForTimeout(250);
@@ -359,12 +359,12 @@ test.describe("Live Vercel Deployment Exhaustive Audit", () => {
           }
         }
         if (label === "Settings") {
-          const billingBtn = page.getByRole("button", { name: /Billing/i }).first();
+          const billingBtn = page.locator("main").getByRole("button", { name: /Billing/i }).first();
           if (await billingBtn.isVisible().catch(() => false)) {
             await billingBtn.click({ timeout: 5000 }).catch(() => {});
             await page.waitForTimeout(250);
           }
-          const secBtn = page.getByRole("button", { name: /Security/i }).first();
+          const secBtn = page.locator("main").getByRole("button", { name: /Security/i }).first();
           if (await secBtn.isVisible().catch(() => false)) {
             await secBtn.click({ timeout: 5000 }).catch(() => {});
             await page.waitForTimeout(300);

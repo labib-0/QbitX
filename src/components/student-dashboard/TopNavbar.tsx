@@ -257,7 +257,7 @@ export function TopNavbar({
             <button
               type="button"
               onClick={() => setShowSearchModal(true)}
-              aria-label="Search courses, skills, lessons, mentors"
+              aria-label="Search platform"
               className="h-9 rounded-lg bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 text-sm flex items-center justify-between gap-3 px-2.5 md:px-3 md:w-full md:max-w-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
               title="Search (Ctrl+K / ⌘K)"
             >

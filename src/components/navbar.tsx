@@ -6,7 +6,8 @@ import Image from "next/image"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
-import { Menu, X } from "lucide-react"
+import { Menu, Sparkles, X } from "lucide-react"
+import { useAuth } from "@/context/authContext"
 
 const navLinks = [
   { name: "Home", href: "/" },
@@ -21,6 +22,7 @@ const navLinks = [
 
 export function Navbar() {
   const [isOpen, setIsOpen] = React.useState(false)
+  const { user } = useAuth()
 
   return (
     <motion.header
@@ -57,6 +59,16 @@ export function Navbar() {
         </nav>
 
         <div className="hidden md:flex items-center gap-3">
+          {user && (
+            <Link
+              href="/ai-mentor"
+              aria-label="Open Full AI Mentor Workspace"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white ring-1 ring-sky-500/30 shadow-xs text-xs font-semibold transition-all whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span>AI Mentor</span>
+            </Link>
+          )}
           <ThemeToggle />
           <Button className="rounded-full font-semibold bg-sky-500 hover:bg-sky-600 text-white" render={<Link href="/register/student" />}>
             Get Started
@@ -97,6 +109,17 @@ export function Navbar() {
               </Link>
             ))}
             <div className="flex flex-col gap-2 pt-4 border-t">
+              {user && (
+                <Link
+                  href="/ai-mentor"
+                  aria-label="Open Full AI Mentor Workspace"
+                  onClick={() => setIsOpen(false)}
+                  className="w-full h-10 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 text-white text-xs font-semibold"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>AI Mentor</span>
+                </Link>
+              )}
               <Button className="w-full justify-center rounded-full font-semibold bg-sky-500 hover:bg-sky-600 text-white" render={<Link href="/register/student" />}>
                 Get Started
               </Button>

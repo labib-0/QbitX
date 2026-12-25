@@ -17,6 +17,7 @@ import {
   Settings,
   FileSpreadsheet,
   Activity,
+  Sparkles,
   LogOut,
   X,
   PanelLeftClose,
@@ -36,6 +37,8 @@ interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  badge?: string;
+  highlighted?: boolean;
 }
 
 interface NavGroup {
@@ -79,6 +82,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     heading: "Platform",
     items: [
+      { label: "AI Mentor", href: "/ai-mentor", icon: Sparkles, badge: "AI", highlighted: true },
       { label: "Pitch Deck & Docs", href: "/admin/docs", icon: Presentation },
       { label: "System Settings", href: "/admin/settings", icon: Settings },
     ],
@@ -191,7 +195,11 @@ export function AdminSidebar({
                       collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"
                     } ${
                       isActive
-                        ? "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/70 dark:border-sky-500/30"
+                        ? item.highlighted
+                          ? "bg-sky-600 text-white font-semibold border border-sky-600"
+                          : "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200/70 dark:border-sky-500/30"
+                        : item.highlighted
+                        ? "bg-sky-50/80 dark:bg-sky-500/10 border border-sky-200/80 dark:border-sky-500/30 text-sky-800 dark:text-sky-200 hover:bg-sky-100/80 dark:hover:bg-sky-500/20 font-semibold"
                         : "text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white font-medium border border-transparent"
                     }`}
                   >
@@ -208,7 +216,16 @@ export function AdminSidebar({
                           : "text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200"
                       }`}
                     />
-                    {!collapsed && <span className="truncate flex-1">{item.label}</span>}
+                    {!collapsed && (
+                      <>
+                        <span className="truncate flex-1">{item.label}</span>
+                        {item.badge && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30">
+                            {item.badge}
+                          </span>
+                        )}
+                      </>
+                    )}
                   </Link>
                 );
               })}

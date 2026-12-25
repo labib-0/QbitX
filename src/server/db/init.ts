@@ -4,7 +4,7 @@ import { db, getRawClient, schema } from "./index";
 
 export async function ensureDbSchema() {
   try {
-    // Fast short-circuit when latest schema migration (0011) is already applied
+    // Fast short-circuit when latest schema migration (0012) is already applied
     await db
       .select({ id: schema.aiEvalRuns.id })
       .from(schema.aiEvalRuns)
@@ -12,6 +12,17 @@ export async function ensureDbSchema() {
     await db
       .select({ id: schema.ragChunks.id })
       .from(schema.ragChunks)
+      .limit(1);
+    await db
+      .select({
+        mode: schema.aiConversations.mode,
+        contextTitle: schema.aiConversations.contextTitle,
+      })
+      .from(schema.aiConversations)
+      .limit(1);
+    await db
+      .select({ metadata: schema.aiMessages.metadata })
+      .from(schema.aiMessages)
       .limit(1);
     return;
   } catch {

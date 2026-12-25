@@ -42,6 +42,7 @@ export interface AIRouteContext {
   experienceLevel?: string;
   mode?: AITutorMode;
   staticSystemContext?: string;
+  learnerMemoryContext?: string;
 }
 
 export interface AIRouterRequest<TSchema extends z.ZodTypeAny = z.ZodTypeAny> {

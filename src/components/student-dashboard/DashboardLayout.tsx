@@ -10,8 +10,8 @@ import { StudentDashboardProvider } from "./StudentDashboardContext";
 
 import { LearningFamilyWidget } from "./LearningFamilyWidget";
 import { GuildsWidget } from "./GuildsWidget";
-import { AIAssistantWidget } from "./AIAssistantWidget";
 import { AssignmentsWidget } from "./AssignmentsWidget";
+import { useQuickChat } from "@/components/ai-chat/QuickChatContext";
 import { CertificatesWidget } from "./CertificatesWidget";
 import { ProfileWidget } from "./ProfileWidget";
 import { SettingsWidget } from "./SettingsWidget";
@@ -37,9 +37,8 @@ function StudentDashboardShell() {
   const [activeTab, setActiveTab] = useState("Dashboard");
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [showAIDrawer, setShowAIDrawer] = useState(false);
-  const [aiStarterPrompt, setAiStarterPrompt] = useState<string | undefined>(undefined);
   const [showHelpDeskModal, setShowHelpDeskModal] = useState(false);
+  const { openQuickChat } = useQuickChat();
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -60,8 +59,7 @@ function StudentDashboardShell() {
   }, [isAuthenticated, authLoading, router]);
 
   const openAIAssistant = (starterPrompt?: string) => {
-    setAiStarterPrompt(starterPrompt);
-    setShowAIDrawer(true);
+    openQuickChat({ initialPrompt: starterPrompt });
   };
 
   if (authLoading) {
@@ -176,19 +174,6 @@ function StudentDashboardShell() {
           </div>
         </main>
       </div>
-
-      {/* On-Demand AI Mentor Drawer (no floating pill obscuring content) */}
-      {showAIDrawer && (
-        <AIAssistantWidget
-          key={aiStarterPrompt || "default"}
-          isFloating
-          initialPrompt={aiStarterPrompt}
-          onCloseFloating={() => {
-            setShowAIDrawer(false);
-            setAiStarterPrompt(undefined);
-          }}
-        />
-      )}
 
       {/* Help Desk Modal */}
       <HelpDeskModal

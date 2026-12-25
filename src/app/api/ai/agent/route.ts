@@ -7,6 +7,11 @@ import { redactSensitiveText } from "@/lib/config/runtime-profile";
 import { checkEntitlement } from "@/server/billing";
 import { appendAssistantMessage, prepareUserConversation } from "@/server/ai/conversation";
 import {
+  buildLearnerMemoryPrompt,
+  getLearnerMemorySnapshot,
+  updateConversationMemoryAfterTurn,
+} from "@/server/ai/memory";
+import {
   DEFAULT_AGENT_MAX_HOPS,
   runQbitXAgent,
   streamQbitXAgent,
@@ -15,9 +20,18 @@ import {
 
 export const maxDuration = 60;
 
+const pageContextSchema = z
+  .object({
+    route: z.string().max(240).optional(),
+    courseTitle: z.string().max(200).optional(),
+    lessonTitle: z.string().max(200).optional(),
+  })
+  .optional();
+
 const agentRequestSchema = z.object({
   prompt: z.string().min(1, "Prompt cannot be empty").max(4000, "Prompt is too long"),
   conversationId: z.string().optional(),
+  threadId: z.string().optional(),
   mode: z
     .enum(["explain_concept", "socratic_debug", "code_review", "career_coach"])
     .optional(),
@@ -26,6 +40,7 @@ const agentRequestSchema = z.object({
   courseId: z.string().optional(),
   courseTitle: z.string().optional(),
   lessonTitle: z.string().optional(),
+  pageContext: pageContextSchema,
   provider: z
     .enum(["auto", "gemini", "claude", "openai", "deepseek", "kimi", "ollama", "demo"])
     .optional(),
@@ -33,6 +48,34 @@ const agentRequestSchema = z.object({
   maxHops: z.number().int().min(1).max(DEFAULT_AGENT_MAX_HOPS).optional(),
   stream: z.boolean().optional().default(false),
 });
+
+function toStoredCitations(
+  citations: Array<{
+    sourceId: string;
+    title: string;
+    sourceType: string;
+    sourceUrl: string | null;
+    score: number;
+  }>
+) {
+  return citations.map((c) => ({
+    documentId: c.sourceId,
+    slug: c.sourceUrl || c.sourceId,
+    title: c.title,
+    sourceType: c.sourceType,
+    excerpt: c.sourceUrl || undefined,
+    score: c.score,
+  }));
+}
+
+function toStoredTrace(events: AgentTraceEvent[]) {
+  return events.map((ev) => ({
+    node: ev.node,
+    action: ev.status,
+    detail: ev.detail,
+    timestamp: ev.timestamp,
+  }));
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -65,12 +108,34 @@ export async function POST(request: NextRequest) {
       return badRequestResponse(err, "/api/ai/agent POST");
     }
     const validated = agentRequestSchema.parse(body);
+    const requestedThreadId = validated.threadId || validated.conversationId;
+    const courseTitle = validated.courseTitle || validated.pageContext?.courseTitle;
+    const lessonTitle = validated.lessonTitle || validated.pageContext?.lessonTitle;
+    const contextTitle = lessonTitle || courseTitle || validated.pageContext?.route || undefined;
 
-    const prepared = await prepareUserConversation({
-      userId: user.id,
-      conversationId: validated.conversationId,
-      prompt: validated.prompt,
-    });
+    const [prepared, memorySnapshot] = await Promise.all([
+      prepareUserConversation({
+        userId: user.id,
+        conversationId: requestedThreadId,
+        prompt: validated.prompt,
+        mode: "agent",
+        courseId: validated.courseId,
+        contextTitle,
+        pageContext: validated.pageContext,
+      }),
+      getLearnerMemorySnapshot(user.id, user.role || "student").catch(() => null),
+    ]);
+
+    const memoryPrompt = memorySnapshot ? buildLearnerMemoryPrompt(memorySnapshot) : "";
+    const historyWithMemory = memoryPrompt
+      ? [
+          {
+            role: "system" as const,
+            content: `Persistent Learner Memory:\n${memoryPrompt}`,
+          },
+          ...prepared.history,
+        ]
+      : prepared.history;
 
     const wantsStream =
       validated.stream ||
@@ -80,12 +145,12 @@ export async function POST(request: NextRequest) {
       sessionId: prepared.conversationId,
       userId: user.id,
       prompt: validated.prompt,
-      history: prepared.history,
+      history: historyWithMemory,
       codeSnippet: validated.codeSnippet,
       testError: validated.testError,
       courseId: validated.courseId,
-      courseTitle: validated.courseTitle,
-      lessonTitle: validated.lessonTitle,
+      courseTitle,
+      lessonTitle,
       mode: validated.mode,
       preferredProvider: validated.provider,
       preferredModel: validated.model,
@@ -94,12 +159,30 @@ export async function POST(request: NextRequest) {
 
     if (!wantsStream) {
       const result = await runQbitXAgent(agentInput);
-      await appendAssistantMessage(prepared.conversationId, result.content);
+      const messageId = await appendAssistantMessage(prepared.conversationId, result.content, {
+        provider: result.telemetry?.provider,
+        model: result.telemetry?.model,
+        citations: toStoredCitations(result.citations || []),
+        traceEvents: toStoredTrace(result.traceEvents || []),
+        intent: result.intent,
+        selectedAgent: result.selectedAgent,
+        pageContext: validated.pageContext,
+      });
+
+      await updateConversationMemoryAfterTurn({
+        conversationId: prepared.conversationId,
+        userId: user.id,
+        prompt: validated.prompt,
+        assistantReply: result.content,
+        assistantMessageId: messageId || undefined,
+      });
 
       return attachRateLimitHeaders(
         NextResponse.json({
           success: true,
           conversationId: prepared.conversationId,
+          threadId: prepared.conversationId,
+          messageId,
           data: result,
         }),
         state
@@ -138,7 +221,6 @@ export async function POST(request: NextRequest) {
         };
 
         try {
-          let latestContent = "";
           for await (const chunk of streamQbitXAgent(agentInput)) {
             if (streamClosed || request.signal.aborted) break;
 
@@ -148,11 +230,33 @@ export async function POST(request: NextRequest) {
                 events: chunk.events as AgentTraceEvent[],
               });
             } else if (chunk.type === "result") {
-              latestContent = chunk.data.content;
-              await appendAssistantMessage(prepared.conversationId, latestContent);
+              const messageId = await appendAssistantMessage(
+                prepared.conversationId,
+                chunk.data.content,
+                {
+                  provider: chunk.data.telemetry?.provider,
+                  model: chunk.data.telemetry?.model,
+                  citations: toStoredCitations(chunk.data.citations || []),
+                  traceEvents: toStoredTrace(chunk.data.traceEvents || []),
+                  intent: chunk.data.intent,
+                  selectedAgent: chunk.data.selectedAgent,
+                  pageContext: validated.pageContext,
+                }
+              );
+
+              await updateConversationMemoryAfterTurn({
+                conversationId: prepared.conversationId,
+                userId: user.id,
+                prompt: validated.prompt,
+                assistantReply: chunk.data.content,
+                assistantMessageId: messageId || undefined,
+              });
+
               sendEvent("result", {
                 success: true,
                 conversationId: prepared.conversationId,
+                threadId: prepared.conversationId,
+                messageId,
                 data: chunk.data,
               });
             }

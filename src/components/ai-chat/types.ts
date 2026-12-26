@@ -1,5 +1,85 @@
 export type ChatMode = "standard" | "agent";
 
+export type ByokProviderId = "gemini" | "openai" | "anthropic" | "deepseek" | "kimi";
+
+export interface ByokProviderOption {
+  id: ByokProviderId;
+  label: string;
+  fullName: string;
+  defaultModel: string;
+  models: string[];
+  placeholder: string;
+}
+
+export interface SavedByokProviderSummary {
+  provider: ByokProviderId;
+  label: string;
+  fullName: string;
+  keyHint: string;
+  preferredModel: string | null;
+  isActive: boolean;
+  lastTestedAt: string | null;
+  lastTestStatus: "valid" | "invalid" | null;
+  updatedAt: string;
+}
+
+export interface UserByokSummary {
+  mode: "platform" | "byok";
+  activeProvider: ByokProviderId | null;
+  activeLabel: string;
+  activeModel: string;
+  activeKeyHint: string | null;
+  platformDefault: {
+    provider: "gemini";
+    label: "Gemini";
+    model: string;
+  };
+  savedProviders: SavedByokProviderSummary[];
+}
+
+export const DEFAULT_BYOK_PROVIDERS: ByokProviderOption[] = [
+  {
+    id: "gemini",
+    label: "Gemini",
+    fullName: "Google Gemini",
+    defaultModel: "gemini-3.5-flash-lite",
+    models: ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.8-flash"],
+    placeholder: "AIza... or AQ...",
+  },
+  {
+    id: "openai",
+    label: "OpenAI",
+    fullName: "OpenAI (ChatGPT)",
+    defaultModel: "gpt-4o-mini",
+    models: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"],
+    placeholder: "sk-proj-...",
+  },
+  {
+    id: "anthropic",
+    label: "Claude",
+    fullName: "Anthropic Claude",
+    defaultModel: "claude-3-5-haiku-latest",
+    models: ["claude-3-5-haiku-latest", "claude-3-5-sonnet-latest", "claude-sonnet-4-5"],
+    placeholder: "sk-ant-...",
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    fullName: "DeepSeek",
+    defaultModel: "deepseek-chat",
+    models: ["deepseek-chat", "deepseek-reasoner"],
+    placeholder: "sk-...",
+  },
+  {
+    id: "kimi",
+    label: "Kimi",
+    fullName: "Kimi / Moonshot",
+    defaultModel: "moonshot-v1-8k",
+    models: ["moonshot-v1-8k", "moonshot-v1-32k"],
+    placeholder: "sk-...",
+  },
+];
+
 export interface ChatCitation {
   documentId?: string;
   slug?: string;
@@ -20,6 +100,7 @@ export interface ChatMessageMetadata {
   provider?: string;
   model?: string;
   isDemo?: boolean;
+  keySource?: "platform" | "byok";
   citations?: ChatCitation[];
   traceEvents?: ChatTraceEvent[];
   intent?: string;

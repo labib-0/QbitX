@@ -213,7 +213,10 @@ export function createSupervisorNode(deps?: {
       } else {
         decision = classifyIntentDeterministic(state);
       }
-    } catch {
+    } catch (err) {
+      if ((err as { errorCode?: string } | null)?.errorCode === "BYOK_KEY_ERROR") {
+        throw err;
+      }
       decision = classifyIntentDeterministic(state);
     }
 

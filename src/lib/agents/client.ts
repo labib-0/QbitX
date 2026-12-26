@@ -9,6 +9,7 @@ export interface MultiAgentInvocationPayload {
   courseId?: string;
   courseTitle?: string;
   lessonTitle?: string;
+  forcePlatformDefault?: boolean;
   stream?: boolean;
 }
 
@@ -17,10 +18,29 @@ export interface MultiAgentClientResponse {
   content: string;
   intent: string;
   selectedAgent: AgentRoleId;
+  provider?: string;
+  keySource?: "platform" | "byok";
   citations: AgentCitation[];
   structuredDiagnosis: DebuggerDiagnosis | null;
   traceEvents: AgentTraceEvent[];
   hopCount: number;
+}
+
+export class MultiAgentRequestError extends Error {
+  public readonly errorCode?: string;
+  public readonly provider?: string;
+  public readonly upstreamStatus?: number;
+
+  constructor(
+    message: string,
+    opts?: { errorCode?: string; provider?: string; upstreamStatus?: number }
+  ) {
+    super(message);
+    this.name = "MultiAgentRequestError";
+    this.errorCode = opts?.errorCode;
+    this.provider = opts?.provider;
+    this.upstreamStatus = opts?.upstreamStatus;
+  }
 }
 
 export async function invokeMultiAgentEndpoint(
@@ -39,14 +59,27 @@ export async function invokeMultiAgentEndpoint(
 
   if (!res.ok) {
     const errJson = await res.json().catch(() => ({}));
-    throw new Error(errJson.error || `Multi-Agent request failed (${res.status})`);
+    throw new MultiAgentRequestError(
+      errJson.error || `Multi-Agent request failed (${res.status})`,
+      {
+        errorCode: typeof errJson.errorCode === "string" ? errJson.errorCode : undefined,
+        provider: typeof errJson.provider === "string" ? errJson.provider : undefined,
+        upstreamStatus:
+          typeof errJson.upstreamStatus === "number" ? errJson.upstreamStatus : undefined,
+      }
+    );
   }
 
   const contentType = res.headers.get("content-type") || "";
   if (!contentType.includes("text/event-stream") || !res.body) {
     const json = await res.json();
     if (!json.success) {
-      throw new Error(json.error || "Multi-Agent invocation failed");
+      throw new MultiAgentRequestError(json.error || "Multi-Agent invocation failed", {
+        errorCode: typeof json.errorCode === "string" ? json.errorCode : undefined,
+        provider: typeof json.provider === "string" ? json.provider : undefined,
+        upstreamStatus:
+          typeof json.upstreamStatus === "number" ? json.upstreamStatus : undefined,
+      });
     }
     return {
       conversationId: json.conversationId || "",
@@ -58,7 +91,7 @@ export async function invokeMultiAgentEndpoint(
   const decoder = new TextDecoder();
   let buffer = "";
   let finalPayload: MultiAgentClientResponse | null = null;
-  let streamError: string | null = null;
+  let streamError: MultiAgentRequestError | null = null;
 
   const processFrame = (frame: string) => {
     const lines = frame.split("\n");
@@ -89,7 +122,12 @@ export async function invokeMultiAgentEndpoint(
         ...dataObj,
       };
     } else if (eventName === "error") {
-      streamError = String(parsed.error || "Stream failed");
+      streamError = new MultiAgentRequestError(String(parsed.error || "Stream failed"), {
+        errorCode: typeof parsed.errorCode === "string" ? parsed.errorCode : undefined,
+        provider: typeof parsed.provider === "string" ? parsed.provider : undefined,
+        upstreamStatus:
+          typeof parsed.upstreamStatus === "number" ? parsed.upstreamStatus : undefined,
+      });
     }
   };
 
@@ -112,7 +150,7 @@ export async function invokeMultiAgentEndpoint(
   }
 
   if (streamError) {
-    throw new Error(streamError);
+    throw streamError;
   }
   if (!finalPayload) {
     throw new Error("Multi-Agent stream closed without a final result");

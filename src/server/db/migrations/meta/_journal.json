@@ -92,6 +92,13 @@
       "when": 1798202901624,
       "tag": "0012_dual_ai_chat_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798247291894,
+      "tag": "0013_user_ai_byok_keys",
+      "breakpoints": true
     }
   ]
 }

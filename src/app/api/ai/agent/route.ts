@@ -6,6 +6,7 @@ import { applyRateLimitShared, attachRateLimitHeaders } from "@/server/http/rate
 import { redactSensitiveText } from "@/lib/config/runtime-profile";
 import { checkEntitlement } from "@/server/billing";
 import { appendAssistantMessage, prepareUserConversation } from "@/server/ai/conversation";
+import { BYOKKeyError, resolveActiveUserByokConfig } from "@/server/ai/byok";
 import {
   buildLearnerMemoryPrompt,
   getLearnerMemorySnapshot,
@@ -45,6 +46,7 @@ const agentRequestSchema = z.object({
     .enum(["auto", "gemini", "claude", "openai", "deepseek", "kimi", "ollama", "demo"])
     .optional(),
   model: z.string().optional(),
+  forcePlatformDefault: z.boolean().optional(),
   maxHops: z.number().int().min(1).max(DEFAULT_AGENT_MAX_HOPS).optional(),
   stream: z.boolean().optional().default(false),
 });
@@ -113,7 +115,7 @@ export async function POST(request: NextRequest) {
     const lessonTitle = validated.lessonTitle || validated.pageContext?.lessonTitle;
     const contextTitle = lessonTitle || courseTitle || validated.pageContext?.route || undefined;
 
-    const [prepared, memorySnapshot] = await Promise.all([
+    const [prepared, memorySnapshot, activeByok] = await Promise.all([
       prepareUserConversation({
         userId: user.id,
         conversationId: requestedThreadId,
@@ -124,7 +126,22 @@ export async function POST(request: NextRequest) {
         pageContext: validated.pageContext,
       }),
       getLearnerMemorySnapshot(user.id, user.role || "student").catch(() => null),
+      validated.forcePlatformDefault
+        ? Promise.resolve(null)
+        : resolveActiveUserByokConfig(user.id).catch(() => null),
     ]);
+
+    const keySource: "platform" | "byok" = activeByok ? "byok" : "platform";
+    const agentDeps = activeByok
+      ? {
+          byokOverride: {
+            provider: activeByok.routerProviderId,
+            apiKey: activeByok.apiKey,
+            model: activeByok.model,
+            keyHint: activeByok.keyHint,
+          },
+        }
+      : undefined;
 
     const memoryPrompt = memorySnapshot ? buildLearnerMemoryPrompt(memorySnapshot) : "";
     const historyWithMemory = memoryPrompt
@@ -152,16 +169,40 @@ export async function POST(request: NextRequest) {
       courseTitle,
       lessonTitle,
       mode: validated.mode,
-      preferredProvider: validated.provider,
-      preferredModel: validated.model,
+      preferredProvider: activeByok ? activeByok.routerProviderId : validated.provider,
+      preferredModel: activeByok?.model || validated.model,
       maxHops: validated.maxHops ?? DEFAULT_AGENT_MAX_HOPS,
     };
 
     if (!wantsStream) {
-      const result = await runQbitXAgent(agentInput);
+      let result;
+      try {
+        result = await runQbitXAgent(agentInput, agentDeps);
+      } catch (err) {
+        if (err instanceof BYOKKeyError) {
+          const httpStatus =
+            err.status === 429 ? 429 : err.status === 401 || err.status === 403 ? 400 : 502;
+          return attachRateLimitHeaders(
+            NextResponse.json(
+              {
+                success: false,
+                errorCode: "BYOK_KEY_ERROR",
+                provider: err.provider,
+                upstreamStatus: err.status,
+                error: err.message,
+              },
+              { status: httpStatus }
+            ),
+            state
+          );
+        }
+        throw err;
+      }
+
       const messageId = await appendAssistantMessage(prepared.conversationId, result.content, {
-        provider: result.telemetry?.provider,
+        provider: activeByok ? activeByok.provider : result.telemetry?.provider,
         model: result.telemetry?.model,
+        keySource,
         citations: toStoredCitations(result.citations || []),
         traceEvents: toStoredTrace(result.traceEvents || []),
         intent: result.intent,
@@ -183,7 +224,11 @@ export async function POST(request: NextRequest) {
           conversationId: prepared.conversationId,
           threadId: prepared.conversationId,
           messageId,
-          data: result,
+          data: {
+            ...result,
+            provider: activeByok ? activeByok.provider : result.telemetry?.provider,
+            keySource,
+          },
         }),
         state
       );
@@ -221,7 +266,7 @@ export async function POST(request: NextRequest) {
         };
 
         try {
-          for await (const chunk of streamQbitXAgent(agentInput)) {
+          for await (const chunk of streamQbitXAgent(agentInput, agentDeps)) {
             if (streamClosed || request.signal.aborted) break;
 
             if (chunk.type === "trace") {
@@ -234,8 +279,9 @@ export async function POST(request: NextRequest) {
                 prepared.conversationId,
                 chunk.data.content,
                 {
-                  provider: chunk.data.telemetry?.provider,
+                  provider: activeByok ? activeByok.provider : chunk.data.telemetry?.provider,
                   model: chunk.data.telemetry?.model,
+                  keySource,
                   citations: toStoredCitations(chunk.data.citations || []),
                   traceEvents: toStoredTrace(chunk.data.traceEvents || []),
                   intent: chunk.data.intent,
@@ -257,18 +303,32 @@ export async function POST(request: NextRequest) {
                 conversationId: prepared.conversationId,
                 threadId: prepared.conversationId,
                 messageId,
-                data: chunk.data,
+                data: {
+                  ...chunk.data,
+                  provider: activeByok ? activeByok.provider : chunk.data.telemetry?.provider,
+                  keySource,
+                },
               });
             }
           }
           sendEvent("done", { ok: true });
         } catch (err) {
-          sendEvent("error", {
-            success: false,
-            error: redactSensitiveText(
-              err instanceof Error ? err.message : "Multi-agent execution failed"
-            ),
-          });
+          if (err instanceof BYOKKeyError) {
+            sendEvent("error", {
+              success: false,
+              errorCode: "BYOK_KEY_ERROR",
+              provider: err.provider,
+              upstreamStatus: err.status,
+              error: err.message,
+            });
+          } else {
+            sendEvent("error", {
+              success: false,
+              error: redactSensitiveText(
+                err instanceof Error ? err.message : "Multi-agent execution failed"
+              ),
+            });
+          }
         } finally {
           request.signal.removeEventListener("abort", onAbort);
           safeClose();

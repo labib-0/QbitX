@@ -45,6 +45,22 @@ export interface AIRouteContext {
   learnerMemoryContext?: string;
 }
 
+export interface ByokProviderOverride {
+  /** Router provider ID ("claude" for Anthropic). */
+  provider: Exclude<LLMProviderId, "demo" | "ollama">;
+  /** Raw decrypted key kept strictly in memory for a single request. */
+  apiKey: string;
+  model?: string;
+  keyHint?: string;
+}
+
+export interface AIRouterByokError {
+  errorCode: "BYOK_KEY_ERROR";
+  provider: Exclude<LLMProviderId, "demo" | "ollama">;
+  status: number;
+  message: string;
+}
+
 export interface AIRouterRequest<TSchema extends z.ZodTypeAny = z.ZodTypeAny> {
   prompt: string;
   systemPrompt?: string;
@@ -61,6 +77,8 @@ export interface AIRouterRequest<TSchema extends z.ZodTypeAny = z.ZodTypeAny> {
   outputSchemaName?: string;
   /** Disable DemoAI fallback when strict live provider diagnostic is requested. */
   allowDemoFallback?: boolean;
+  /** Optional concurrency-safe per-request user API key override (never mutates process.env). */
+  byokOverride?: ByokProviderOverride;
   /** Max tokens retained in conversation sliding window before eviction to rolling memory. */
   maxHistoryTokens?: number;
   /** Minimum recent turns retained verbatim inside sliding window. */
@@ -92,6 +110,9 @@ export interface AIRouterResult<TOutput = unknown> {
   latencyMs: number;
   estimatedCostUsd: number;
   providerStatus?: number;
+  keySource?: "platform" | "byok";
+  errorReason?: string;
+  byokError?: AIRouterByokError;
 }
 
 export interface ProviderHealthStatus {

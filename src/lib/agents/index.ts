@@ -1,6 +1,7 @@
 import { END, START, StateGraph } from "@langchain/langgraph";
-import type { UnifiedLLMRouter } from "@/lib/ai/router";
-import type { LLMProviderPreference, RouterChatMessage } from "@/lib/ai/types";
+import { aiRouter, type UnifiedLLMRouter } from "@/lib/ai/router";
+import type { ByokProviderOverride, LLMProviderPreference, RouterChatMessage } from "@/lib/ai/types";
+import { BYOKKeyError, fromRouterProviderId } from "@/server/ai/byok";
 import {
   QbitXAgentState,
   type AgentCitation,
@@ -21,6 +22,7 @@ export const DEFAULT_GRAPH_RECURSION_LIMIT = 8;
 
 export interface AgentDependencies {
   router?: UnifiedLLMRouter;
+  byokOverride?: ByokProviderOverride;
   searchCurriculumFn?: (
     query: string,
     options?: { courseId?: string; topK?: number }
@@ -62,21 +64,50 @@ export type QbitXAgentStreamChunk =
   | { type: "trace"; node: string; events: AgentTraceEvent[]; state: Partial<QbitXAgentGraphState> }
   | { type: "result"; data: QbitXAgentRunOutput };
 
+/**
+ * Create a request-scoped router wrapper capturing a decrypted BYOK key solely in memory
+ * so raw API keys NEVER enter LangGraph state snapshots, trace events, or SSE payloads.
+ */
+function resolveAgentRouter(deps?: AgentDependencies): UnifiedLLMRouter | undefined {
+  const baseRouter = deps?.router ?? aiRouter;
+  const override = deps?.byokOverride;
+  if (!override) return deps?.router;
+
+  const proxy = Object.create(baseRouter) as UnifiedLLMRouter;
+  proxy.generate = async (request) => {
+    const res = await baseRouter.generate({
+      ...request,
+      byokOverride: override,
+      allowDemoFallback: false,
+    });
+    if (res.byokError) {
+      throw new BYOKKeyError(
+        res.byokError.message,
+        fromRouterProviderId(res.byokError.provider),
+        res.byokError.status
+      );
+    }
+    return res;
+  };
+  return proxy;
+}
+
 export function createQbitXAgentGraph(deps?: AgentDependencies) {
+  const scopedRouter = resolveAgentRouter(deps);
   const supervisorNode = createSupervisorNode({
-    router: deps?.router,
+    router: scopedRouter,
     forceLoopForTesting: deps?.forceLoopForTesting,
   });
   const tutorNode = createTutorNode({
-    router: deps?.router,
+    router: scopedRouter,
     searchCurriculumFn: deps?.searchCurriculumFn,
   });
   const debuggerNode = createDebuggerNode({
-    router: deps?.router,
+    router: scopedRouter,
     searchCurriculumFn: deps?.searchCurriculumFn,
   });
   const careerCoachNode = createCareerCoachNode({
-    router: deps?.router,
+    router: scopedRouter,
     searchCurriculumFn: deps?.searchCurriculumFn,
   });
 

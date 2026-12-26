@@ -1,11 +1,131 @@
-import { invokeMultiAgentEndpoint } from "@/lib/agents/client";
+import { invokeMultiAgentEndpoint, MultiAgentRequestError } from "@/lib/agents/client";
 import type {
+  ByokProviderId,
+  ByokProviderOption,
   ChatMessageItem,
   ChatMode,
   ChatThreadSummary,
   LearnerMemoryData,
   PageContextInfo,
+  UserByokSummary,
 } from "./types";
+
+export class ChatRequestError extends Error {
+  public readonly errorCode?: string;
+  public readonly provider?: string;
+  public readonly upstreamStatus?: number;
+
+  constructor(
+    message: string,
+    opts?: { errorCode?: string; provider?: string; upstreamStatus?: number }
+  ) {
+    super(message);
+    this.name = "ChatRequestError";
+    this.errorCode = opts?.errorCode;
+    this.provider = opts?.provider;
+    this.upstreamStatus = opts?.upstreamStatus;
+  }
+}
+
+export function isByokKeyError(err: unknown): err is ChatRequestError | MultiAgentRequestError {
+  return (
+    Boolean(err) &&
+    typeof err === "object" &&
+    (err as { errorCode?: unknown }).errorCode === "BYOK_KEY_ERROR"
+  );
+}
+
+export async function fetchByokSummary(): Promise<{
+  summary: UserByokSummary;
+  providers: ByokProviderOption[];
+}> {
+  const res = await fetch("/api/ai/byok", { cache: "no-store" });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.success) {
+    throw new Error(json.error || `Failed to load AI key settings (${res.status})`);
+  }
+  return {
+    summary: json.data as UserByokSummary,
+    providers: Array.isArray(json.providers) ? (json.providers as ByokProviderOption[]) : [],
+  };
+}
+
+export async function saveByokKey(params: {
+  provider: ByokProviderId;
+  apiKey: string;
+  preferredModel?: string | null;
+  activate?: boolean;
+}): Promise<UserByokSummary> {
+  const res = await fetch("/api/ai/byok", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.success) {
+    throw new Error(json.error || `Failed to save API key (${res.status})`);
+  }
+  return json.data as UserByokSummary;
+}
+
+export async function switchByokMode(params: {
+  mode: "platform" | "byok";
+  provider?: ByokProviderId;
+  preferredModel?: string | null;
+}): Promise<UserByokSummary> {
+  const res = await fetch("/api/ai/byok", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.success) {
+    throw new Error(json.error || `Failed to switch AI key mode (${res.status})`);
+  }
+  return json.data as UserByokSummary;
+}
+
+export async function deleteByokKey(
+  provider: ByokProviderId | "all"
+): Promise<UserByokSummary> {
+  const res = await fetch(`/api/ai/byok?provider=${encodeURIComponent(provider)}`, {
+    method: "DELETE",
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.success) {
+    throw new Error(json.error || `Failed to delete API key (${res.status})`);
+  }
+  return json.data as UserByokSummary;
+}
+
+export async function testByokKey(
+  params:
+    | { provider: ByokProviderId; useSaved: true; model?: string | null }
+    | { provider: ByokProviderId; apiKey: string; model?: string | null }
+): Promise<{
+  ok: boolean;
+  provider: ByokProviderId;
+  model: string;
+  latencyMs: number;
+  message: string;
+}> {
+  const res = await fetch("/api/ai/byok/test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json.message || json.error || `Connection test failed (${res.status})`);
+  }
+  return {
+    ok: Boolean(json.ok),
+    provider: params.provider,
+    model: String(json.model || ""),
+    latencyMs: Number(json.latencyMs || 0),
+    message: String(json.message || "Test complete."),
+  };
+}
 
 export async function fetchThreads(): Promise<ChatThreadSummary[]> {
   const res = await fetch("/api/ai/threads", { cache: "no-store" });
@@ -112,6 +232,7 @@ export async function sendStandardChat(params: {
   prompt: string;
   threadId?: string;
   pageContext?: PageContextInfo;
+  forcePlatformDefault?: boolean;
 }): Promise<{
   threadId: string;
   message: ChatMessageItem;
@@ -123,6 +244,7 @@ export async function sendStandardChat(params: {
       prompt: params.prompt,
       threadId: params.threadId,
       conversationId: params.threadId,
+      forcePlatformDefault: params.forcePlatformDefault,
       pageContext: params.pageContext
         ? {
             route: params.pageContext.route,
@@ -135,7 +257,12 @@ export async function sendStandardChat(params: {
 
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.success) {
-    throw new Error(json.error || `AI request failed (${res.status})`);
+    throw new ChatRequestError(json.error || `AI request failed (${res.status})`, {
+      errorCode: typeof json.errorCode === "string" ? json.errorCode : undefined,
+      provider: typeof json.provider === "string" ? json.provider : undefined,
+      upstreamStatus:
+        typeof json.upstreamStatus === "number" ? json.upstreamStatus : undefined,
+    });
   }
 
   const threadId = String(json.threadId || json.conversationId || params.threadId || "");
@@ -152,6 +279,7 @@ export async function sendStandardChat(params: {
         provider: json.data?.provider,
         model: json.data?.model,
         isDemo: json.data?.isDemo,
+        keySource: json.data?.keySource === "byok" ? "byok" : "platform",
         pageContext: params.pageContext,
       },
       createdAt: String(json.data?.timestamp || new Date().toISOString()),
@@ -164,6 +292,7 @@ export async function sendMultiAgentChat(params: {
   threadId?: string;
   codeSnippet?: string;
   pageContext?: PageContextInfo;
+  forcePlatformDefault?: boolean;
   onTrace?: (nodes: string[]) => void;
 }): Promise<{
   threadId: string;
@@ -177,6 +306,7 @@ export async function sendMultiAgentChat(params: {
       codeSnippet: params.codeSnippet,
       courseTitle: params.pageContext?.courseTitle || params.pageContext?.label,
       lessonTitle: params.pageContext?.lessonTitle,
+      forcePlatformDefault: params.forcePlatformDefault,
       stream: true,
     },
     (nodeName) => {
@@ -199,6 +329,8 @@ export async function sendMultiAgentChat(params: {
       role: "assistant",
       content: result.content,
       metadata: {
+        provider: result.provider,
+        keySource: result.keySource === "byok" ? "byok" : "platform",
         intent: result.intent,
         selectedAgent: result.selectedAgent,
         citations: (result.citations || []).map((c) => ({

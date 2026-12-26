@@ -347,6 +347,7 @@ export interface AIMessageMetadata {
   provider?: string;
   model?: string;
   isDemo?: boolean;
+  keySource?: "platform" | "byok";
   citations?: AIMessageCitation[];
   traceEvents?: AIMessageTraceEvent[];
   intent?: string;
@@ -407,6 +408,30 @@ export const aiSessionMemories = pgTable("ai_session_memories", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+export const userAiKeys = pgTable(
+  "user_ai_keys",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(), // 'gemini' | 'openai' | 'anthropic' | 'deepseek' | 'kimi'
+    encryptedKey: text("encrypted_key").notNull(),
+    iv: text("iv").notNull(),
+    authTag: text("auth_tag").notNull(),
+    keyHint: text("key_hint").notNull(),
+    preferredModel: text("preferred_model"),
+    isActive: boolean("is_active").notNull().default(false),
+    lastTestedAt: timestamp("last_tested_at"),
+    lastTestStatus: text("last_test_status"), // 'valid' | 'invalid'
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("user_ai_keys_user_provider_idx").on(table.userId, table.provider),
+  ]
+);
 
 export const aiUsageLogs = pgTable("ai_usage_logs", {
   id: text("id").primaryKey(),

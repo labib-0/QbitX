@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Bot,
   GitBranch,
+  KeyRound,
   Maximize2,
   MessageSquare,
   RefreshCw,
@@ -21,6 +22,7 @@ import { ChatComposer } from "./ChatComposer";
 import {
   fetchThreadDetail,
   fetchThreads,
+  isByokKeyError,
   sendMultiAgentChat,
   sendStandardChat,
   submitMessageFeedback,
@@ -48,6 +50,11 @@ export function QuickChatWidget() {
     openQuickChat,
     closeQuickChat,
     clearInitialPrompt,
+    byokSummary,
+    isByokModalOpen,
+    ensureByokLoaded,
+    openByokModal,
+    switchToPlatformDefault,
   } = useQuickChat();
 
   const [mode, setMode] = useState<ChatMode>("standard");
@@ -58,6 +65,8 @@ export function QuickChatWidget() {
   const [hydrating, setHydrating] = useState(false);
   const [traceStage, setTraceStage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isByokErr, setIsByokErr] = useState(false);
+  const [switchingPlatform, setSwitchingPlatform] = useState(false);
   const [loadedForUserId, setLoadedForUserId] = useState<string | null>(null);
   const [publicMessages, setPublicMessages] = useState<ChatMessageItem[]>([]);
 
@@ -81,15 +90,15 @@ export function QuickChatWidget() {
     return () => clearTimeout(t);
   }, [isOpen, initialPrompt, clearInitialPrompt]);
 
-  // Close on Escape key
+  // Close on Escape key (only when BYOK modal is not stacked on top)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isByokModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeQuickChat();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, closeQuickChat]);
+  }, [isOpen, isByokModalOpen, closeQuickChat]);
 
   const hydrateLatestOrRequestedThread = useCallback(
     async (userId: string, threadIdOverride?: string) => {
@@ -127,6 +136,7 @@ export function QuickChatWidget() {
   // Lazy fetch strictly when popup opens AND user is authenticated (ZERO 401 calls on public pages!)
   useEffect(() => {
     if (!isOpen || authLoading || !user?.id || isSuppressedRoute) return;
+    ensureByokLoaded();
     if (requestedThreadId && requestedThreadId !== activeThreadId) {
       void Promise.resolve().then(() => {
         void hydrateLatestOrRequestedThread(user.id, requestedThreadId);
@@ -145,6 +155,7 @@ export function QuickChatWidget() {
     requestedThreadId,
     activeThreadId,
     loadedForUserId,
+    ensureByokLoaded,
     hydrateLatestOrRequestedThread,
   ]);
 
@@ -237,6 +248,7 @@ export function QuickChatWidget() {
     if (promptOverride === undefined) setInput("");
     setLoading(true);
     setErrorMsg(null);
+    setIsByokErr(false);
     setTraceStage(
       mode === "agent"
         ? "Supervisor classifying intent..."
@@ -261,10 +273,24 @@ export function QuickChatWidget() {
       if (result.threadId) setActiveThreadId(result.threadId);
       setMessages((prev) => [...prev, result.message]);
     } catch (err) {
+      setIsByokErr(isByokKeyError(err));
       setErrorMsg(err instanceof Error ? err.message : "Could not reach QbitX AI.");
     } finally {
       setLoading(false);
       setTraceStage(null);
+    }
+  };
+
+  const handleQuickSwitchToPlatform = async () => {
+    setSwitchingPlatform(true);
+    try {
+      await switchToPlatformDefault();
+      setErrorMsg(null);
+      setIsByokErr(false);
+    } catch {
+      setErrorMsg("Failed to switch back to Platform Gemini.");
+    } finally {
+      setSwitchingPlatform(false);
     }
   };
 
@@ -327,10 +353,31 @@ export function QuickChatWidget() {
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                     QbitX AI Copilot
                   </h2>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30 shrink-0">
-                    <Sparkles className="h-2.5 w-2.5" />
-                    <span>Gemini</span>
-                  </span>
+                  {user ? (
+                    <button
+                      type="button"
+                      onClick={openByokModal}
+                      aria-label="Configure AI API Key"
+                      title="Switch between Platform Gemini and your own API key (BYOK)"
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border shrink-0 transition-colors ${
+                        byokSummary?.mode === "byok"
+                          ? "bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100/80 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-500/30"
+                          : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
+                      }`}
+                    >
+                      <KeyRound className="h-2.5 w-2.5 shrink-0" />
+                      <span className="whitespace-nowrap">
+                        {byokSummary?.mode === "byok"
+                          ? `BYOK · ${byokSummary.activeLabel}`
+                          : "Platform"}
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30 shrink-0">
+                      <Sparkles className="h-2.5 w-2.5" />
+                      <span>Gemini</span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -500,8 +547,27 @@ export function QuickChatWidget() {
             )}
 
             {errorMsg && (
-              <div className="rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
-                {errorMsg}
+              <div className="rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-3 py-2.5 text-xs text-red-700 dark:text-red-300 space-y-2">
+                <p>{errorMsg}</p>
+                {isByokErr && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={switchingPlatform}
+                      onClick={() => void handleQuickSwitchToPlatform()}
+                      className="h-7 px-2.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold transition-colors"
+                    >
+                      {switchingPlatform ? "Switching..." : "Switch to Platform Gemini"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openByokModal}
+                      className="h-7 px-2.5 rounded-md border border-red-200 dark:border-red-500/40 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition-colors"
+                    >
+                      Manage Key
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

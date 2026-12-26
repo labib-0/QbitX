@@ -8,6 +8,7 @@ import { handleApiError } from "@/server/http/api-error";
 import { applyRateLimitShared, attachRateLimitHeaders } from "@/server/http/rate-limit";
 import { checkEntitlement } from "@/server/billing";
 import { appendAssistantMessage, prepareUserConversation } from "@/server/ai/conversation";
+import { resolveActiveUserByokConfig } from "@/server/ai/byok";
 import {
   buildLearnerMemoryPrompt,
   getLearnerMemorySnapshot,
@@ -37,6 +38,7 @@ const chatRequestSchema = z.object({
   provider: z
     .enum(["auto", "gemini", "claude", "openai", "deepseek", "kimi", "ollama", "demo"])
     .optional(),
+  forcePlatformDefault: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -91,7 +93,7 @@ export async function POST(request: NextRequest) {
       pageContext: validated.pageContext,
     });
 
-    const [studentProfiles, memorySnapshot] = await Promise.all([
+    const [studentProfiles, memorySnapshot, activeByok] = await Promise.all([
       db
         .select({
           track: schema.studentProfiles.track,
@@ -102,6 +104,9 @@ export async function POST(request: NextRequest) {
         .where(eq(schema.studentProfiles.userId, user.id))
         .limit(1),
       getLearnerMemorySnapshot(user.id, user.role || "student").catch(() => null),
+      validated.forcePlatformDefault
+        ? Promise.resolve(null)
+        : resolveActiveUserByokConfig(user.id).catch(() => null),
     ]);
 
     const profileCtx = studentProfiles[0];
@@ -132,13 +137,41 @@ export async function POST(request: NextRequest) {
         userId: user.id,
         userName: user.name,
       },
-      preferredProvider: validated.provider,
+      preferredProvider: activeByok ? activeByok.routerProviderId : validated.provider,
+      preferredModel: activeByok?.model,
+      byokOverride: activeByok
+        ? {
+            provider: activeByok.routerProviderId,
+            apiKey: activeByok.apiKey,
+            model: activeByok.model,
+            keyHint: activeByok.keyHint,
+          }
+        : undefined,
     });
 
+    if (response.byokError) {
+      const upstreamStatus = response.byokError.status;
+      const httpStatus = upstreamStatus === 429 ? 429 : upstreamStatus === 401 || upstreamStatus === 403 ? 400 : 502;
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          {
+            success: false,
+            errorCode: "BYOK_KEY_ERROR",
+            provider: activeByok?.provider || response.byokError.provider,
+            upstreamStatus,
+            error: response.byokError.message,
+          },
+          { status: httpStatus }
+        ),
+        state
+      );
+    }
+
     const messageId = await appendAssistantMessage(prepared.conversationId, response.content, {
-      provider: response.provider,
+      provider: activeByok ? activeByok.provider : response.provider,
       model: response.model,
       isDemo: response.isDemo,
+      keySource: response.keySource,
       pageContext: validated.pageContext,
     });
 
@@ -162,7 +195,8 @@ export async function POST(request: NextRequest) {
           content: response.content,
           mode: "standard",
           model: response.model,
-          provider: response.provider,
+          provider: activeByok ? activeByok.provider : response.provider,
+          keySource: response.keySource,
           configured: response.configured,
           fallbackUsed: response.fallbackUsed,
           isDemo: response.isDemo,

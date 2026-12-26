@@ -85,3 +85,10 @@ curl -s -X POST http://localhost:3000/api/mcp \
   - Live `/api/docs/stats` returns real PostgreSQL counts with zero hardcoded fallbacks; `/api/system/status` surfaces `dual-ai-chat` and `aiConversationsCount`.
   - Zero `gemini-2.5` references across active `/docs` UI/data (`gemini-3.5-flash-lite` primary default).
   - Tests: `src/tests/integration/phase11-dual-ai-chat.test.ts` and `src/tests/unit/docs-sync.test.ts`.
+
+## v2.1.0 Addendum: Bring Your Own API Key (BYOK) in AI Mode
+
+- **Additive Migration `0013`:** `src/server/db/migrations/0013_user_ai_byok_keys.sql` (idempotent `CREATE TABLE IF NOT EXISTS "user_ai_keys"` + unique index on `(user_id, provider)`, bringing the schema to **75 tables / 14 migrations `0000`–`0013`**).
+- **Zero-Plaintext Encryption (`src/server/ai/byok.ts`):** AES-256-GCM with random 12-byte IV, 16-byte GCM auth tag, HKDF-SHA256 derived key (`BYOK_ENCRYPTION_KEY || BETTER_AUTH_SECRET`), masked last-4 hints (`••••xxxx`), and sanitized error scrubbing.
+- **Endpoints & Concurrency Safety:** `/api/ai/byok` (`GET`/`POST`/`DELETE`), `/api/ai/byok/test` (`POST`, 10s timeout), and per-request `byokOverride` across `UnifiedLLMRouter`, `AIProviderFactory`, and LangGraph multi-agent wrappers (never mutating `process.env`, zero `db.transaction()`, zero raw keys in state/trace/logs, consistent Platform Gemini `vector(768)` RAG embeddings).
+- **UI & Verification:** `BYOKSettingsModal.tsx` synced across `QuickChatWidget.tsx` and `AIMentorWorkspace.tsx` via `QuickChatContext.tsx` (zero unauthenticated `/api/ai/byok` fetches on public routes). Covered by `src/tests/integration/phase12-byok-ai-keys.test.ts`.

@@ -11,6 +11,7 @@ import {
   Check,
   GitBranch,
   History,
+  KeyRound,
   Menu,
   MessageSquare,
   PanelRightClose,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/authContext";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useQuickChat } from "./QuickChatContext";
 import { ChatMessageBubble } from "./ChatMessageBubble";
 import { ChatComposer } from "./ChatComposer";
 import {
@@ -35,6 +37,7 @@ import {
   fetchLearnerMemory,
   fetchThreadDetail,
   fetchThreads,
+  isByokKeyError,
   renameThread,
   sendMultiAgentChat,
   sendStandardChat,
@@ -75,6 +78,12 @@ function getPortalBackHref(role?: string): { href: string; label: string } {
 
 export function AIMentorWorkspace() {
   const { user, isLoading: authLoading } = useAuth();
+  const {
+    byokSummary,
+    ensureByokLoaded,
+    openByokModal,
+    switchToPlatformDefault,
+  } = useQuickChat();
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlThreadId = searchParams.get("thread");
@@ -94,6 +103,8 @@ export function AIMentorWorkspace() {
   const [sending, setSending] = useState(false);
   const [traceStage, setTraceStage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isByokErr, setIsByokErr] = useState(false);
+  const [switchingPlatform, setSwitchingPlatform] = useState(false);
 
   const [editingThreadId, setEditingThreadId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
@@ -169,6 +180,7 @@ export function AIMentorWorkspace() {
 
   useEffect(() => {
     if (authLoading || !user?.id) return;
+    ensureByokLoaded();
     void Promise.resolve().then(() => {
       void loadThreads(urlThreadId);
       void loadMemory();
@@ -277,6 +289,7 @@ export function AIMentorWorkspace() {
     if (promptOverride === undefined) setInput("");
     setSending(true);
     setErrorMsg(null);
+    setIsByokErr(false);
     setTraceStage(
       mode === "agent"
         ? "Supervisor routing request..."
@@ -324,10 +337,24 @@ export function AIMentorWorkspace() {
       }
       if (freshMemory) setMemory(freshMemory);
     } catch (err) {
+      setIsByokErr(isByokKeyError(err));
       setErrorMsg(err instanceof Error ? err.message : "Could not send message.");
     } finally {
       setSending(false);
       setTraceStage(null);
+    }
+  };
+
+  const handleQuickSwitchToPlatform = async () => {
+    setSwitchingPlatform(true);
+    try {
+      await switchToPlatformDefault();
+      setErrorMsg(null);
+      setIsByokErr(false);
+    } catch {
+      setErrorMsg("Could not switch back to Platform Gemini.");
+    } finally {
+      setSwitchingPlatform(false);
     }
   };
 
@@ -828,10 +855,31 @@ export function AIMentorWorkspace() {
             <span className="sm:hidden text-sm font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
               AI Mentor
             </span>
-            <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30 shrink-0">
+            <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30 shrink-0">
               <Sparkles className="h-2.5 w-2.5" />
-              <span>gemini-3.5-flash-lite</span>
+              <span>{byokSummary?.activeModel || "gemini-3.5-flash-lite"}</span>
             </span>
+            <button
+              type="button"
+              onClick={openByokModal}
+              aria-label="Configure AI API Key"
+              title="Switch between Platform Default Gemini and your own API key (BYOK)"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border shrink-0 transition-colors ${
+                byokSummary?.mode === "byok"
+                  ? "bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-500/30"
+                  : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
+              }`}
+            >
+              <KeyRound className="h-3 w-3 shrink-0" />
+              <span className="hidden sm:inline whitespace-nowrap">
+                {byokSummary?.mode === "byok"
+                  ? `BYOK · ${byokSummary.activeLabel}`
+                  : "Platform · Gemini"}
+              </span>
+              <span className="sm:hidden whitespace-nowrap">
+                {byokSummary?.mode === "byok" ? "BYOK" : "Key"}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -981,8 +1029,27 @@ export function AIMentorWorkspace() {
               )}
 
               {errorMsg && (
-                <div className="rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs text-red-700 dark:text-red-300">
-                  {errorMsg}
+                <div className="rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs text-red-700 dark:text-red-300 space-y-2.5">
+                  <p>{errorMsg}</p>
+                  {isByokErr && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={switchingPlatform}
+                        onClick={() => void handleQuickSwitchToPlatform()}
+                        className="h-8 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-colors"
+                      >
+                        {switchingPlatform ? "Switching..." : "Switch to Platform Gemini"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openByokModal}
+                        className="h-8 px-3 rounded-lg border border-red-200 dark:border-red-500/40 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition-colors"
+                      >
+                        Manage Key
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 

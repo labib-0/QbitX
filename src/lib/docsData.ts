@@ -68,7 +68,7 @@ export const ycPitchDeckSections: PitchDeckSlide[] = [
       "Student Career Command Center: adaptive course progress, 4-of-4 Academic-to-Industry CS bridge, 2-col verified skills, and honest 0% cold-start onboarding.",
       "Mentor Operations Desk: MilestoneReviewDrawer with rubric scoring, office hours, PASS early risk alerts, and cryptographic skill endorsements.",
       "Admin Governance Console: RBAC user management, Neon PostgreSQL health diagnostics, audit logs, and scheduled /docs access control.",
-      "Dual-Interface AI: global Quick Chat popup on every page plus full-page /ai-mentor workspace with persistent threads and Learner Memory.",
+      "Dual-Interface AI: global Quick Chat popup on every page plus full-page /ai-mentor workspace with persistent threads, Learner Memory, and optional BYOK keys.",
     ],
   },
   {
@@ -258,6 +258,13 @@ export const featureMatrix: FeatureMatrixItem[] = [
     status: "live",
   },
   {
+    feature: "Bring Your Own API Key (BYOK)",
+    category: "AI & Memory",
+    description:
+      "Optional AES-256-GCM encrypted per-user keys (Gemini, OpenAI, Claude, DeepSeek, Kimi) with HKDF-SHA256 derivation, live test/switch/delete controls, concurrency-safe per-request SDK overrides, and consistent Platform Gemini vector(768) RAG.",
+    status: "live",
+  },
+  {
     feature: "Multi-LLM Router & Token Pipeline",
     category: "AI & Memory",
     description:
@@ -313,7 +320,7 @@ export const techStackItems: TechStackItem[] = [
   { name: "React 19.2.4", category: "Frontend", version: "19.2.4", purpose: "Interactive 3-portal UI, Quick Chat popup, 3-pane /ai-mentor workspace, and Recharts 3.x visualizations." },
   { name: "Tailwind CSS v4", category: "Frontend", version: "v4", purpose: "Tokenized daylight-first Executive EdTech design system with hairline borders and responsive grids." },
   { name: "Better-Auth + RBAC", category: "Backend & Auth", version: "1.7.25", purpose: "Cryptographic sessions, requireUser/Mentor/Admin guards, ownership checks, and session revocation." },
-  { name: "Drizzle ORM", category: "Data Layer", version: "0.45.2", purpose: "74 strongly typed tables across 13 idempotent migrations (0000–0012) with zero db.transaction() neon-http pitfalls." },
+  { name: "Drizzle ORM", category: "Data Layer", version: "0.45.2", purpose: "75 strongly typed tables across 14 idempotent migrations (0000–0013) with zero db.transaction() neon-http pitfalls." },
   { name: "Neon PG + pgvector", category: "Data Layer", version: "v0.8.7", purpose: "Triple-driver client (neon-http, pg TCP for Docker/CI, PGlite offline) with vector(768) HNSW + tsvector GIN FTS." },
   { name: "Multi-LLM SDKs", category: "AI & Agents", version: "Pretrained", purpose: "Google @google/genai (gemini-3.5-flash-lite), Anthropic, OpenAI/DeepSeek/Kimi, and local Ollama open weights." },
   { name: "LangGraph.js", category: "AI & Agents", version: "Scoped", purpose: "Strictly bounded supervisor StateGraph orchestrating Tutor, Code Debugger, and Career Coach over SSE/JSON." },
@@ -355,6 +362,17 @@ export const roadmapQuarters: RoadmapQuarter[] = [
 ];
 
 export const changelogEntries: ChangelogItem[] = [
+  {
+    version: "v2.1.0",
+    date: "December 2026",
+    title: "Bring Your Own API Key (BYOK) in AI Mode",
+    changes: [
+      "Added additive idempotent migration 0013_user_ai_byok_keys.sql (75 tables, 14 migrations 0000–0013) storing AES-256-GCM encrypted per-user API keys with HKDF-SHA256 derivation and masked keyHint metadata only.",
+      "Shipped authenticated /api/ai/byok (GET/POST/DELETE) and /api/ai/byok/test endpoints with sanitized error scrubbing, strict per-user isolation, and zero db.transaction() calls.",
+      "Upgraded UnifiedLLMRouter, AIProviderFactory, and LangGraph multi-agent graph with concurrency-safe per-request byokOverride (keeping RAG embeddings strictly on Platform Gemini vector(768)).",
+      "Integrated BYOKSettingsModal and synchronized Platform/BYOK header badges into both Quick Chat and full-page /ai-mentor with 1-click Switch to Platform Gemini recovery on BYOK_KEY_ERROR.",
+    ],
+  },
   {
     version: "v2.0.0",
     date: "December 2026",
@@ -532,6 +550,42 @@ export const API_DIRECTORY_DATA: ApiEndpointItem[] = [
     requestBody: { language: "typescript", code: "export function add(a: number, b: number) { return a + b; }" },
     responseExample: { success: true, data: { summary: "Clean pure function", findings: [], suggestions: [] } },
   },
+  {
+    id: "api-ai-byok",
+    category: "AI & Memory",
+    method: "GET / POST / DELETE",
+    path: "/api/ai/byok",
+    title: "Manage Encrypted User BYOK Keys",
+    description: "Stores AES-256-GCM encrypted per-user API keys (Gemini, OpenAI, Claude, DeepSeek, Kimi), toggles Platform Default vs. BYOK mode, and permanently deletes saved keys. GET returns masked last-4 hints only (never decrypted secrets).",
+    auth: "Session",
+    authRequired: "Student",
+    runtimeLimit: "maxDuration=30s · Rate Limited",
+    requestBody: { provider: "openai", apiKey: "sk-...", preferredModel: "gpt-4o-mini", activate: true },
+    responseExample: {
+      success: true,
+      data: {
+        mode: "byok",
+        activeProvider: "openai",
+        activeLabel: "OpenAI",
+        activeModel: "gpt-4o-mini",
+        activeKeyHint: "••••a4f9",
+        savedProviders: [],
+      },
+    },
+  },
+  {
+    id: "api-ai-byok-test",
+    category: "AI & Memory",
+    method: "POST",
+    path: "/api/ai/byok/test",
+    title: "Test BYOK Provider Connection",
+    description: "Runs a strict 10s health prompt against an unsaved or saved encrypted user API key, updates last_tested_at/last_test_status for saved keys, and returns sanitized diagnostics with zero secret echoing.",
+    auth: "Session",
+    authRequired: "Student",
+    runtimeLimit: "maxDuration=30s · 10s Probe Timeout",
+    requestBody: { provider: "openai", useSaved: true },
+    responseExample: { success: true, ok: true, provider: "openai", model: "gpt-4o-mini", latencyMs: 412, message: "Connected to OpenAI (ChatGPT) (gpt-4o-mini) in 412ms." },
+  },
 
   // RAG & MCP
   {
@@ -636,7 +690,7 @@ export const API_DIRECTORY_DATA: ApiEndpointItem[] = [
     authRequired: "None",
     responseExample: {
       success: true,
-      data: { totalStudents: 12, totalMentors: 4, totalCourses: 6, tableCount: 74, migrationCount: 13, systemStatus: "Operational" },
+      data: { totalStudents: 12, totalMentors: 4, totalCourses: 6, tableCount: 75, migrationCount: 14, systemStatus: "Operational" },
     },
   },
   {

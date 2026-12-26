@@ -14,6 +14,8 @@ describe("Docs Synchronization & API Reference Completeness", () => {
       "/api/ai/memory",
       "/api/ai/feedback",
       "/api/ai/code-review",
+      "/api/ai/byok",
+      "/api/ai/byok/test",
       "/api/rag/ingest",
       "/api/mcp",
       "/api/webhooks/n8n",

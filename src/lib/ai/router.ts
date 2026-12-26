@@ -44,6 +44,10 @@ export interface ProviderInvokePayload {
   maxTokens: number;
   outputSchema?: z.ZodTypeAny;
   outputSchemaName?: string;
+  /** Per-request BYOK credential passed directly into SDK constructor (never mutates process.env). */
+  byokApiKey?: string;
+  /** Skip Gemini explicit cache registry when using a user-supplied key. */
+  disableExplicitCache?: boolean;
 }
 
 export interface ProviderInvokeOutput {
@@ -263,25 +267,50 @@ function buildSystemInstruction(staticPrefix: string, dynamicTail: string, jsonS
     .join("\n\n");
 }
 
+function scrubKeyFromMessage(rawMessage: string, apiKey?: string): string {
+  let msg = rawMessage;
+  if (apiKey) {
+    const trimmed = apiKey.trim();
+    if (trimmed.length >= 4) {
+      msg = msg.split(trimmed).join("[REDACTED_KEY]");
+      const encoded = encodeURIComponent(trimmed);
+      if (encoded !== trimmed) {
+        msg = msg.split(encoded).join("[REDACTED_KEY]");
+      }
+    }
+  }
+  return redactSensitiveText(msg)
+    .replace(/\b(?:AQ\.[A-Za-z0-9._-]{12,}|AIza[A-Za-z0-9._-]{10,})\b/g, "[REDACTED_KEY]")
+    .replace(/\bsk-[A-Za-z0-9._-]{8,}\b/g, "[REDACTED_KEY]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 220);
+}
+
 async function runGeminiNative(payload: ProviderInvokePayload): Promise<ProviderInvokeOutput> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = payload.byokApiKey?.trim() || getGeminiApiKey();
   if (!apiKey) throw new Error("Gemini API key is not configured.");
 
   const ai = new GoogleGenAI({ apiKey });
-  const candidateModels = Array.from(
-    new Set([payload.model, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"])
-  );
+  const candidateModels = payload.byokApiKey?.trim()
+    ? [payload.model]
+    : Array.from(
+        new Set([payload.model, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"])
+      );
 
   const schemaJson = payload.outputSchema ? zodToJsonSchema(payload.outputSchema) : undefined;
   let lastErr: unknown = null;
 
   for (const candidateModel of candidateModels.slice(0, 3)) {
     try {
-      const cacheInfo = await geminiCacheRegistry.prepareContextCache({
-        aiClient: ai,
-        model: candidateModel,
-        staticPrefix: payload.staticPrefix,
-      });
+      const cacheInfo =
+        payload.disableExplicitCache || Boolean(payload.byokApiKey?.trim())
+          ? { cachedContentName: undefined, mode: "implicit_prefix_only" as const }
+          : await geminiCacheRegistry.prepareContextCache({
+              aiClient: ai,
+              model: candidateModel,
+              staticPrefix: payload.staticPrefix,
+            });
 
       const volatilePrefix = payload.dynamicTail ? `${payload.dynamicTail}\n\n` : "";
       const formattedContents = payload.messages.map((m, idx) => {
@@ -346,7 +375,7 @@ async function runGeminiNative(payload: ProviderInvokePayload): Promise<Provider
 }
 
 async function runClaudeNative(payload: ProviderInvokePayload): Promise<ProviderInvokeOutput> {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  const apiKey = payload.byokApiKey?.trim() || process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not configured.");
 
   const anthropic = new Anthropic({ apiKey });
@@ -395,14 +424,15 @@ async function runOpenAICompatible(
 ): Promise<ProviderInvokeOutput> {
   let apiKey = "";
   let baseURL: string | undefined;
+  const overrideKey = payload.byokApiKey?.trim() || "";
 
   if (provider === "openai") {
-    apiKey = process.env.OPENAI_API_KEY?.trim() || "";
+    apiKey = overrideKey || process.env.OPENAI_API_KEY?.trim() || "";
   } else if (provider === "deepseek") {
-    apiKey = process.env.DEEPSEEK_API_KEY?.trim() || "";
+    apiKey = overrideKey || process.env.DEEPSEEK_API_KEY?.trim() || "";
     baseURL = process.env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com/v1";
   } else if (provider === "kimi") {
-    apiKey = getKimiApiKey()?.trim() || "";
+    apiKey = overrideKey || getKimiApiKey()?.trim() || "";
     baseURL = process.env.MOONSHOT_BASE_URL?.trim() || "https://api.moonshot.cn/v1";
   } else {
     const rawOllama = process.env.OLLAMA_BASE_URL?.trim().replace(/\/+$/, "");
@@ -509,8 +539,12 @@ export class UnifiedLLMRouter {
 
   resolveCandidateChain(
     preferred: LLMProviderPreference | undefined,
-    complexity: "simple" | "complex"
+    complexity: "simple" | "complex",
+    byokOverride?: AIRouterRequest["byokOverride"]
   ): Array<Exclude<LLMProviderId, "demo">> {
+    if (byokOverride) {
+      return this.runners[byokOverride.provider] ? [byokOverride.provider] : [];
+    }
     if (preferred === "demo") return [];
 
     const envDefault = (process.env.AI_PROVIDER?.trim().toLowerCase() || "auto") as LLMProviderPreference;
@@ -617,7 +651,14 @@ export class UnifiedLLMRouter {
       { role: "user", content: request.prompt },
     ];
 
-    const candidates = this.resolveCandidateChain(request.preferredProvider, classification.complexity);
+    const byokOverride = request.byokOverride;
+    const isByok = Boolean(byokOverride);
+    const keySource: "platform" | "byok" = isByok ? "byok" : "platform";
+    const candidates = this.resolveCandidateChain(
+      request.preferredProvider,
+      classification.complexity,
+      byokOverride
+    );
     const errors: Array<{ provider: LLMProviderId; reason: string; status?: number }> = [];
 
     for (let i = 0; i < candidates.length; i += 1) {
@@ -625,11 +666,13 @@ export class UnifiedLLMRouter {
       const runner = this.runners[candidateId];
       if (!runner) continue;
 
-      const selectedModel = selectModelForProvider(
-        candidateId,
-        classification.complexity,
-        i === 0 ? request.preferredModel : undefined
-      );
+      const selectedModel = byokOverride?.model?.trim()
+        ? byokOverride.model.trim()
+        : selectModelForProvider(
+            candidateId,
+            classification.complexity,
+            i === 0 ? request.preferredModel : undefined
+          );
 
       try {
         const out = await runner({
@@ -641,6 +684,8 @@ export class UnifiedLLMRouter {
           maxTokens: request.maxTokens ?? 1200,
           outputSchema: request.outputSchema,
           outputSchemaName: request.outputSchemaName,
+          byokApiKey: byokOverride?.apiKey,
+          disableExplicitCache: isByok,
         });
 
         let parsedOutput: TSchema["_output"] | undefined;
@@ -649,16 +694,20 @@ export class UnifiedLLMRouter {
         }
 
         const latencyMs = Math.max(1, Date.now() - startedAt);
-        const estimatedCostUsd = estimateCostUsd({
-          provider: candidateId,
-          model: out.model,
-          inputTokens: out.inputTokens,
-          outputTokens: out.outputTokens,
-          cachedTokens: out.cachedTokens,
-        });
+        const estimatedCostUsd = isByok
+          ? 0
+          : estimateCostUsd({
+              provider: candidateId,
+              model: out.model,
+              inputTokens: out.inputTokens,
+              outputTokens: out.outputTokens,
+              cachedTokens: out.cachedTokens,
+            });
 
         const fallbackUsed = errors.length > 0;
-        const routingReason = fallbackUsed
+        const routingReason = isByok
+          ? `byok:${candidateId}(${out.model}) [${classification.complexity}]`
+          : fallbackUsed
           ? `${errors.map((e) => `${e.provider}_failed(${e.reason})`).join(" -> ")} -> fallback:${candidateId}(${out.model}) [${classification.complexity}]`
           : `complexity:${classification.complexity} -> selected:${candidateId}(${out.model}) [${classification.reason}]`;
 
@@ -685,6 +734,7 @@ export class UnifiedLLMRouter {
               cacheMode: out.cacheMode,
               evictedTurnsCount: windowResult.evictedMessages.length,
               summaryUsed: Boolean(rollingSummaryText),
+              keySource,
             },
           });
         }
@@ -709,9 +759,11 @@ export class UnifiedLLMRouter {
           summaryUsed: Boolean(rollingSummaryText),
           latencyMs,
           estimatedCostUsd,
+          keySource,
         };
       } catch (err) {
-        const reason = err instanceof Error ? err.message.slice(0, 140) : String(err);
+        const rawReason = err instanceof Error ? err.message : String(err);
+        const reason = scrubKeyFromMessage(rawReason, byokOverride?.apiKey).slice(0, 140);
         const status = getProviderHttpStatus(err);
         errors.push({ provider: candidateId, reason, status });
       }
@@ -719,12 +771,65 @@ export class UnifiedLLMRouter {
 
     const lastStatus = errors.find((e) => e.status)?.status;
     const latencyMs = Math.max(1, Date.now() - startedAt);
-    const routingReason =
-      errors.length > 0
-        ? `all_live_providers_failed(${errors.map((e) => `${e.provider}:${e.reason}`).join("; ")}) -> fallback:demo`
-        : request.preferredProvider === "demo"
-        ? "explicit_demo_requested"
-        : "unconfigured_env -> fallback:demo";
+    const routingReason = isByok
+      ? `byok_failed(${errors.map((e) => `${e.provider}:${e.reason}`).join("; ")})`
+      : errors.length > 0
+      ? `all_live_providers_failed(${errors.map((e) => `${e.provider}:${e.reason}`).join("; ")}) -> fallback:demo`
+      : request.preferredProvider === "demo"
+      ? "explicit_demo_requested"
+      : "unconfigured_env -> fallback:demo";
+
+    // Never silently fall back to DemoAI or platform keys when a user's BYOK key fails
+    if (byokOverride) {
+      const status = lastStatus ?? 502;
+      const errDetail = errors[0]?.reason || "Provider request failed.";
+      const displayLabel =
+        byokOverride.provider === "claude"
+          ? "Anthropic Claude"
+          : byokOverride.provider === "openai"
+          ? "OpenAI"
+          : byokOverride.provider === "deepseek"
+          ? "DeepSeek"
+          : byokOverride.provider === "kimi"
+          ? "Kimi / Moonshot"
+          : "Google Gemini";
+      const friendlyMessage =
+        status === 401 || status === 403
+          ? `${displayLabel} rejected your API key (HTTP ${status}). Verify the key or switch back to Platform Gemini.`
+          : status === 429
+          ? `${displayLabel} rate limit or quota exceeded (HTTP 429). Retry shortly or switch back to Platform Gemini.`
+          : `${displayLabel} BYOK error: ${errDetail}`;
+
+      return {
+        content: "",
+        provider: byokOverride.provider,
+        model: byokOverride.model || "error",
+        configured: true,
+        fallbackUsed: false,
+        isDemo: false,
+        routingReason,
+        complexity: classification.complexity,
+        inputTokens: estimateMessagesTokens(invokeMessages),
+        outputTokens: 0,
+        cachedTokens: 0,
+        cacheMode: "not_applicable",
+        cacheHit: false,
+        dedupedChunksCount: dedup.dedupedCount,
+        evictedTurnsCount: windowResult.evictedMessages.length,
+        summaryUsed: Boolean(rollingSummaryText),
+        latencyMs,
+        estimatedCostUsd: 0,
+        providerStatus: status,
+        keySource: "byok",
+        errorReason: friendlyMessage,
+        byokError: {
+          errorCode: "BYOK_KEY_ERROR",
+          provider: byokOverride.provider,
+          status,
+          message: friendlyMessage,
+        },
+      };
+    }
 
     if (request.allowDemoFallback === false) {
       return {
@@ -747,6 +852,8 @@ export class UnifiedLLMRouter {
         latencyMs,
         estimatedCostUsd: 0,
         providerStatus: lastStatus,
+        keySource: "platform",
+        errorReason: errors[0]?.reason,
       };
     }
 
@@ -774,6 +881,7 @@ export class UnifiedLLMRouter {
       latencyMs,
       estimatedCostUsd: 0,
       providerStatus: lastStatus,
+      keySource: "platform",
     };
   }
 }

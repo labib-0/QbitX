@@ -23,6 +23,8 @@ import {
   CodeReviewOutputSchema,
   isProviderConfigured,
   type AIRouteContext,
+  type AIRouterByokError,
+  type ByokProviderOverride,
   type ContextChunkInput,
   type LLMProviderPreference,
 } from "@/lib/ai";
@@ -100,6 +102,8 @@ export class AIProviderFactory {
     contextChunks?: ContextChunkInput[];
     context?: Record<string, unknown>;
     preferredProvider?: AIProviderType;
+    preferredModel?: string;
+    byokOverride?: ByokProviderOverride;
   }): Promise<{
     content: string;
     model: string;
@@ -107,6 +111,8 @@ export class AIProviderFactory {
     configured: boolean;
     fallbackUsed: boolean;
     isDemo: boolean;
+    keySource: "platform" | "byok";
+    byokError?: AIRouterByokError;
     routingReason: string;
     complexity: "simple" | "complex";
     inputTokens: number;
@@ -143,7 +149,9 @@ export class AIProviderFactory {
       contextChunks: params.contextChunks,
       context: routeContext,
       preferredProvider: params.preferredProvider,
-      allowDemoFallback: true,
+      preferredModel: params.preferredModel,
+      byokOverride: params.byokOverride,
+      allowDemoFallback: !params.byokOverride,
     });
 
     const suggestedFollowUps = new DemoAIProvider().getSuggestedPrompts().slice(0, 2);
@@ -155,6 +163,8 @@ export class AIProviderFactory {
       configured: routed.configured,
       fallbackUsed: routed.fallbackUsed,
       isDemo: routed.isDemo,
+      keySource: routed.keySource || (params.byokOverride ? "byok" : "platform"),
+      byokError: routed.byokError,
       routingReason: routed.routingReason,
       complexity: routed.complexity,
       inputTokens: routed.inputTokens,
